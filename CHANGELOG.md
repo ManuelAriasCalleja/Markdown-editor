@@ -7,6 +7,11 @@ y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+## [2.11.0] — 2026-12-24
+
+El editor abre más que Markdown: texto plano, páginas HTML con vista previa y archivos
+antiguos que no están en UTF-8.
+
 ### Añadido
 - **Edición de texto plano (`.txt`).** Un `.txt` en UTF-8 o ASCII se abre en un editor
   de texto y se guarda tal cual: se conservan los espacios (también los duros), las
@@ -801,7 +806,9 @@ aplicaba; la suite pasa en build normal y bajo ASan+UBSan, y clang-tidy queda li
 - CI/CD multiplataforma (Linux AppImage, Windows ZIP, macOS DMG) y publicación
   de releases por tag.
 
-[Sin publicar]: https://github.com/ManuelAriasCalleja/Markdown-editor/compare/v2.9.2...HEAD
+[Sin publicar]: https://github.com/ManuelAriasCalleja/Markdown-editor/compare/v2.11.0...HEAD
+[2.11.0]: https://github.com/ManuelAriasCalleja/Markdown-editor/compare/v2.10.0...v2.11.0
+[2.10.0]: https://github.com/ManuelAriasCalleja/Markdown-editor/compare/v2.9.2...v2.10.0
 [2.9.2]: https://github.com/ManuelAriasCalleja/Markdown-editor/compare/v2.9.1...v2.9.2
 [2.9.1]: https://github.com/ManuelAriasCalleja/Markdown-editor/compare/v2.9.0...v2.9.1
 [2.9.0]: https://github.com/ManuelAriasCalleja/Markdown-editor/compare/v2.8.4...v2.9.0
