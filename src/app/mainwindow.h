@@ -302,10 +302,10 @@ private:
     // no modal y única: si ya está abierta, la trae al frente en vez de
     // crear otra.
     void showHelpDialog();
-    // Abre `href` (Ctrl+clic sobre un enlace); resuelve rutas relativas con la
-    // baseUrl del documento.
     // Enlace pulsado en la vista previa de una página web.
     void openPreviewLink(const QUrl &url);
+    // Abre `href` (Ctrl+clic sobre un enlace); resuelve rutas relativas con la
+    // baseUrl del documento.
     void openLink(const QString &href);
     // Refleja en el título y la lista de recientes el archivo actual (conectado
     // a DocumentIo::currentFileChanged).
@@ -316,7 +316,9 @@ private:
     // `diskBytes` es el contenido nuevo del disco.
     void onDiskExternalChange(const QByteArray &diskBytes);
     // Recarga el archivo actual desde disco descartando el contenido en memoria.
-    void reloadFromDisk();
+    // False si no se pudo o no se quiso (convertir): el documento sigue como estaba, marcado
+    // como distinto del disco. `seen`: contenido del disco por el que ya se preguntó.
+    bool reloadFromDisk(const QByteArray &seen = QByteArray());
     // Acción «Revertir a lo guardado»: pide confirmación (si hay cambios) y recarga
     // del disco vía reloadFromDisk(). No hace nada si no hay archivo.
     void revertToSaved();

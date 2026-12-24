@@ -61,6 +61,9 @@ public:
     /// Se compara con una línea base en vez de fiarse de QTextDocument::isModified,
     /// que QTextEdit ensucia espuriamente al trazar por primera vez.
     bool isModified() const;
+    /// \brief El disco ya no tiene lo que hay aquí (cambió y no se quiso o no se pudo
+    /// recargar): cuenta como modificado, para no pisar esa versión sin avisar.
+    void markDifferentFromDisk();
 
     /// \brief Empieza un documento nuevo y vacío (sin archivo asociado).
     void reset(mdformat::Id format = mdformat::Id::Markdown);
@@ -106,6 +109,9 @@ private:
     bool m_mixedEol = false;
     bool m_decodeFailed = false;
     QString m_currentFile;
+    // Una página que declara otra codificación pasa a declarar UTF-8, que es lo que se
+    // escribe. No toca las que son solo ASCII: se leen igual de las dos maneras.
+    void declareUtf8();
     QString m_baseline;     // contenido en el último guardado/carga (para isModified)
     QString m_frontMatter;  // bloque de front matter a conservar (vacío = sin él)
 };

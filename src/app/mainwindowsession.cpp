@@ -237,8 +237,8 @@ void MainWindow::onDiskExternalChange(const QByteArray &diskBytes)
 
     if (!locallyModified) {
         // Sin cambios locales: se recarga sin molestar.
-        reloadFromDisk();
-        showStatusMessage(tr("El archivo cambió en disco: recargado."), 4000);
+        if (reloadFromDisk(diskBytes))
+            showStatusMessage(tr("El archivo cambió en disco: recargado."), 4000);
         return;
     }
 
@@ -261,7 +261,7 @@ void MainWindow::onDiskExternalChange(const QByteArray &diskBytes)
     m_stack->diskWatcher()->setSuspended(false);
 
     if (box.clickedButton() == reloadButton) {
-        reloadFromDisk();
+        reloadFromDisk(diskBytes);
     } else {
         // Conserva lo del usuario; recuerda el contenido del disco como referencia
         // para no volver a preguntar por este mismo cambio externo.
@@ -269,19 +269,31 @@ void MainWindow::onDiskExternalChange(const QByteArray &diskBytes)
     }
 }
 
-void MainWindow::reloadFromDisk()
+bool MainWindow::reloadFromDisk(const QByteArray &seen)
 {
     const QString path = m_stack->documentIo()->currentFile();
     if (path.isEmpty())
-        return;
+        return false;
 
     // Conserva aproximadamente la posición del cursor del editor activo.
     const int caret = m_stack->activeEditor()->textCursor().position();
 
-    if (!m_stack->file()->loadFromDisk(  // emite currentFileChanged → revigila
+    // Puede abrir un diálogo (ver onDiskExternalChange): sin suspender, cada cambio nuevo
+    // del archivo abriría otro encima.
+    EditorStack *const stack = m_stack;
+    stack->diskWatcher()->setSuspended(true);
+    const bool loaded = stack->file()->loadFromDisk(  // emite currentFileChanged → revigila
             path, tr("No se pudo recargar"),
-            tr("No se pudo recargar «%1» desde el disco.").arg(QDir::toNativeSeparators(path))))
-        return;
+            tr("No se pudo recargar «%1» desde el disco.").arg(QDir::toNativeSeparators(path)));
+    if (!loaded) {
+        if (!seen.isNull())
+            stack->diskWatcher()->setSnapshot(seen);
+        stack->documentIo()->markDifferentFromDisk();
+        setWindowModified(true);
+        updateTabLabel(stack);
+        stack->diskWatcher()->setSuspended(false);
+        return false;
+    }
     // Si el panel de fuente está visible (modo fuente o vista dividida), su texto
     // plano hay que refrescarlo con lo recargado (load() solo toca el documento
     // WYSIWYG).
@@ -290,6 +302,8 @@ void MainWindow::reloadFromDisk()
     QTextCursor cursor = ed->textCursor();
     cursor.setPosition(qMin(caret, ed->document()->characterCount() - 1));
     ed->setTextCursor(cursor);
+    stack->diskWatcher()->setSuspended(false);
+    return true;
 }
 
 void MainWindow::revertToSaved()
@@ -312,6 +326,6 @@ void MainWindow::revertToSaved()
         if (answer != QMessageBox::Yes)
             return;
     }
-    reloadFromDisk();
-    showStatusMessage(tr("Revertido a la versión guardada."), 4000);
+    if (reloadFromDisk())
+        showStatusMessage(tr("Revertido a la versión guardada."), 4000);
 }

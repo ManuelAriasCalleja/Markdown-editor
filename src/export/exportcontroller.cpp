@@ -34,6 +34,7 @@
 #include "documentio.h"
 #include "exporters.h"
 #include "fileerrors.h"
+#include "htmlpage.h"
 #include "focuseditor.h"
 #include "richpaste.h"
 #include "splitviewcontroller.h"
@@ -58,8 +59,8 @@ ExportController::ExportController(QTextEdit *editor, DocumentIo *documentIo,
 QString ExportController::exportTitle() const
 {
     if (m_documentIo->format().webPage) {
-        QTextDocument page;
-        page.setHtml(m_documentIo->literalText());
+        const mdhtmlpage::Document page(m_documentIo->literalText(),
+                                        m_editor->document()->baseUrl(), QFont());
         return page.metaInformation(QTextDocument::DocumentTitle);  // su <title>
     }
     return mdexport::frontMatterValue(m_documentIo->frontMatter(),
@@ -151,17 +152,22 @@ const QTextDocument *ExportController::sourceDocument()
         return m_editor->document();
     // Con su letra de ancho fijo, para que sigan cuadrando las columnas alineadas con
     // espacios.
-    m_literalDocument = std::make_unique<QTextDocument>();
     if (m_documentIo->format().webPage) {
         // La página, no su código: como se ve en la vista previa.
-        m_literalDocument->setDefaultFont(m_editor->document()->defaultFont());
-        m_literalDocument->setBaseUrl(m_editor->document()->baseUrl());
-        m_literalDocument->setHtml(m_documentIo->literalText());
+        m_literalDocument = std::make_unique<mdhtmlpage::Document>(
+            m_documentIo->literalText(), m_editor->document()->baseUrl(),
+            m_editor->document()->defaultFont());
         return m_literalDocument.get();
     }
+    m_literalDocument = std::make_unique<QTextDocument>();
     m_literalDocument->setDefaultFont(m_split->sourceEditor()->document()->defaultFont());
     m_literalDocument->setPlainText(m_documentIo->literalText());
     return m_literalDocument.get();
+}
+
+QTextDocument *ExportController::exportClone()
+{
+    return mdexport::cloneForExport(sourceDocument(), m_documentIo->format().webPage);
 }
 
 bool ExportController::runExport(const FileExporter &exp)
@@ -184,7 +190,7 @@ bool ExportController::runExport(const FileExporter &exp)
     const QTextDocument *doc = source;
     std::unique_ptr<QTextDocument> flat;
     if (exp.useFlatClone) {
-        flat.reset(mdexport::cloneForExport(source));
+        flat.reset(mdexport::cloneForExport(source, m_documentIo->format().webPage));
         if (exp.needsBaseUrl)  // resolver imágenes de ruta relativa al embeberlas
             flat->setBaseUrl(source->baseUrl());
         doc = flat.get();
@@ -274,7 +280,7 @@ bool ExportController::print()
     if (dialog.exec() != QDialog::Accepted)
         return false;
     std::unique_ptr<QTextDocument> flat(
-        mdexport::cloneForExport(sourceDocument()));
+        exportClone());
     renderToPrinter(flat.get(), &printer);
     emit statusMessage(QCoreApplication::translate("MainWindow", "Documento enviado a la impresora."), 4000);
     reportMissingCjkFont(flat.get());  // el papel sufre lo mismo que el PDF
@@ -354,7 +360,7 @@ bool ExportController::printPreview()
     // El render se pide cada vez que la vista lo necesita (zoom, cambio de página…).
     connect(&dialog, &QPrintPreviewDialog::paintRequested, this, [this](QPrinter *p) {
         std::unique_ptr<QTextDocument> flat(
-            mdexport::cloneForExport(sourceDocument()));
+            exportClone());
         renderToPrinter(flat.get(), p);
     });
     return dialog.exec() == QDialog::Accepted;
@@ -370,7 +376,7 @@ void ExportController::copyHtmlToClipboard()
 {
     m_split->commitSourceToDocument();  // en modo fuente, copia lo último
     std::unique_ptr<QTextDocument> flat(
-        mdexport::cloneForExport(sourceDocument()));
+        exportClone());
     auto *mime = new QMimeData;
     // Con las imágenes embebidas: el destino del pegado (correo, procesador de
     // textos) no tiene forma de resolver una ruta relativa como `imagen.png`, así
@@ -408,7 +414,7 @@ bool ExportController::exportPdf()
     printer.setOutputFileName(path);
     applyPdfMetadata(&printer);
     std::unique_ptr<QTextDocument> flat(
-        mdexport::cloneForExport(sourceDocument()));
+        exportClone());
     renderToPrinter(flat.get(), &printer);
 
     emit statusMessage(QCoreApplication::translate("MainWindow", "Exportado a PDF: %1").arg(path), 4000);

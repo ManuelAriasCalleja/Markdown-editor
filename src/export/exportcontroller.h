@@ -80,6 +80,8 @@ private:
     // Documento a exportar: el del WYSIWYG o, si es un formato literal (texto plano),
     // uno construido con su texto. Vale hasta la siguiente llamada.
     const QTextDocument *sourceDocument();
+    // Su clon listo para exportar; el llamante es el dueño.
+    QTextDocument *exportClone();
     // Título para la exportación: el `title` del front matter, o "" si no hay.
     QString exportTitle() const;
     // Pide al usuario el idioma del documento (por defecto, el `lang`/`language`

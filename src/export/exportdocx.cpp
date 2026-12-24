@@ -244,23 +244,38 @@ QString DocxWriter::tableXml(QTextTable *table)
             out += QStringLiteral("<w:trPr><w:tblHeader/></w:trPr>");
         for (int c = 0; c < table->columns(); ++c) {
             const QTextTableCell cell = table->cellAt(r, c);
-            const Qt::Alignment a =
-                cell.firstCursorPosition().blockFormat().alignment();
-            QString jc;
-            if (a & Qt::AlignHCenter)
-                jc = QStringLiteral("<w:jc w:val=\"center\"/>");
-            else if (a & Qt::AlignRight)
-                jc = QStringLiteral("<w:jc w:val=\"right\"/>");
-            QString runs;
-            for (QTextFrame::iterator fit = cell.begin(); !fit.atEnd(); ++fit) {
+            // Celdas combinadas (solo las tienen las páginas web): cellAt() devuelve la
+            // misma en todas las posiciones que ocupa, y repetía su texto en cada una.
+            if (cell.column() != c)
+                continue;  // la cubre el gridSpan de la anterior
+            const bool continues = cell.row() != r;
+            QString tcPr = QStringLiteral("<w:tcW w:w=\"0\" w:type=\"auto\"/>");
+            if (cell.columnSpan() > 1)
+                tcPr += QStringLiteral("<w:gridSpan w:val=\"%1\"/>").arg(cell.columnSpan());
+            if (continues)
+                tcPr += QStringLiteral("<w:vMerge/>");
+            else if (cell.rowSpan() > 1)
+                tcPr += QStringLiteral("<w:vMerge w:val=\"restart\"/>");
+
+            QString paragraphs;
+            for (QTextFrame::iterator fit = cell.begin(); !continues && !fit.atEnd(); ++fit) {
                 const QTextBlock b = fit.currentBlock();
-                if (b.isValid())
-                    runs += runsForBlock(b, false);
+                // Qt deja a veces un bloque vacío delante del contenido de la celda.
+                const QString runs = b.isValid() ? runsForBlock(b, false) : QString();
+                if (runs.isEmpty())
+                    continue;
+                const Qt::Alignment a = b.blockFormat().alignment();
+                QString jc;
+                if (a & Qt::AlignHCenter)
+                    jc = QStringLiteral("<w:jc w:val=\"center\"/>");
+                else if (a & Qt::AlignRight)
+                    jc = QStringLiteral("<w:jc w:val=\"right\"/>");
+                paragraphs += paragraph(jc, runs);
             }
-            // Una celda = un párrafo (suficiente para tablas Markdown); siempre debe
-            // contener al menos un <w:p>, que paragraph() garantiza.
-            out += QStringLiteral("<w:tc><w:tcPr><w:tcW w:w=\"0\" w:type=\"auto\"/></w:tcPr>")
-                   + paragraph(jc, runs) + QStringLiteral("</w:tc>");
+            if (paragraphs.isEmpty())  // una celda sin ningún <w:p> no es válida
+                paragraphs = paragraph(QString(), QString());
+            out += QStringLiteral("<w:tc><w:tcPr>") + tcPr + QStringLiteral("</w:tcPr>")
+                   + paragraphs + QStringLiteral("</w:tc>");
         }
         out += QStringLiteral("</w:tr>");
     }
@@ -299,7 +314,7 @@ QString DocxWriter::document(const QString &title)
         }
 
         // Bloque de código → párrafo con sombreado y fuente monoespaciada.
-        if (bf.hasProperty(QTextFormat::BlockCodeFence)) {
+        if (isCodeLine(block)) {
             out += paragraph(
                 QStringLiteral("<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"F2F2F2\"/>"),
                 makeRun(block.text(), QStringLiteral(
@@ -320,7 +335,7 @@ QString DocxWriter::document(const QString &title)
         if (QTextList *list = block.textList()) {
             const int depth = qMax(1, list->format().indent());
             const int ilvl = qMin(8, depth - 1);
-            const bool ordered = list->format().style() == QTextListFormat::ListDecimal;
+            const bool ordered = isOrderedList(list);
             const QString pPr =
                 QStringLiteral("<w:pStyle w:val=\"ListParagraph\"/>"
                                "<w:numPr><w:ilvl w:val=\"%1\"/><w:numId w:val=\"%2\"/></w:numPr>")

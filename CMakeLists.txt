@@ -130,6 +130,10 @@ add_library(md-editor-core STATIC
     src/view/distractionfreecontroller.h
     src/view/splitviewcontroller.cpp
     src/view/splitviewcontroller.h
+    src/io/webbrowser.cpp
+    src/io/webbrowser.h
+    src/view/htmlpage.cpp
+    src/view/htmlpage.h
     src/view/htmlpreview.cpp
     src/view/htmlpreview.h
     src/view/themecontroller.cpp

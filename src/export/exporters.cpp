@@ -200,7 +200,7 @@ void bakeCodeHighlighting(const QTextDocument *src, QTextDocument *out)
 }
 } // namespace
 
-QTextDocument *cloneForExport(const QTextDocument *src)
+QTextDocument *cloneForExport(const QTextDocument *src, bool keepFontSizes)
 {
     // Clon directo: preserva fragmentos, formatos y vertical-align (lo que
     // hace que HTML/PDF/ODF muestren los super/subíndices reales). Después:
@@ -273,6 +273,9 @@ QTextDocument *cloneForExport(const QTextDocument *src)
         for (const mdmath::MathRun &r : mdmath::renderTexAsRuns(e.tex, base))
             c.insertText(r.text, r.fmt);
     }
+
+    if (keepFontSizes)
+        return out;
 
     // Qt hornea un tamaño de fuente ABSOLUTO en los runs de código (inline y
     // bloque): setMarkdown les fija `FontPointSize` = el tamaño por defecto AL

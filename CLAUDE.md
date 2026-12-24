@@ -304,16 +304,23 @@ añadir lógica nueva: hay un `tst_*` por módulo.
     —la única vía de abrir y recargar con diálogos— ofrece convertirlo
     (`LegacyEncodingDialog`). No se puede saber la codificación mirando los bytes, así que
     se proponen candidatas y decide el usuario viendo una muestra. El documento queda
-    **modificado** (línea base vacía) y el disco intacto hasta guardar. Windows-1252 va con
-    tabla propia; las demás dependen de que Qt traiga ICU y, si no, no se ofrecen. En HTML
+    **modificado** (línea base vacía) y el disco intacto hasta guardar. Windows-1252 e
+    ISO-8859-15 van con tabla propia; las demás dependen de que Qt traiga ICU y, si no, no se ofrecen. En HTML
     se cambia también el `charset` declarado, o el navegador leería mal lo convertido.
   - **Páginas web** (capacidad `webPage`): `HtmlHighlighter` + `htmlsyntax` (léxico puro) en
     el editor de fuente y `HtmlPreview` al lado, que posee `EditorStack`. Su visibilidad la
     lleva `SplitViewController::setWebPage`: en estos documentos «Vista dividida» es la
     vista previa (`hasSidePanel()`), y no `splitMode()`, que implica sincronizar con el
-    WYSIWYG. La vista previa **no sale a la red** (tampoco por `file://servidor/`) y un clic
-    en ella no abre archivos locales ajenos al programa (`openPreviewLink`): la página puede
-    ser de cualquiera. Al exportar, `sourceDocument()` da la página renderizada.
+    WYSIWYG. La página puede ser de cualquiera, así que ni la vista previa ni la exportación
+    **salen a la red** ni leen otra cosa que archivos corrientes, y un clic en ella no abre
+    archivos locales ajenos al programa (`openPreviewLink`). El filtro es único
+    (`view/htmlpage`, `mdhtmlpage::isRegularLocalFile`): mirar solo el host no vale
+    (`file:///%2Fservidor/x` no tiene, y en Windows es una ruta de red). También aplana las
+    tablas muy anidadas (`withoutDeepTables`): Qt tarda el doble por nivel y con 20 no
+    termina. Al exportar, `sourceDocument()` da la página renderizada
+    (`mdhtmlpage::Document`). Al guardar, si hay algo no ASCII, `DocumentIo::declareUtf8`
+    corrige el `charset` declarado. «Abrir en el navegador» va por `mdbrowser::open`, que en
+    Linux evita abrirse a sí mismo si el programa es el predeterminado para HTML.
   - Un texto sin título no tiene extensión de la que deducir el formato: su borrador lo
     marca en el `.path` (`RecoveryManager::saveDraft(…, untitledText)`).
   - Guardar con la extensión de otro formato reabre el archivo como lo que ahora es

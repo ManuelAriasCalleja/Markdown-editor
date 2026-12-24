@@ -34,6 +34,8 @@ y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 - **El corrector no funcionaba en una pestaña nueva** hasta guardar y reabrir el documento.
 - **Un archivo que no está en UTF-8 ya no pierde los caracteres que no se entienden**: se
   ofrece convertirlo y, si no es texto, no se abre y se dice por qué.
+- **Si un archivo cambia en disco y no se puede recargar**, ya no se anuncia como
+  recargado: el documento queda marcado como modificado, para no pisar la otra versión.
 - Al cambiar a una pestaña en modo fuente, las acciones de formato volvían a quedar
   habilitadas y actuaban sobre el editor oculto.
 - Las órdenes de línea de la vista de código (mover, duplicar, borrar, unir) ya no

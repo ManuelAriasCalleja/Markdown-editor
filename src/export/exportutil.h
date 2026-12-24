@@ -7,11 +7,14 @@
 ///        (que solo incluyen `exporters.h`).
 
 #include <QByteArray>
+#include <QTextBlock>
 #include <QString>
 #include <QStringList>
 
 class QTextDocument;
 class QUrl;
+
+class QTextList;
 
 namespace mdexport {
 
@@ -46,6 +49,14 @@ bool isCjkScriptChar(uint cp);
 /// no estaban de acuerdo). Quien decide si aquí hay texto o un rastro de un pegado es
 /// el llamante, mirando si el documento trae la escritura de verdad.
 bool isCjkCompanionChar(uint cp);
+
+/// \brief ¿Es una línea de código? La de un bloque de Markdown o la de un `<pre>`.
+///
+/// Un `white-space: nowrap` tampoco se parte, pero su letra no es de ancho fijo.
+bool isCodeLine(const QTextBlock &block);
+
+/// \brief ¿Lista numerada? También con letras o números romanos (`<ol type="a">`).
+bool isOrderedList(const QTextList *list);
 
 /// \brief Ruta local legible del recurso `name` resuelta contra `baseUrl` (las rutas
 /// relativas del Markdown), o "" si es remota o no existe.

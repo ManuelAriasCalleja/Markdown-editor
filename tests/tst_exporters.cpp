@@ -33,6 +33,7 @@ class TestExporters : public QObject
     Q_OBJECT
 
 private slots:
+    void webPageStructures();
     void languageLookupNormalizesCode();
     void frontMatterValueReadsKeys();
     void pdfInfoReadsTitleAndAuthor();
@@ -1239,6 +1240,43 @@ void TestExporters::printedPageUsesBlackInkNotThemeColor()
     QVERIFY2(darkest < 64, qPrintable(QStringLiteral("píxel más oscuro: %1 (el texto "
                                                      "sale con el color del tema)")
                                           .arg(darkest)));
+}
+
+// Lo que traen las páginas web y no existe en Markdown: celdas combinadas, varios
+// párrafos por celda, `<pre>` y listas con letras.
+void TestExporters::webPageStructures()
+{
+    QTextDocument doc;
+    doc.setHtml(QStringLiteral(
+        "<table><tr><td colspan=2>Titulo</td></tr>"
+        "<tr><td rowspan=2>lado</td><td><p>uno</p><p>dos</p></td></tr>"
+        "<tr><td>tres</td></tr></table>"
+        "<pre>if x:\n    y</pre><p style='white-space:nowrap'>prosa</p>"
+        "<ol type=a><li>letra</li></ol>"));
+
+    const QString tex = mdexport::toLatex(&doc, mdexport::Language{}, QString());
+    QCOMPARE(tex.count(QStringLiteral("Titulo")), 1);
+    QVERIFY(tex.contains(QStringLiteral("\\multicolumn{2}{l}{Titulo} \\\\")));
+    QCOMPARE(tex.count(QStringLiteral("lado")), 1);
+    QVERIFY(tex.contains(QStringLiteral("lado & uno dos \\\\")));
+    QVERIFY(tex.contains(QStringLiteral(" & tres \\\\")));
+    QVERIFY2(tex.contains(QStringLiteral("\\begin{alltt}\nif x:\n    y\n\\end{alltt}\n")),
+             qPrintable(tex));
+    QVERIFY(tex.contains(QStringLiteral("\\begin{enumerate}\n\\item letra")));
+
+    const QString xml = mdexport::toDocxDocumentXml(&doc, QString());
+    QCOMPARE(xml.count(QStringLiteral("Titulo")), 1);
+    QCOMPARE(xml.count(QStringLiteral("lado")), 1);
+    QCOMPARE(xml.count(QStringLiteral("<w:gridSpan w:val=\"2\"/>")), 1);
+    QCOMPARE(xml.count(QStringLiteral("<w:vMerge w:val=\"restart\"/>")), 1);
+    QCOMPARE(xml.count(QStringLiteral("<w:vMerge/>")), 1);
+    QVERIFY(!xml.contains(QStringLiteral("unodos")));
+    QCOMPARE(xml.count(QStringLiteral("F2F2F2")), 2);  // las dos líneas del <pre>
+    QVERIFY(xml.contains(QStringLiteral("<w:numId w:val=\"2\"/>")));
+    QXmlStreamReader reader(xml);
+    while (!reader.atEnd())
+        reader.readNext();
+    QVERIFY2(!reader.hasError(), qPrintable(reader.errorString()));
 }
 
 QTEST_MAIN(TestExporters)

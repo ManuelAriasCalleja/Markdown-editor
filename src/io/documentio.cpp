@@ -13,10 +13,13 @@
 #include <QSaveFile>
 #include <QStringConverter>
 #include <QTextCharFormat>
+#include <QTextCursor>
 #include <QTextDocument>
 #include <QTextEdit>
 #include <QTextStream>
 #include <QUrl>
+
+#include <algorithm>
 
 namespace {
 
@@ -226,6 +229,29 @@ bool DocumentIo::load(const QString &path, QString *errorString,
     return true;
 }
 
+void DocumentIo::declareUtf8()
+{
+    if (!format().webPage)
+        return;
+    const QString text = literalText();
+    if (std::all_of(text.cbegin(), text.cend(), [](QChar c) { return c.unicode() < 0x80; }))
+        return;
+    const auto spans = mdlegacy::foreignCharsets(text);
+    QTextCursor cursor(m_literalEditor->document());
+    cursor.beginEditBlock();
+    for (const auto &[start, length] : spans) {
+        cursor.setPosition(int(start));
+        cursor.setPosition(int(start + length), QTextCursor::KeepAnchor);
+        cursor.insertText(QStringLiteral("utf-8"));
+    }
+    cursor.endEditBlock();
+}
+
+void DocumentIo::markDifferentFromDisk()
+{
+    m_baseline = QString();
+}
+
 bool DocumentIo::write(const QString &path, QString *errorString)
 {
     // QSaveFile escribe a un temporal y lo renombra atómicamente en commit(): si
@@ -243,6 +269,7 @@ bool DocumentIo::write(const QString &path, QString *errorString)
     }
 
     if (isLiteral()) {
+        declareUtf8();
         const QByteArray bytes = mdliteral::encode(literalText(), m_bom, m_eol);
         if (file.write(bytes) != bytes.size() || !file.commit()) {
             if (errorString)

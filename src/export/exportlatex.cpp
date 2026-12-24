@@ -370,14 +370,24 @@ QString tableLatex(QTextTable *table, LatexImages &images, LatexIssues *issues)
         QStringList cells;
         for (int c = 0; c < table->columns(); ++c) {
             const QTextTableCell cell = table->cellAt(r, c);
-            QString text;
-            QTextFrame::iterator fit = cell.begin();
-            for (; !fit.atEnd(); ++fit) {
+            // Celda combinada (solo en páginas web): su texto va una vez, donde empieza.
+            if (cell.column() != c)
+                continue;
+            QStringList parts;
+            for (auto fit = cell.begin(); cell.row() == r && !fit.atEnd(); ++fit) {
                 const QTextBlock b = fit.currentBlock();
-                if (b.isValid())
-                    text += inlineLatex(b, images, issues);
+                if (!b.isValid())
+                    continue;
+                const QString part = inlineLatex(b, images, issues);
+                if (!part.isEmpty())
+                    parts << part;
             }
-            cells << text;
+            // Una columna `l` no admite párrafos: se separan con un espacio.
+            const QString text = parts.join(QLatin1Char(' '));
+            cells << (cell.columnSpan() > 1
+                          ? QStringLiteral("\\multicolumn{%1}{l}{%2}")
+                                .arg(QString::number(cell.columnSpan()), text)
+                          : text);
         }
         out += cells.join(QStringLiteral(" & ")) + QStringLiteral(" \\\\\n\\hline\n");
     }
@@ -551,7 +561,7 @@ QString toLatex(const QTextDocument *doc, const Language &language, const QStrin
         }
 
         // Bloque de código → verbatim (agrupando líneas consecutivas).
-        if (bf.hasProperty(QTextFormat::BlockCodeFence)) {
+        if (isCodeLine(block)) {
             closeLists();
             // Un bloque de código DENTRO de una cita sigue siendo parte de ella.
             if (bf.intProperty(QTextFormat::BlockQuoteLevel) <= 0)
@@ -593,7 +603,7 @@ QString toLatex(const QTextDocument *doc, const Language &language, const QStrin
             // El margen de anidamiento lo comparten listas y citas (ver kMaxNesting).
             const int depth =
                 qBound(1, list->format().indent(), qMax(1, kMaxNesting - quoteLevel));
-            const bool ordered = list->format().style() == QTextListFormat::ListDecimal;
+            const bool ordered = isOrderedList(list);
             const QString want = ordered ? QStringLiteral("enumerate")
                                          : QStringLiteral("itemize");
             while (openLists.size() > depth)

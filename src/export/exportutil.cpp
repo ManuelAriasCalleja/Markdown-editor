@@ -9,11 +9,39 @@
 #include <QHash>
 #include <QImage>
 #include <QPixmap>
+#include <QTextBlock>
 #include <QTextDocument>
+#include <QTextList>
 #include <QUrl>
 #include <QVariant>
 
+#include <algorithm>
+
 namespace mdexport {
+
+bool isCodeLine(const QTextBlock &block)
+{
+    const QTextBlockFormat bf = block.blockFormat();
+    if (bf.hasProperty(QTextFormat::BlockCodeFence))
+        return true;
+    if (!bf.nonBreakableLines())
+        return false;
+    // Un `<pre>` no lleva fontFixedPitch: Qt solo le cambia la familia.
+    const QTextBlock::iterator first = block.begin();
+    const QTextCharFormat cf = first.atEnd() ? block.charFormat() : first.fragment().charFormat();
+    const QStringList families = cf.fontFamilies().toStringList();
+    return cf.fontFixedPitch()
+           || std::any_of(families.cbegin(), families.cend(), [](const QString &family) {
+                  return family.contains(QLatin1String("mono"), Qt::CaseInsensitive)
+                         || family.startsWith(QLatin1String("courier"), Qt::CaseInsensitive);
+              });
+}
+
+bool isOrderedList(const QTextList *list)
+{
+    const int style = list->format().style();
+    return style <= QTextListFormat::ListDecimal && style >= QTextListFormat::ListUpperRoman;
+}
 
 QString localFileFor(const QString &name, const QUrl &baseUrl)
 {

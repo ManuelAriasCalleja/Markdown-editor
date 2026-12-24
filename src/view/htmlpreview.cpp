@@ -3,6 +3,8 @@
 
 #include "htmlpreview.h"
 
+#include "htmlpage.h"
+
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPushButton>
@@ -19,10 +21,8 @@ public:
 
     QVariant loadResource(int type, const QUrl &name) override
     {
-        // Un «file://servidor/…» sí saldría a la red en Windows. Vacío pero no nulo: con
-        // un nulo, QTextDocument lo intentaría cargar por su cuenta.
-        const bool local = name.isLocalFile() && name.host().isEmpty();
-        if (!local && name.scheme() != QLatin1String("data"))
+        // Vacío pero no nulo: con un nulo, QTextDocument lo intentaría cargar por su cuenta.
+        if (name.scheme() != QLatin1String("data") && !mdhtmlpage::isRegularLocalFile(name))
             return QByteArray("");
         return QTextBrowser::loadResource(type, name);
     }
@@ -74,6 +74,6 @@ void HtmlPreview::setContent(const QString &html, const QUrl &baseUrl)
     const int scroll = m_view->verticalScrollBar()->value();
     m_baseUrl = baseUrl;
     m_view->document()->setBaseUrl(baseUrl);
-    m_view->setHtml(html);
+    m_view->setHtml(mdhtmlpage::withoutDeepTables(html));
     m_view->verticalScrollBar()->setValue(scroll);
 }

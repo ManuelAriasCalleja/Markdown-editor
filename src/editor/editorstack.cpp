@@ -6,7 +6,7 @@
 #include <QApplication>
 #include <QClipboard>
 #include <QColor>
-#include <QDesktopServices>
+#include <QElapsedTimer>
 #include <QFileInfo>
 #include <QMimeData>
 #include <QPalette>
@@ -49,6 +49,7 @@
 #include "tableedit.h"
 #include "typography.h"
 #include "typewriter.h"
+#include "webbrowser.h"
 #include "outlinepanel.h"
 #include "recoverymanager.h"
 #include "spellcontroller.h"
@@ -358,12 +359,17 @@ void EditorStack::refreshPreview()
     m_previewTimer->stop();
     if (m_preview->isHidden())
         return;
+    QElapsedTimer spent;
+    spent.start();
     const QString file = m_documentIo->currentFile();
     m_preview->setFont(m_editor->font());  // sigue al zoom
     m_preview->setContent(m_documentIo->literalText(),
                           file.isEmpty() ? QUrl()
                                          : QUrl::fromLocalFile(QFileInfo(file).absolutePath()
                                                                + QLatin1Char('/')));
+    // Una página grande tarda en dibujarse: se espera a una pausa más larga, para no
+    // frenar a quien escribe.
+    m_previewTimer->setInterval(int(qBound(qint64(300), spent.elapsed() * 4, qint64(3000))));
 }
 
 void EditorStack::openInBrowser()
@@ -371,8 +377,9 @@ void EditorStack::openInBrowser()
     if ((m_documentIo->isModified() || m_documentIo->currentFile().isEmpty())
         && !m_file->maybeSave())
         return;
-    const QString file = m_documentIo->currentFile();
-    if (!file.isEmpty() && !QDesktopServices::openUrl(QUrl::fromLocalFile(file)))
+    // Pudo guardarse como otra cosa (.txt), que no es para el navegador.
+    const QString file = m_documentIo->format().webPage ? m_documentIo->currentFile() : QString();
+    if (!file.isEmpty() && !mdbrowser::open(file))
         emit statusMessage(tr("No se pudo abrir el navegador."), 5000);
 }
 

@@ -15,6 +15,7 @@ namespace mdlegacy {
 namespace {
 
 const QString kWestern = QStringLiteral("windows-1252");
+const QString kLatin9 = QStringLiteral("ISO-8859-15");
 const QString kDos = QStringLiteral("IBM850");
 
 // 0x80–0x9F de Windows-1252 (0 = sin asignar); el resto coincide con Latin-1. Va aquí,
@@ -37,6 +38,19 @@ QString decodeCp1252(const QByteArray &bytes, bool *ok)
             *ok = false;
         c = QChar(mapped);
     }
+    return text;
+}
+
+// Latin-1 salvo ocho posiciones, entre ellas la del euro. También sin depender de ICU:
+// hay páginas que la declaran, y leerlas como Windows-1252 cambia el € por ¤.
+QString decodeLatin9(const QByteArray &bytes)
+{
+    static const QString from = QStringLiteral("¤¦¨´¸¼½¾");
+    static const QString to = QStringLiteral("€ŠšŽžŒœŸ");
+    QString text = QString::fromLatin1(bytes);
+    for (QChar &c : text)
+        if (const qsizetype at = from.indexOf(c); at >= 0)
+            c = to.at(at);
     return text;
 }
 
@@ -65,6 +79,7 @@ const QList<Encoding> &known()
 {
     static const QList<Encoding> list = {
         {kWestern, QT_TRANSLATE_NOOP("MainWindow", "Europa occidental (Windows-1252, Latin-1)")},
+        {kLatin9, QT_TRANSLATE_NOOP("MainWindow", "Europa occidental con euro (ISO-8859-15)")},
         {kDos, QT_TRANSLATE_NOOP("MainWindow", "Europa occidental, MS-DOS (CP850)")},
         {QStringLiteral("windows-1250"),
          QT_TRANSLATE_NOOP("MainWindow", "Europa central y oriental (Windows-1250)")},
@@ -86,8 +101,10 @@ QString canonicalName(const QString &charset)
 {
     const QString c = charset.trimmed().toLower();
     if (c == QLatin1String("iso-8859-1") || c == QLatin1String("latin1")
-        || c == QLatin1String("iso-8859-15") || c == QLatin1String("us-ascii"))
+        || c == QLatin1String("us-ascii"))
         return kWestern;
+    if (c == QLatin1String("latin-9") || c == QLatin1String("latin9"))
+        return kLatin9;
     if (c == QLatin1String("gb2312") || c == QLatin1String("gbk"))
         return QStringLiteral("GB18030");
     for (const Encoding &e : known())
@@ -115,6 +132,24 @@ const QRegularExpression &charsetPattern()
     return re;
 }
 
+// Hasta dónde puede estar la declaración: la cabecera, que a veces empieza por un script
+// o un comentario muy largo.
+qsizetype headLength(const QString &html)
+{
+    static const QRegularExpression end(QStringLiteral("</head\\b|<body\\b"),
+                                        QRegularExpression::CaseInsensitiveOption);
+    const qsizetype at = html.indexOf(end);
+    return at < 0 ? html.size() : at;
+}
+
+bool isValidUtf8(const QByteArray &bytes)
+{
+    QStringDecoder decoder(QStringConverter::Utf8, QStringConverter::Flag::Stateless);
+    const QString text = decoder.decode(bytes);
+    Q_UNUSED(text)  // el error no se sabe hasta convertirlo
+    return !decoder.hasError();
+}
+
 }  // namespace
 
 QString decode(const QByteArray &bytes, const QString &encoding, bool *ok)
@@ -123,6 +158,8 @@ QString decode(const QByteArray &bytes, const QString &encoding, bool *ok)
     QString text;
     if (encoding == kWestern) {
         text = decodeCp1252(bytes, &fine);
+    } else if (encoding == kLatin9) {
+        text = decodeLatin9(bytes);
     } else {
         QStringDecoder decoder(encoding.toLatin1().constData());  // quita el BOM si lo hay (UTF-16)
         if (decoder.isValid())
@@ -147,6 +184,11 @@ QList<Encoding> candidates(const QByteArray &bytes, const QString &language,
                                               "Unicode de 16 o 32 bits (UTF-16, UTF-32)")}}
                   : QList<Encoding>{};
     }
+
+    // Ya es UTF-8: si no se ha podido abrir es por otra cosa (caracteres que Qt no puede
+    // guardar), y «convertirlo» destrozaría los acentos.
+    if (isValidUtf8(bytes))
+        return {};
 
     QList<Encoding> found;
     int western = 0;
@@ -195,22 +237,30 @@ QString sample(const QString &text)
 
 QString declaredCharset(const QByteArray &html)
 {
-    // Tiene que estar al principio de la página para que el navegador la tenga en cuenta.
-    const QRegularExpressionMatch m =
-        charsetPattern().match(QString::fromLatin1(html.left(4096)));
+    const QString text = QString::fromLatin1(html);
+    const QRegularExpressionMatch m = charsetPattern().match(text.left(headLength(text)));
     return m.hasMatch() ? m.captured(2) : QString();
+}
+
+QList<std::pair<qsizetype, qsizetype>> foreignCharsets(const QString &html)
+{
+    QList<std::pair<qsizetype, qsizetype>> spans;
+    QRegularExpressionMatchIterator it =
+        charsetPattern().globalMatch(html.left(headLength(html)));
+    while (it.hasNext()) {
+        const QRegularExpressionMatch m = it.next();
+        const QString name = m.captured(2).toLower();
+        if (name != QLatin1String("utf-8") && name != QLatin1String("utf8"))
+            spans.prepend({m.capturedStart(2), m.capturedLength(2)});
+    }
+    return spans;
 }
 
 QString withUtf8Charset(const QString &html)
 {
     QString out = html;
-    QList<std::pair<qsizetype, qsizetype>> spans;
-    QRegularExpressionMatchIterator it = charsetPattern().globalMatch(html.left(4096));
-    while (it.hasNext()) {
-        const QRegularExpressionMatch m = it.next();
-        spans.prepend({m.capturedStart(2), m.capturedLength(2)});  // de atrás adelante
-    }
-    for (const auto &[start, length] : std::as_const(spans))
+    const auto spans = foreignCharsets(html);
+    for (const auto &[start, length] : spans)
         out.replace(start, length, QStringLiteral("utf-8"));
     return out;
 }

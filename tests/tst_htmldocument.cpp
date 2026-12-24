@@ -4,6 +4,8 @@
 #include <QClipboard>
 #include <QComboBox>
 #include <QDesktopServices>
+#include <QMimeData>
+#include <QStatusBar>
 #include <QPlainTextEdit>
 #include <QSettings>
 #include <QStandardPaths>
@@ -13,11 +15,14 @@
 #include <QTextLayout>
 
 #include "appsettings.h"
+#include "diskwatcher.h"
+#include "distractionfreecontroller.h"
 #include "documentio.h"
 #include "editorstack.h"
 #include "exportcontroller.h"
 #include "filecontroller.h"
 #include "focuseditor.h"
+#include "htmlpage.h"
 #include "htmlpreview.h"
 #include "legacyencodingdialog.h"
 #include "mainwindow.h"
@@ -40,9 +45,16 @@ private slots:
     void previewToggleAndTabs();
     void previewNeverLeavesTheDisk();
     void previewLinks();
+    void hostilePageIsHarmless();
+    void deepTablesAreFlattened();
     void highlightsOnlyHtml();
     void exportsThePage();
+    void exportKeepsPointSizes();
     void opensInBrowser();
+    void opensInBrowserWhenWeAreTheDefault();
+    void savingAccentsUpdatesTheCharset();
+    void distractionFreeStaysSingleColumn();
+    void declinedReloadIsNotSilent();
     void legacyIsConverted_data();
     void legacyIsConverted();
     void legacyDeclinedLeavesEverything();
@@ -190,6 +202,50 @@ void TestPlainText::previewLinks()
     QCOMPARE(w.m_tabs->count(), 2);
 }
 
+void TestPlainText::hostilePageIsHarmless()
+{
+    const QString png = m_dir.filePath(QStringLiteral("s.png"));
+    QImage red(3, 3, QImage::Format_RGB32);
+    red.fill(Qt::red);
+    QVERIFY(red.save(png));
+    QVERIFY(mdhtmlpage::isRegularLocalFile(QUrl::fromLocalFile(png)));
+    // Rutas de red disfrazadas: sin host, pero Windows las manda al servidor.
+    for (const char *url : {"file://servidor/r.png", "file:///%2Fservidor/r.png",
+                            "file:///%5C%5Cservidor/r.png", "file:/%5Cservidor/r.png",
+                            "file:///%3F%3F/UNC/servidor/r.png", "file:///dev/zero",
+                            "http://ejemplo.invalid/r.png"})
+        QVERIFY2(!mdhtmlpage::isRegularLocalFile(QUrl(QString::fromLatin1(url))), url);
+
+    // Un dispositivo que no se acaba agotaba la memoria al abrir la página y al exportarla.
+    const QString path = write(QStringLiteral("z.html"),
+                               "<head><link rel=stylesheet href='/dev/zero'></head><p>z<img src='/dev/zero'>"
+                               "<img src='//servidor/r.png'><img src='s.png'></p>");
+    MainWindow w;
+    w.show();
+    w.openPathInTab(path);
+    QVERIFY(view(w)->toPlainText().startsWith(QLatin1Char('z')));
+    w.m_stack->exporter()->copyHtmlToClipboard();
+    const QString html = QApplication::clipboard()->mimeData()->html();
+    QVERIFY(html.contains(QStringLiteral("data:image/png")));  // la suya sí
+    QVERIFY(!html.contains(QStringLiteral("/dev/zero")));
+    QVERIFY(!html.contains(QStringLiteral("servidor")));
+}
+
+void TestPlainText::deepTablesAreFlattened()
+{
+    const QString normal = QStringLiteral("<table><tr><td>a<table><tr><td>b</table></table>");
+    QCOMPARE(mdhtmlpage::withoutDeepTables(normal), normal);
+    QString deep;
+    for (int i = 0; i < 60; ++i)
+        deep += QStringLiteral("<TABLE border=1><tr><td>n%1 ").arg(i);
+    MainWindow w;
+    w.show();
+    w.openPathInTab(write(QStringLiteral("t.html"), deep.toUtf8()));  // no terminaba
+    QVERIFY(view(w)->toPlainText().contains(QStringLiteral("n59")));
+    w.m_stack->exporter()->copyHtmlToClipboard();
+    QVERIFY(QApplication::clipboard()->text().contains(QStringLiteral("n59")));
+}
+
 void TestPlainText::highlightsOnlyHtml()
 {
     const auto colored = [](const MainWindow &w) {
@@ -226,6 +282,101 @@ void TestPlainText::opensInBrowser()
     w.openPathInTab(path);
     w.m_browserAction->trigger();
     QCOMPARE(m_opened, QList<QUrl>{QUrl::fromLocalFile(path)});
+}
+
+void TestPlainText::exportKeepsPointSizes()
+{
+    MainWindow w;
+    w.show();
+    w.openPathInTab(write(QStringLiteral("p.html"), "<p style='font-size:24pt'>grande</p>"));
+    w.m_stack->exporter()->copyHtmlToClipboard();
+    QVERIFY(QApplication::clipboard()->mimeData()->html().contains(
+        QStringLiteral("font-size:24pt")));
+}
+
+// Si este programa es el predeterminado para HTML, abrir «con el predeterminado» volvería
+// a traer aquí la página: hay que lanzar el navegador.
+void TestPlainText::opensInBrowserWhenWeAreTheDefault()
+{
+    if (QSysInfo::kernelType() != QLatin1String("linux"))
+        QSKIP("Solo en Linux el programa se anuncia para HTML");
+    QTemporaryDir bin;
+    const auto script = [&bin](const char *name, const QByteArray &body) {
+        QFile f(bin.filePath(QString::fromLatin1(name)));
+        return f.open(QIODevice::WriteOnly) && f.write("#!/bin/sh\n" + body) > 0
+               && f.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+    };
+    const QString log = bin.filePath(QStringLiteral("log"));
+    QVERIFY(script("xdg-mime", "echo md-editor.desktop\n"));
+    QVERIFY(script("xdg-settings", "echo navegador.desktop\n"));
+    QVERIFY(script("gtk-launch", "echo \"$1 $2\" > '" + log.toUtf8() + "'\n"));
+    const QByteArray path = qgetenv("PATH");
+    qputenv("PATH", bin.path().toUtf8() + ':' + path);
+    const QString page = write(QStringLiteral("n.html"), "<p>n</p>");
+    MainWindow w;
+    w.show();
+    w.openPathInTab(page);
+    w.m_browserAction->trigger();
+    qputenv("PATH", path);
+    QTRY_COMPARE(read(log), "navegador.desktop " + QUrl::fromLocalFile(page).toEncoded() + '\n');
+    QVERIFY(m_opened.isEmpty());
+}
+
+void TestPlainText::savingAccentsUpdatesTheCharset()
+{
+    const QByteArray ascii = "<meta charset=iso-8859-1><p>a&ntilde;o</p>";
+    const QString path = write(QStringLiteral("q.html"), ascii);
+    MainWindow w;
+    w.show();
+    w.openPathInTab(path);
+    QVERIFY(w.m_stack->file()->save());
+    QCOMPARE(read(path), ascii);  // solo ASCII: vale lo que declara
+    w.m_stack->activeEditor()->moveCursor(QTextCursor::End);
+    w.m_stack->activeEditor()->insertPlainText(QStringLiteral("ñ"));
+    QVERIFY(w.m_stack->file()->save());
+    QCOMPARE(read(path), QByteArray("<meta charset=utf-8><p>a&ntilde;o</p>\xC3\xB1"));
+    QVERIFY(!w.m_stack->documentIo()->isModified());
+}
+
+void TestPlainText::distractionFreeStaysSingleColumn()
+{
+    MainWindow w;
+    w.show();
+    w.m_distraction->setActive(true);
+    w.openPathInTab(write(QStringLiteral("s.html"), "<p>s</p>"));
+    QVERIFY(w.m_stack->split()->isLiteral());
+    QVERIFY(!view(w)->isVisible());
+    w.m_splitAction->setChecked(true);  // si se pide, sí
+    QVERIFY(view(w)->isVisible());
+    w.m_distraction->setActive(false);
+}
+
+void TestPlainText::declinedReloadIsNotSilent()
+{
+    const QString path = write(QStringLiteral("u.txt"), "uno\n");
+    MainWindow w;
+    w.show();
+    w.openPathInTab(path);
+    write(QStringLiteral("u.txt"), "a\xF1o\n");
+    int asked = 0;
+    QTimer::singleShot(0, &w, [&] {
+        if (auto *d = qobject_cast<LegacyEncodingDialog *>(QApplication::activeModalWidget())) {
+            ++asked;
+            // Otro cambio con el diálogo abierto no abre un segundo diálogo encima.
+            write(QStringLiteral("u.txt"), "a\xF1o\n");
+            w.m_stack->diskWatcher()->recheck();
+            QCOMPARE(QApplication::activeModalWidget(), d);
+            d->reject();
+        }
+    });
+    w.m_stack->diskWatcher()->recheck();
+    QCOMPARE(asked, 1);
+    QVERIFY(w.m_stack->documentIo()->isModified());
+    QVERIFY(w.isWindowModified());
+    QVERIFY(!w.statusBar()->currentMessage().contains(QStringLiteral("recargado")));
+    QCOMPARE(w.m_stack->activeEditor()->toPlainText(), QStringLiteral("uno\n"));
+    w.m_stack->diskWatcher()->recheck();  // por ese mismo contenido ya se preguntó
+    QCOMPARE(asked, 1);
 }
 
 void TestPlainText::legacyIsConverted_data()

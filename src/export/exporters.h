@@ -236,7 +236,10 @@ bool writeEpub(const QTextDocument *doc, const QString &path, const Language &la
 /// editor (`IsMath`, `MathTex`, `MathBlock`). El llamador es dueño del
 /// documento devuelto. LaTeX, en cambio, emite las fórmulas verbatim a partir
 /// del original con `toLatex`.
-QTextDocument *cloneForExport(const QTextDocument *src);
+///
+/// `keepFontSizes`: conserva los tamaños en puntos. En un Markdown solo los tiene el
+/// código, y son los de pantalla; en una página web los ha puesto su autor.
+QTextDocument *cloneForExport(const QTextDocument *src, bool keepFontSizes = false);
 
 /// \brief Encoge (nunca agranda) las imágenes de `doc` que sobresalen de `maxWidth`
 /// (en unidades del documento), conservando la proporción. Sin esto, una imagen más

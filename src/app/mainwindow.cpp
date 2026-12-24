@@ -345,6 +345,12 @@ void MainWindow::connectStack(EditorStack *stack)
         if (m_recentFiles)
             m_recentFiles->removeFile(path);  // ya no accesible: quitar de recientes
     });
+    // Abrir una página web enseña su vista previa, pero ese modo es de una sola columna.
+    connect(stack->documentIo(), &DocumentIo::formatChanged, this, [this, stack] {
+        if (stack == m_stack && m_distraction && m_distraction->isActive()
+            && stack->split()->isLiteral() && stack->split()->hasSidePanel())
+            stack->split()->toggleSplitView(false);
+    });
     connect(stack, &EditorStack::previewLinkActivated, this, &MainWindow::openPreviewLink);
     connect(stack, &EditorStack::diskExternalChange, this, [this, stack](const QByteArray &b) {
         if (stack == m_stack)

@@ -26,6 +26,7 @@
 #include "tablecontroller.h"
 #include "findreplacebar.h"
 #include "focuseditor.h"
+#include "htmlpage.h"
 #include "markdownrender.h"
 #include "listcontinuation.h"
 #include "gotoheadingdialog.h"
@@ -561,8 +562,7 @@ void MainWindow::openPreviewLink(const QUrl &url)
     static const QStringList schemes = {QStringLiteral("http"), QStringLiteral("https"),
                                         QStringLiteral("mailto")};
     if (schemes.contains(url.scheme())
-        || (url.isLocalFile() && url.host().isEmpty() && mdformat::isKnown(url.toLocalFile())
-            && QFileInfo(url.toLocalFile()).isFile()))
+        || (mdhtmlpage::isRegularLocalFile(url) && mdformat::isKnown(url.toLocalFile())))
         openLink(url.toString());
     else
         showStatusMessage(tr("No se abre desde la vista previa: %1").arg(url.toDisplayString()));

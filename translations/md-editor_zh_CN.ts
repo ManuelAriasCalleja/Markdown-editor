@@ -112,28 +112,28 @@
 <context>
     <name>EditorStack</name>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="71"/>
+        <location filename="../src/editor/editorstack.cpp" line="72"/>
         <location filename="../src/view/splitviewcontroller.cpp" line="151"/>
         <source>Editor del documento</source>
         <translation>文档编辑器</translation>
     </message>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="74"/>
+        <location filename="../src/editor/editorstack.cpp" line="75"/>
         <source>Editor visual: el formato se aplica sobre el texto renderizado, sin ver la sintaxis Markdown.</source>
         <translation>可视化编辑器：直接在渲染后的文本上设置格式，无需查看 Markdown 语法。</translation>
     </message>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="78"/>
+        <location filename="../src/editor/editorstack.cpp" line="79"/>
         <source>Empieza a escribir. Da formato con la barra o tecleando Markdown.</source>
         <translation>开始输入吧。可以使用工具栏设置格式，也可以直接键入 Markdown。</translation>
     </message>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="377"/>
+        <location filename="../src/editor/editorstack.cpp" line="383"/>
         <source>No se pudo abrir el navegador.</source>
         <translation>无法打开浏览器。</translation>
     </message>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="845"/>
+        <location filename="../src/editor/editorstack.cpp" line="851"/>
         <source>Fórmula: %1</source>
         <translation>公式：%1</translation>
     </message>
@@ -302,22 +302,22 @@
         <translation>页面预览</translation>
     </message>
     <message>
-        <location filename="../src/view/htmlpreview.cpp" line="47"/>
+        <location filename="../src/view/htmlpreview.cpp" line="48"/>
         <source>Vista previa simplificada</source>
         <translation>简化预览</translation>
     </message>
     <message>
-        <location filename="../src/view/htmlpreview.cpp" line="48"/>
+        <location filename="../src/view/htmlpreview.cpp" line="49"/>
         <source>Muestra HTML y CSS básicos, sin JavaScript ni contenido de Internet</source>
         <translation>显示基本的 HTML 和 CSS，不含 JavaScript 和网络内容</translation>
     </message>
     <message>
-        <location filename="../src/view/htmlpreview.cpp" line="49"/>
+        <location filename="../src/view/htmlpreview.cpp" line="50"/>
         <source>Abrir en el navegador</source>
         <translation>在浏览器中打开</translation>
     </message>
     <message>
-        <location filename="../src/view/htmlpreview.cpp" line="50"/>
+        <location filename="../src/view/htmlpreview.cpp" line="51"/>
         <source>Abre la página guardada en tu navegador, tal como es</source>
         <translation>在浏览器中打开已保存的页面，显示其真实效果</translation>
     </message>
@@ -340,17 +340,17 @@
         <translation>原始编码(&amp;O)：</translation>
     </message>
     <message>
-        <location filename="../src/widgets/legacyencodingdialog.cpp" line="41"/>
+        <location filename="../src/widgets/legacyencodingdialog.cpp" line="43"/>
         <source>Así se lee. Si ves símbolos raros, prueba con otra codificación:</source>
         <translation>文本显示如下。如果看到奇怪的符号，请尝试其他编码：</translation>
     </message>
     <message>
-        <location filename="../src/widgets/legacyencodingdialog.cpp" line="46"/>
+        <location filename="../src/widgets/legacyencodingdialog.cpp" line="48"/>
         <source>El archivo no cambia hasta que lo guardes. Entonces quedará en UTF-8.</source>
         <translation>在您保存之前，文件不会改变。保存后将使用 UTF-8。</translation>
     </message>
     <message>
-        <location filename="../src/widgets/legacyencodingdialog.cpp" line="51"/>
+        <location filename="../src/widgets/legacyencodingdialog.cpp" line="53"/>
         <source>Convertir y abrir</source>
         <translation>转换并打开</translation>
     </message>
@@ -373,148 +373,148 @@
         <translation>所见即所得的 Markdown 编辑器 — 使用顶部工具栏输入并设置格式</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="355"/>
+        <location filename="../src/app/mainwindow.cpp" line="361"/>
         <source>El archivo se eliminó o movió en disco.</source>
         <translation>该文件已在磁盘上被删除或移动。</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="425"/>
+        <location filename="../src/app/mainwindow.cpp" line="431"/>
         <source>Versión %1</source>
         <translation>版本 %1</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="426"/>
+        <location filename="../src/app/mainwindow.cpp" line="432"/>
         <source>Desarrollado por Manuel Arias Calleja</source>
         <translation>由 Manuel Arias Calleja 开发</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="427"/>
+        <location filename="../src/app/mainwindow.cpp" line="433"/>
         <source>Editor WYSIWYG de Markdown en Qt6 + C++17.</source>
         <translation>基于 Qt6 + C++17 的所见即所得 Markdown 编辑器。</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="434"/>
+        <location filename="../src/app/mainwindow.cpp" line="440"/>
         <source>Acerca de</source>
         <translation>关于</translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/app/mainwindow.cpp" line="497"/>
+        <location filename="../src/app/mainwindow.cpp" line="503"/>
         <source>%1 palabra(s)</source>
         <translation>
             <numerusform>%1 个词</numerusform>
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/app/mainwindow.cpp" line="499"/>
+        <location filename="../src/app/mainwindow.cpp" line="505"/>
         <source>%1 carácter(es)</source>
         <translation>
             <numerusform>%1 个字符</numerusform>
         </translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="506"/>
+        <location filename="../src/app/mainwindow.cpp" line="512"/>
         <source>Selección: </source>
         <translation>选区： </translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="516"/>
+        <location filename="../src/app/mainwindow.cpp" line="522"/>
         <source>Ln %1, Col %2</source>
         <translation>行 %1，列 %2</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="530"/>
+        <location filename="../src/app/mainwindow.cpp" line="536"/>
         <source>Estadísticas del documento</source>
         <translation>文档统计</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="532"/>
+        <location filename="../src/app/mainwindow.cpp" line="538"/>
         <source>Palabras:</source>
         <translation>词数：</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="533"/>
+        <location filename="../src/app/mainwindow.cpp" line="539"/>
         <source>Caracteres:</source>
         <translation>字符数：</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="534"/>
+        <location filename="../src/app/mainwindow.cpp" line="540"/>
         <source>Caracteres (sin espacios):</source>
         <translation>字符数（不含空格）：</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="536"/>
+        <location filename="../src/app/mainwindow.cpp" line="542"/>
         <source>Párrafos:</source>
         <translation>段落数：</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="537"/>
+        <location filename="../src/app/mainwindow.cpp" line="543"/>
         <source>Frases:</source>
         <translation>句数：</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="538"/>
+        <location filename="../src/app/mainwindow.cpp" line="544"/>
         <source>Tiempo de lectura:</source>
         <translation>阅读时间：</translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/app/mainwindow.cpp" line="553"/>
+        <location filename="../src/app/mainwindow.cpp" line="559"/>
         <source>~%n min</source>
         <translation>
             <numerusform>约 %n 分钟</numerusform>
         </translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="562"/>
+        <location filename="../src/app/mainwindow.cpp" line="568"/>
         <source>~%1 h</source>
         <translation>约 %1 小时</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="563"/>
+        <location filename="../src/app/mainwindow.cpp" line="569"/>
         <source>~%1 h %2 min</source>
         <translation>约 %1 小时 %2 分钟</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="635"/>
-        <location filename="../src/app/mainwindow.cpp" line="716"/>
-        <location filename="../src/app/mainwindow.cpp" line="1109"/>
+        <location filename="../src/app/mainwindow.cpp" line="641"/>
+        <location filename="../src/app/mainwindow.cpp" line="722"/>
+        <location filename="../src/app/mainwindow.cpp" line="1115"/>
         <location filename="../src/app/mainwindowsession.cpp" line="226"/>
         <source>Sin título</source>
         <translation>无标题</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="715"/>
+        <location filename="../src/app/mainwindow.cpp" line="721"/>
         <location filename="../src/app/mainwindowsession.cpp" line="228"/>
         <source>%1[*] — md-editor</source>
         <translation>%1[*] — md-editor</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="758"/>
+        <location filename="../src/app/mainwindow.cpp" line="764"/>
         <location filename="../src/io/filecontroller.cpp" line="155"/>
         <source>Abrir carpeta contenedora</source>
         <translation>打开所在文件夹</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="759"/>
+        <location filename="../src/app/mainwindow.cpp" line="765"/>
         <source>Copiar nombre del archivo</source>
         <translation>复制文件名</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="760"/>
+        <location filename="../src/app/mainwindow.cpp" line="766"/>
         <source>Copiar ruta completa</source>
         <translation>复制完整路径</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="768"/>
+        <location filename="../src/app/mainwindow.cpp" line="774"/>
         <source>Abrir en una nueva ventana</source>
         <translation>在新窗口中打开</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="812"/>
+        <location filename="../src/app/mainwindow.cpp" line="818"/>
         <source>No se pudo abrir una nueva ventana.</source>
         <translation>无法打开新窗口。</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="846"/>
+        <location filename="../src/app/mainwindow.cpp" line="852"/>
         <source>Abrir</source>
         <translation>打开</translation>
     </message>
@@ -523,52 +523,52 @@
         <translation type="vanished">Markdown 文件 (*.md *.markdown *.txt);;所有文件 (*)</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="855"/>
+        <location filename="../src/app/mainwindow.cpp" line="861"/>
         <source>Importar HTML</source>
         <translation>导入 HTML</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="856"/>
+        <location filename="../src/app/mainwindow.cpp" line="862"/>
         <source>Páginas HTML (*.html *.htm);;Todos los archivos (*)</source>
         <translation>HTML 网页 (*.html *.htm);;所有文件 (*)</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="862"/>
-        <location filename="../src/app/mainwindow.cpp" line="886"/>
-        <location filename="../src/app/mainwindow.cpp" line="893"/>
-        <location filename="../src/app/mainwindow.cpp" line="953"/>
-        <location filename="../src/app/mainwindow.cpp" line="978"/>
+        <location filename="../src/app/mainwindow.cpp" line="868"/>
+        <location filename="../src/app/mainwindow.cpp" line="892"/>
+        <location filename="../src/app/mainwindow.cpp" line="899"/>
+        <location filename="../src/app/mainwindow.cpp" line="959"/>
+        <location filename="../src/app/mainwindow.cpp" line="984"/>
         <source>No se pudo importar</source>
         <translation>导入失败</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="863"/>
-        <location filename="../src/app/mainwindow.cpp" line="887"/>
+        <location filename="../src/app/mainwindow.cpp" line="869"/>
+        <location filename="../src/app/mainwindow.cpp" line="893"/>
         <source>No se pudo leer «%1».</source>
         <translation>无法读取「%1」。</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="894"/>
+        <location filename="../src/app/mainwindow.cpp" line="900"/>
         <source>No se pudo sacar texto de «%1».</source>
         <translation>无法从「%1」中提取文本。</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="899"/>
+        <location filename="../src/app/mainwindow.cpp" line="905"/>
         <source>Puede que el libro esté protegido con DRM (los comprados en tiendas suelen estarlo), que esté dañado o que no sea realmente un EPUB. Prueba con una copia sin DRM o ábrelo y vuelve a exportarlo desde un programa como Calibre.</source>
         <translation>该书可能受 DRM 保护（从商店购买的书通常如此）、已损坏，或并非真正的 EPUB。请尝试使用无 DRM 的副本，或在 Calibre 等程序中打开并重新导出。</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="914"/>
+        <location filename="../src/app/mainwindow.cpp" line="920"/>
         <source>Falta Pandoc</source>
         <translation>缺少 Pandoc</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="915"/>
+        <location filename="../src/app/mainwindow.cpp" line="921"/>
         <source>Para importar DOCX, ODT, RTF, LaTeX y otros formatos hace falta Pandoc, un programa aparte que no está instalado.</source>
         <translation>导入 DOCX、ODT、RTF、LaTeX 等格式需要 Pandoc，这是一个未安装的独立程序。</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="919"/>
+        <location filename="../src/app/mainwindow.cpp" line="925"/>
         <source>Instálalo con:
 
     %1
@@ -581,12 +581,12 @@ o descárgalo de https://pandoc.org/installing.html. No hace falta reiniciar md-
 或从 https://pandoc.org/installing.html 下载。无需重启 md-editor，重新导入即可。</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="954"/>
+        <location filename="../src/app/mainwindow.cpp" line="960"/>
         <source>Pandoc no pudo convertir «%1».</source>
         <translation>Pandoc 无法转换「%1」。</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="957"/>
+        <location filename="../src/app/mainwindow.cpp" line="963"/>
         <source>La conversión tardó más de 30 segundos y se canceló. Si el documento es muy grande, conviértelo desde una terminal, sin límite de tiempo:
 
     pandoc &quot;%1&quot; -t gfm -o documento.md</source>
@@ -595,22 +595,22 @@ o descárgalo de https://pandoc.org/installing.html. No hace falta reiniciar md-
     pandoc &quot;%1&quot; -t gfm -o document.md</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="961"/>
+        <location filename="../src/app/mainwindow.cpp" line="967"/>
         <source>Puede que el archivo esté dañado, protegido con contraseña, o que su extensión no corresponda a su formato real. Prueba a abrirlo con su programa original y guardarlo de nuevo.</source>
         <translation>文件可能已损坏或受密码保护，或者其扩展名与实际格式不符。请尝试用原始程序打开并重新保存。</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="965"/>
+        <location filename="../src/app/mainwindow.cpp" line="971"/>
         <source>Motivo que da Pandoc: %1</source>
         <translation>Pandoc 给出的原因：%1</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="979"/>
+        <location filename="../src/app/mainwindow.cpp" line="985"/>
         <source>«%1» no contiene texto que importar.</source>
         <translation>「%1」中没有可导入的文本。</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="982"/>
+        <location filename="../src/app/mainwindow.cpp" line="988"/>
         <source>Pandoc lo leyó sin errores, pero el resultado está vacío. Suele pasar con documentos que solo tienen imágenes (por ejemplo, páginas escaneadas), cuyo texto no se puede extraer.</source>
         <translation>Pandoc 读取时没有出错，但结果为空。这通常发生在只包含图片的文档（例如扫描页面）上，其中的文字无法提取。</translation>
     </message>
@@ -625,12 +625,12 @@ o descárgalo de https://pandoc.org/installing.html. No hace falta reiniciar md-
 %1</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="879"/>
+        <location filename="../src/app/mainwindow.cpp" line="885"/>
         <source>Importar EPUB</source>
         <translation>导入 EPUB</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="880"/>
+        <location filename="../src/app/mainwindow.cpp" line="886"/>
         <source>Libros EPUB (*.epub);;Todos los archivos (*)</source>
         <translation>EPUB 电子书 (*.epub);;所有文件 (*)</translation>
     </message>
@@ -651,13 +651,13 @@ o descárgalo de https://pandoc.org/installing.html. No hace falta reiniciar md-
 %1</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="929"/>
+        <location filename="../src/app/mainwindow.cpp" line="935"/>
         <source>Importar con Pandoc</source>
         <translation>使用 Pandoc 导入</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="847"/>
-        <location filename="../src/app/mainwindow.cpp" line="930"/>
+        <location filename="../src/app/mainwindow.cpp" line="853"/>
+        <location filename="../src/app/mainwindow.cpp" line="936"/>
         <source>Documentos compatibles (%1);;Todos los archivos (*)</source>
         <translation>支持的文档 (%1);;所有文件 (*)</translation>
     </message>
@@ -670,32 +670,32 @@ o descárgalo de https://pandoc.org/installing.html. No hace falta reiniciar md-
         <translation type="vanished">该文件没有产生任何内容。</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="995"/>
+        <location filename="../src/app/mainwindow.cpp" line="1001"/>
         <source>Imágenes extraídas a: %1</source>
         <translation>图片已提取到：%1</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="1095"/>
+        <location filename="../src/app/mainwindow.cpp" line="1101"/>
         <source>No hay pestañas cerradas para reabrir.</source>
         <translation>没有可重新打开的已关闭标签页。</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowinput.cpp" line="171"/>
+        <location filename="../src/app/mainwindowinput.cpp" line="172"/>
         <source>Arrastrar entre ventanas no está disponible en esta sesión.</source>
         <translation>此会话中无法在窗口之间拖动。</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowinput.cpp" line="299"/>
+        <location filename="../src/app/mainwindowinput.cpp" line="300"/>
         <source>Clic para marcar o desmarcar la tarea</source>
         <translation>单击可勾选或取消勾选任务</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowinput.cpp" line="305"/>
+        <location filename="../src/app/mainwindowinput.cpp" line="306"/>
         <source>Clic para ir a la nota al pie</source>
         <translation>单击可跳转到脚注</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowinput.cpp" line="312"/>
+        <location filename="../src/app/mainwindowinput.cpp" line="313"/>
         <source>Ctrl+clic para abrir el enlace: %1</source>
         <translation>Ctrl+单击可打开链接：%1</translation>
     </message>
@@ -1763,12 +1763,12 @@ o descárgalo de https://pandoc.org/installing.html. No hace falta reiniciar md-
         <translation>保留我的版本</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowsession.cpp" line="282"/>
+        <location filename="../src/app/mainwindowsession.cpp" line="286"/>
         <source>No se pudo recargar</source>
         <translation>重新加载失败</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowsession.cpp" line="283"/>
+        <location filename="../src/app/mainwindowsession.cpp" line="287"/>
         <source>No se pudo recargar «%1» desde el disco.</source>
         <translation>无法从磁盘重新加载「%1」。</translation>
     </message>
@@ -1783,17 +1783,17 @@ o descárgalo de https://pandoc.org/installing.html. No hace falta reiniciar md-
 %2</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowsession.cpp" line="307"/>
+        <location filename="../src/app/mainwindowsession.cpp" line="321"/>
         <source>Revertir a lo guardado</source>
         <translation>还原为已保存的版本</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowsession.cpp" line="308"/>
+        <location filename="../src/app/mainwindowsession.cpp" line="322"/>
         <source>Se descartarán los cambios sin guardar de «%1» y se recargará la versión del disco. ¿Continuar?</source>
         <translation>「%1」中未保存的更改将被放弃，并重新加载磁盘上的版本。要继续吗？</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowsession.cpp" line="316"/>
+        <location filename="../src/app/mainwindowsession.cpp" line="330"/>
         <source>Revertido a la versión guardada.</source>
         <translation>已还原为保存过的版本。</translation>
     </message>
@@ -2924,116 +2924,116 @@ Cómo solucionarlo:
         <translation>忽略「%1」</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="94"/>
+        <location filename="../src/export/exportcontroller.cpp" line="95"/>
         <source>Idioma del documento</source>
         <translation>文档语言</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="95"/>
+        <location filename="../src/export/exportcontroller.cpp" line="96"/>
         <source>Idioma para la exportación:</source>
         <translation>导出所用的语言：</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="196"/>
-        <location filename="../src/export/exportcontroller.cpp" line="221"/>
+        <location filename="../src/export/exportcontroller.cpp" line="202"/>
+        <location filename="../src/export/exportcontroller.cpp" line="227"/>
         <source>No se pudo exportar</source>
         <translation>导出失败</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="222"/>
+        <location filename="../src/export/exportcontroller.cpp" line="228"/>
         <source>No se pudo exportar a PDF «%1».</source>
         <translation>无法导出为 PDF「%1」。</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="273"/>
+        <location filename="../src/export/exportcontroller.cpp" line="279"/>
         <source>Imprimir</source>
         <translation>打印</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="279"/>
+        <location filename="../src/export/exportcontroller.cpp" line="285"/>
         <source>Documento enviado a la impresora.</source>
         <translation>文档已发送到打印机。</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="311"/>
-        <location filename="../src/export/exportcontroller.cpp" line="330"/>
+        <location filename="../src/export/exportcontroller.cpp" line="317"/>
+        <location filename="../src/export/exportcontroller.cpp" line="336"/>
         <source>No hay texto seleccionado.</source>
         <translation>没有选中任何文本。</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="316"/>
+        <location filename="../src/export/exportcontroller.cpp" line="322"/>
         <source>Imprimir selección</source>
         <translation>打印所选内容</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="320"/>
+        <location filename="../src/export/exportcontroller.cpp" line="326"/>
         <source>Selección enviada a la impresora.</source>
         <translation>所选内容已发送到打印机。</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="334"/>
+        <location filename="../src/export/exportcontroller.cpp" line="340"/>
         <source>Exportar selección a PDF</source>
         <translation>将所选内容导出为 PDF</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="335"/>
-        <location filename="../src/export/exportcontroller.cpp" line="401"/>
+        <location filename="../src/export/exportcontroller.cpp" line="341"/>
+        <location filename="../src/export/exportcontroller.cpp" line="407"/>
         <source>PDF (*.pdf)</source>
         <translation>PDF (*.pdf)</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="343"/>
-        <location filename="../src/export/exportcontroller.cpp" line="414"/>
+        <location filename="../src/export/exportcontroller.cpp" line="349"/>
+        <location filename="../src/export/exportcontroller.cpp" line="420"/>
         <source>Exportado a PDF: %1</source>
         <translation>已导出为 PDF：%1</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="353"/>
+        <location filename="../src/export/exportcontroller.cpp" line="359"/>
         <source>Vista previa de impresión</source>
         <translation>打印预览</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="380"/>
+        <location filename="../src/export/exportcontroller.cpp" line="386"/>
         <source>Copiado como HTML al portapapeles.</source>
         <translation>已作为 HTML 复制到剪贴板。</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="395"/>
+        <location filename="../src/export/exportcontroller.cpp" line="401"/>
         <source>Copiado como Markdown al portapapeles.</source>
         <translation>已作为 Markdown 复制到剪贴板。</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="401"/>
+        <location filename="../src/export/exportcontroller.cpp" line="407"/>
         <source>Exportar a PDF</source>
         <translation>导出为 PDF</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="422"/>
+        <location filename="../src/export/exportcontroller.cpp" line="428"/>
         <source>Exportar a HTML</source>
         <translation>导出为 HTML</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="423"/>
+        <location filename="../src/export/exportcontroller.cpp" line="429"/>
         <source>HTML (*.html *.htm)</source>
         <translation>HTML (*.html *.htm)</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="425"/>
+        <location filename="../src/export/exportcontroller.cpp" line="431"/>
         <source>No se pudo exportar a HTML «%1».</source>
         <translation>无法导出为 HTML「%1」。</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="443"/>
+        <location filename="../src/export/exportcontroller.cpp" line="449"/>
         <source>No se pudo exportar a ODF «%1».</source>
         <translation>无法导出为 ODF「%1」。</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="456"/>
+        <location filename="../src/export/exportcontroller.cpp" line="462"/>
         <source>No se pudo exportar a DOCX «%1».</source>
         <translation>无法导出为 DOCX「%1」。</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="469"/>
+        <location filename="../src/export/exportcontroller.cpp" line="475"/>
         <source>No se pudo exportar a EPUB «%1».</source>
         <translation>无法导出为 EPUB「%1」。</translation>
     </message>
@@ -3048,17 +3048,17 @@ Cómo solucionarlo:
 %2</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="426"/>
+        <location filename="../src/export/exportcontroller.cpp" line="432"/>
         <source>Exportado a HTML: %1</source>
         <translation>已导出为 HTML：%1</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="440"/>
+        <location filename="../src/export/exportcontroller.cpp" line="446"/>
         <source>Exportar a ODF</source>
         <translation>导出为 ODF</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="441"/>
+        <location filename="../src/export/exportcontroller.cpp" line="447"/>
         <source>Documento ODF (*.odt)</source>
         <translation>ODF 文档 (*.odt)</translation>
     </message>
@@ -3073,17 +3073,17 @@ Cómo solucionarlo:
 %2</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="444"/>
+        <location filename="../src/export/exportcontroller.cpp" line="450"/>
         <source>Exportado a ODF: %1</source>
         <translation>已导出为 ODF：%1</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="453"/>
+        <location filename="../src/export/exportcontroller.cpp" line="459"/>
         <source>Exportar a DOCX</source>
         <translation>导出为 DOCX</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="454"/>
+        <location filename="../src/export/exportcontroller.cpp" line="460"/>
         <source>Documento Word (*.docx)</source>
         <translation>Word 文档 (*.docx)</translation>
     </message>
@@ -3098,17 +3098,17 @@ Cómo solucionarlo:
 %2</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="457"/>
+        <location filename="../src/export/exportcontroller.cpp" line="463"/>
         <source>Exportado a DOCX: %1</source>
         <translation>已导出为 DOCX：%1</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="466"/>
+        <location filename="../src/export/exportcontroller.cpp" line="472"/>
         <source>Exportar a EPUB</source>
         <translation>导出为 EPUB</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="467"/>
+        <location filename="../src/export/exportcontroller.cpp" line="473"/>
         <source>Libro EPUB (*.epub)</source>
         <translation>EPUB 电子书 (*.epub)</translation>
     </message>
@@ -3123,58 +3123,58 @@ Cómo solucionarlo:
 %2</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="470"/>
+        <location filename="../src/export/exportcontroller.cpp" line="476"/>
         <source>Exportado a EPUB: %1</source>
         <translation>已导出为 EPUB：%1</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="479"/>
+        <location filename="../src/export/exportcontroller.cpp" line="485"/>
         <source>Exportar a texto plano</source>
         <translation>导出为纯文本</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="480"/>
+        <location filename="../src/export/exportcontroller.cpp" line="486"/>
         <source>Texto plano (*.txt)</source>
         <translation>纯文本 (*.txt)</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="482"/>
+        <location filename="../src/export/exportcontroller.cpp" line="488"/>
         <source>No se pudo exportar a texto plano «%1».</source>
         <translation>无法导出为 纯文本「%1」。</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="483"/>
+        <location filename="../src/export/exportcontroller.cpp" line="489"/>
         <source>Exportado a texto plano: %1</source>
         <translation>已导出为纯文本：%1</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="496"/>
-        <location filename="../src/export/exportcontroller.cpp" line="574"/>
+        <location filename="../src/export/exportcontroller.cpp" line="502"/>
+        <location filename="../src/export/exportcontroller.cpp" line="580"/>
         <source>Exportar a LaTeX</source>
         <translation>导出为 LaTeX</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="497"/>
+        <location filename="../src/export/exportcontroller.cpp" line="503"/>
         <source>Documento LaTeX (*.tex)</source>
         <translation>LaTeX 文档 (*.tex)</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="499"/>
+        <location filename="../src/export/exportcontroller.cpp" line="505"/>
         <source>No se pudo exportar a LaTeX «%1».</source>
         <translation>无法导出为 LaTeX「%1」。</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="500"/>
+        <location filename="../src/export/exportcontroller.cpp" line="506"/>
         <source>Exportado a LaTeX: %1</source>
         <translation>已导出为 LaTeX：%1</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="542"/>
+        <location filename="../src/export/exportcontroller.cpp" line="548"/>
         <source>Fuente no disponible</source>
         <translation>字体不可用</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="543"/>
+        <location filename="../src/export/exportcontroller.cpp" line="549"/>
         <source>El documento tiene texto en chino, japonés o coreano y en este sistema no hay ninguna fuente instalada que sepa dibujarlo: ese texto NO aparecerá en el resultado (ni siquiera como recuadros vacíos). El resto del documento sale correctamente.
 
 Instala una fuente con esas escrituras —por ejemplo «Noto Sans CJK»— y vuelve a exportar.</source>
@@ -3183,19 +3183,19 @@ Instala una fuente con esas escrituras —por ejemplo «Noto Sans CJK»— y vue
 请安装一款包含这些文字的字体——例如「Noto Sans CJK」——然后重新导出。</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="559"/>
+        <location filename="../src/export/exportcontroller.cpp" line="565"/>
         <source>El documento contiene texto en chino, japonés o coreano. El archivo ya incluye la configuración necesaria, pero hay que compilarlo con «xelatex» o «lualatex»: «pdflatex» no puede componer esas escrituras.</source>
         <translation>本文档含有中文、日文或韩文文本。文件中已包含所需的设置，但必须用「xelatex」或「lualatex」编译：「pdflatex」无法排版这些文字。</translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/export/exportcontroller.cpp" line="566"/>
+        <location filename="../src/export/exportcontroller.cpp" line="572"/>
         <source>Se ha omitido %n carácter sin equivalente en LaTeX (símbolos o emoji).</source>
         <translation>
             <numerusform>已省略 %n 个在 LaTeX 中没有对应写法的字符（符号或表情符号）。</numerusform>
         </translation>
     </message>
     <message>
-        <location filename="../src/export/exportdocx.cpp" line="553"/>
+        <location filename="../src/export/exportdocx.cpp" line="566"/>
         <source>Error al escribir el paquete DOCX.</source>
         <translation>写入 DOCX 包时出错。</translation>
     </message>
@@ -3231,52 +3231,57 @@ Instala una fuente con esas escrituras —por ejemplo «Noto Sans CJK»— y vue
         <translation>HTML 页面 (%1)</translation>
     </message>
     <message>
-        <location filename="../src/io/legacytext.cpp" line="67"/>
+        <location filename="../src/io/legacytext.cpp" line="81"/>
         <source>Europa occidental (Windows-1252, Latin-1)</source>
         <translation>西欧 (Windows-1252, Latin-1)</translation>
     </message>
     <message>
-        <location filename="../src/io/legacytext.cpp" line="68"/>
+        <location filename="../src/io/legacytext.cpp" line="82"/>
+        <source>Europa occidental con euro (ISO-8859-15)</source>
+        <translation>西欧，含欧元符号 (ISO-8859-15)</translation>
+    </message>
+    <message>
+        <location filename="../src/io/legacytext.cpp" line="83"/>
         <source>Europa occidental, MS-DOS (CP850)</source>
         <translation>西欧, MS-DOS (CP850)</translation>
     </message>
     <message>
-        <location filename="../src/io/legacytext.cpp" line="70"/>
+        <location filename="../src/io/legacytext.cpp" line="85"/>
         <source>Europa central y oriental (Windows-1250)</source>
         <translation>中欧和东欧 (Windows-1250)</translation>
     </message>
     <message>
-        <location filename="../src/io/legacytext.cpp" line="72"/>
+        <location filename="../src/io/legacytext.cpp" line="87"/>
         <source>Europa central y oriental (ISO-8859-2)</source>
         <translation>中欧和东欧 (ISO-8859-2)</translation>
     </message>
     <message>
-        <location filename="../src/io/legacytext.cpp" line="74"/>
+        <location filename="../src/io/legacytext.cpp" line="89"/>
         <source>Cirílico (Windows-1251)</source>
         <translation>西里尔文 (Windows-1251)</translation>
     </message>
     <message>
-        <location filename="../src/io/legacytext.cpp" line="76"/>
+        <location filename="../src/io/legacytext.cpp" line="91"/>
         <source>Chino simplificado (GB18030)</source>
         <translation>简体中文 (GB18030)</translation>
     </message>
     <message>
-        <location filename="../src/io/legacytext.cpp" line="77"/>
+        <location filename="../src/io/legacytext.cpp" line="92"/>
         <source>Chino tradicional (Big5)</source>
         <translation>繁体中文 (Big5)</translation>
     </message>
     <message>
-        <location filename="../src/io/legacytext.cpp" line="78"/>
+        <location filename="../src/io/legacytext.cpp" line="93"/>
         <source>Japonés (Shift_JIS)</source>
         <translation>日文 (Shift_JIS)</translation>
     </message>
     <message>
-        <location filename="../src/io/legacytext.cpp" line="79"/>
+        <location filename="../src/io/legacytext.cpp" line="94"/>
         <source>Coreano (EUC-KR)</source>
         <translation>韩文 (EUC-KR)</translation>
     </message>
     <message>
-        <location filename="../src/io/legacytext.cpp" line="146"/>
+        <location filename="../src/io/legacytext.cpp" line="183"/>
         <source>Unicode de 16 o 32 bits (UTF-16, UTF-32)</source>
         <translation>16 位或 32 位 Unicode (UTF-16, UTF-32)</translation>
     </message>

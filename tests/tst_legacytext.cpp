@@ -13,6 +13,9 @@ private slots:
     void utf16();
     void languageAndDeclarationDecide();
     void sampleShowsTheDoubtfulLines();
+    void validUtf8IsNotConverted();
+    void latin9KeepsTheEuro();
+    void charsetAfterALongHead();
     void htmlCharset_data();
     void htmlCharset();
 
@@ -81,6 +84,36 @@ void TestLegacyText::sampleShowsTheDoubtfulLines()
     const QString longLine = QString(500, QLatin1Char('x')) + QStringLiteral("ñ");
     QVERIFY(mdlegacy::sample(longLine).contains(QStringLiteral("ñ")));
     QVERIFY(mdlegacy::sample(longLine).size() <= 100);
+}
+
+void TestLegacyText::validUtf8IsNotConverted()
+{
+    // U+2029 impide abrirlo, pero ya es UTF-8: «convertirlo» estropearía la ñ.
+    QVERIFY(mdlegacy::candidates("espa\xC3\xB1" "a\xE2\x80\xA9" "b", QStringLiteral("es"))
+                .isEmpty());
+}
+
+void TestLegacyText::latin9KeepsTheEuro()
+{
+    const QByteArray bytes = "10 \xA4 \xBD a\xF1o";
+    const auto found =
+        mdlegacy::candidates(bytes, QStringLiteral("es"), QStringLiteral("iso-8859-15"));
+    QCOMPARE(found.first().name, QStringLiteral("ISO-8859-15"));
+    bool ok = false;
+    QCOMPARE(mdlegacy::decode(bytes, found.first().name, &ok), QStringLiteral("10 € œ año"));
+    QVERIFY(ok);
+}
+
+void TestLegacyText::charsetAfterALongHead()
+{
+    const QString before = QStringLiteral("<head><!--") + QString(9000, QLatin1Char('x'))
+                           + QStringLiteral("-->");
+    const QString body = QStringLiteral("</head><body><meta charset=latin1>");
+    const QString page = before + QStringLiteral("<meta charset=latin1>") + body;
+    QCOMPARE(mdlegacy::declaredCharset(page.toLatin1()), QStringLiteral("latin1"));
+    QCOMPARE(mdlegacy::withUtf8Charset(page),
+             before + QStringLiteral("<meta charset=utf-8>") + body);
+    QVERIFY(mdlegacy::foreignCharsets(QStringLiteral("<meta charset=UTF-8>")).isEmpty());
 }
 
 void TestLegacyText::htmlCharset_data()

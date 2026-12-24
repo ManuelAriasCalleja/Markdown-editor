@@ -8,6 +8,8 @@
 #include <QList>
 #include <QString>
 
+#include <utility>
+
 /// \brief Qué codificaciones antiguas podría tener un archivo que no es UTF-8, y su
 /// conversión (lógica pura). Ninguna se puede saber con certeza mirando los bytes: los
 /// mismos valen para varias. Por eso se proponen candidatas y decide el usuario viendo
@@ -38,6 +40,10 @@ QString declaredCharset(const QByteArray &html);
 /// \brief La página con esa declaración cambiada a UTF-8: si se dejara la antigua, el
 /// navegador leería mal el archivo ya convertido.
 QString withUtf8Charset(const QString &html);
+
+/// \brief Dónde declara la página una codificación que no es UTF-8 (posición y longitud
+/// del nombre), de atrás adelante para poder sustituirlas en ese orden.
+QList<std::pair<qsizetype, qsizetype>> foreignCharsets(const QString &html);
 
 }  // namespace mdlegacy
 
