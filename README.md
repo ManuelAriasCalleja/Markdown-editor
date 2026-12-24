@@ -5,6 +5,9 @@ TeX formulas, aligned tables, highlighted code, document templates, and export t
 PDF/DOCX/ODT/LaTeX — lightweight, portable (Qt6/C++17, zero external
 dependencies), in 10 languages.
 
+It also edits **plain text files** (`.txt`), saved exactly as you write them, and
+**simple HTML pages** (`.html`), with highlighted source and a live preview.
+
 ![Version](https://img.shields.io/badge/version-2.10.0-blue)
 ![License](https://img.shields.io/badge/license-GPL--3.0-blue)
 ![Platforms](https://img.shields.io/badge/platforms-Linux%20%7C%20Windows%20%7C%20macOS-green)
