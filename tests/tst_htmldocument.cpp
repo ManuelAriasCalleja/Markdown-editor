@@ -227,7 +227,8 @@ void TestPlainText::hostilePageIsHarmless()
     w.m_stack->exporter()->copyHtmlToClipboard();
     const QString html = QApplication::clipboard()->mimeData()->html();
     QVERIFY(html.contains(QStringLiteral("data:image/png")));  // la suya sí
-    QVERIFY(!html.contains(QStringLiteral("/dev/zero")));
+    if (QFileInfo::exists(QStringLiteral("/dev/zero")))  // en Windows es solo una imagen que falta
+        QVERIFY(!html.contains(QStringLiteral("/dev/zero")));
     QVERIFY(!html.contains(QStringLiteral("servidor")));
 }
 
