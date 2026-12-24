@@ -41,8 +41,8 @@ modules:
     sources:
       - type: git
         url: https://github.com/ManuelAriasCalleja/Markdown-editor.git
-        tag: v2.10.0
-        commit: 57ef75370f0b30fd33bfbbcc008346e090bea44d
+        tag: v2.11.0
+        commit: 02c1fc96bb49ada6369da31f301cb56e6a0610b2
       - type: file
         path: io.github.manuelariascalleja.Markdown-editor.metainfo.xml
     # Flathub exige que el .desktop, el icono y el metainfo se llamen como el
