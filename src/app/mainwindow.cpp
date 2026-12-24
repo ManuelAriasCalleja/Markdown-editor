@@ -719,7 +719,15 @@ void MainWindow::setActiveStack(EditorStack *stack)
 
 void MainWindow::newTab()
 {
-    addTab();  // documento nuevo vacío en una pestaña nueva
+    // documento nuevo vacío en una pestaña nueva
+    addTab()->spell()->applyLanguage();  // no hay documentLoaded que lo haga
+}
+
+void MainWindow::newPlainTextTab()
+{
+    EditorStack *stack = addTab();
+    stack->documentIo()->reset(mdformat::Id::PlainText);
+    stack->spell()->applyLanguage();
 }
 
 void MainWindow::cycleTab(int delta)
@@ -1072,6 +1080,7 @@ void MainWindow::closeTabImpl(int index, bool remember)
         // documento cerrado (reset solo toca el WYSIWYG): refréscalo para que no
         // muestre —ni permita resucitar— el documento ya cerrado.
         stack->split()->refreshSourceFromDocument();
+        stack->spell()->applyLanguage();  // el formato cerrado pudo ir sin corrector
         return;
     }
     m_tabs->removeTab(m_tabs->indexOf(stack));

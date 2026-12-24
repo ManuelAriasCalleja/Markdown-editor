@@ -18,26 +18,33 @@ namespace mdformat {
 enum class Id {
     Markdown,   ///< se renderiza y se edita en el WYSIWYG
     PlainText,  ///< .txt
+    OtherText,  ///< cualquier otra extensión (código, configuración…), sin nada propio
 };
 
 struct Format {
     Id id;
-    QStringList extensions;  ///< en minúsculas y sin punto; la primera es la de defecto
+    QStringList extensions;  ///< en minúsculas y sin punto; la primera es la de defecto;
+                             ///< vacía en OtherText, que recoge lo que nadie reclama
     /// Rótulo para los diálogos de archivo, con %1 = patrones. Marcado con
     /// QT_TRANSLATE_NOOP("MainWindow", …): lo traduce quien lo muestra.
     const char *filterLabel;
     /// El archivo ES su texto: se edita y se guarda tal cual, sin pasar por el
     /// documento WYSIWYG ni por ninguna ayuda de Markdown.
     bool literal;
+    /// El contenido es prosa: se le pasa el corrector ortográfico.
+    bool prose;
 };
 
 /// \brief Todos los formatos; el primero (Markdown) es el de un documento nuevo.
 const QList<Format> &all();
 /// \brief Descriptor de `id`.
 const Format &byId(Id id);
-/// \brief Formato de `path` según su extensión (sin distinguir mayúsculas). Lo
-/// desconocido o sin extensión es Markdown, como ha sido siempre.
+/// \brief Formato de `path` según su extensión (sin distinguir mayúsculas). Sin
+/// extensión es Markdown (README, documento nuevo); con una desconocida, texto literal:
+/// tratar como Markdown un archivo de código lo estropearía al guardarlo.
 const Format &forPath(const QString &path);
+/// \brief ¿Tiene `path` una extensión de las que el programa declara como suyas?
+bool isKnown(const QString &path);
 
 /// \brief Patrones de un formato: "*.md *.markdown".
 QString patterns(const Format &format);

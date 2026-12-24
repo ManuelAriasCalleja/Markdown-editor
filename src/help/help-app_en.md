@@ -57,6 +57,8 @@ serialized back to plain Markdown.
   saved **as they are**, without interpreting anything as Markdown: spaces, line breaks and
   their type (Windows or Unix) are kept. Formatting, the outline and the Markdown views are
   not available in them. To turn one into Markdown, save it with the `.md` extension.
+  **File → New plain text** creates one from scratch. Files with other extensions (code,
+  configuration…) open the same way, but without spell checking.
 - You can also **drag and drop** a file onto the window to open it.
 
 ### Tabs (multiple documents)

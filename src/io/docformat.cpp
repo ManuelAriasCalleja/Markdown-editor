@@ -11,10 +11,14 @@ namespace mdformat {
 const QList<Format> &all()
 {
     static const QList<Format> formats = {
-        {Id::Markdown, {QStringLiteral("md"), QStringLiteral("markdown")},
-         QT_TRANSLATE_NOOP("MainWindow", "Archivos Markdown (%1)"), /*literal=*/false},
+        {Id::Markdown, {QStringLiteral("md"), QStringLiteral("markdown"),
+                        QStringLiteral("mdown"), QStringLiteral("mkd")},
+         QT_TRANSLATE_NOOP("MainWindow", "Archivos Markdown (%1)"), /*literal=*/false,
+         /*prose=*/true},
         {Id::PlainText, {QStringLiteral("txt")},
-         QT_TRANSLATE_NOOP("MainWindow", "Texto plano (%1)"), /*literal=*/true},
+         QT_TRANSLATE_NOOP("MainWindow", "Texto plano (%1)"), /*literal=*/true, /*prose=*/true},
+        {Id::OtherText, {},
+         QT_TRANSLATE_NOOP("MainWindow", "Texto plano (%1)"), /*literal=*/true, /*prose=*/false},
     };
     return formats;
 }
@@ -33,7 +37,12 @@ const Format &forPath(const QString &path)
     for (const Format &f : all())
         if (f.extensions.contains(suffix))
             return f;
-    return all().constFirst();
+    return byId(suffix.isEmpty() ? Id::Markdown : Id::OtherText);
+}
+
+bool isKnown(const QString &path)
+{
+    return forPath(path).extensions.contains(QFileInfo(path).suffix().toLower());
 }
 
 QString patterns(const Format &format)
@@ -48,7 +57,8 @@ QString allPatterns()
 {
     QStringList globs;
     for (const Format &f : all())
-        globs << patterns(f);
+        if (!f.extensions.isEmpty())
+            globs << patterns(f);
     return globs.join(QLatin1Char(' '));
 }
 

@@ -61,6 +61,8 @@ Speichern wird das Dokument wieder als reines Markdown serialisiert.
   deuten: Leerzeichen, Zeilenumbrüche und deren Art (Windows oder Unix) bleiben erhalten.
   Formatierung, Gliederung und die Markdown-Ansichten stehen dort nicht zur Verfügung. Um
   eine solche Datei in Markdown umzuwandeln, speichern Sie sie mit der Endung `.md`.
+  **Datei → Neuer reiner Text** erstellt eine neue. Dateien mit anderen Endungen (Code,
+  Konfiguration…) öffnen sich genauso, aber ohne Rechtschreibprüfung.
 - Sie können eine Datei auch per **Ziehen und Ablegen** auf das Fenster öffnen.
 
 ### Tabs (mehrere Dokumente)

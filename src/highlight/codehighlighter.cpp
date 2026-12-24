@@ -3,6 +3,7 @@
 
 #include "codehighlighter.h"
 
+#include "literalhighlighter.h"
 #include "mark.h"
 #include "mathblocks.h"
 #include "spellchecker.h"
@@ -185,9 +186,7 @@ void CodeBlockHighlighter::highlightSpelling()
 {
     if (!m_spell || !m_spell->isAvailable())
         return;  // sin diccionario no se subraya nada (coste cero)
-    QTextCharFormat underline;
-    underline.setUnderlineStyle(QTextCharFormat::SpellCheckUnderline);
-    underline.setUnderlineColor(m_misspellColor);
+    const QTextCharFormat underline = misspelledFormat();
     // El subrayado es de la capa de presentación: no toca el Markdown.
     forEachProseFragment(currentBlock(),
                          [this, &underline](const QString &text, int offset) {

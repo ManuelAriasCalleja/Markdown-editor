@@ -8,13 +8,19 @@
 #include <QSettings>
 #include <QTabWidget>
 #include <QTemporaryDir>
+#include <QTextBlock>
+#include <QTextLayout>
 #include <QTimer>
 
+#include "appsettings.h"
 #include "documentio.h"
 #include "editorstack.h"
 #include "filecontroller.h"
 #include "focuseditor.h"
+#include "literaltext.h"
 #include "mainwindow.h"
+#include "recoverymanager.h"
+#include "spellchecker.h"
 #include "splitviewcontroller.h"
 
 // Documentos de texto plano en la ventana real: que no pasen por Markdown en ninguna
@@ -42,7 +48,13 @@ private slots:
     void reloadsExternalChange();
     void cursorIsRemembered();
     void closingLastTabReturnsToMarkdown();
+    void nonUtf8IsRefusedAndLeftAlone_data();
     void nonUtf8IsRefusedAndLeftAlone();
+    void unknownExtensionIsLiteral();
+    void newPlainTextDocument();
+    void untitledTextDraftKeepsItsFormat();
+    void spellChecksProseOnly();
+    void linkToTextOpensInTab();
 
 private:
     QTemporaryDir m_dir;
@@ -55,6 +67,7 @@ void TestPlainText::initTestCase()
 {
     QCoreApplication::setOrganizationName(QStringLiteral("md-editor-test"));
     QCoreApplication::setApplicationName(QStringLiteral("md-editor-test-plaintext"));
+    QStandardPaths::setTestModeEnabled(true);  // los borradores, fuera de los reales
     QVERIFY(m_dir.isValid());
 }
 
@@ -253,7 +266,8 @@ void TestPlainText::savingWithTheOtherExtensionConverts()
     const QString txt = m_dir.filePath(QStringLiteral("h3.txt"));
     QVERIFY(w.m_stack->file()->writeToFile(txt));
     QVERIFY(w.m_stack->split()->isLiteral());
-    QCOMPARE(w.m_stack->documentIo()->literalText().toUtf8(), read(txt));
+    // Un Markdown se escribe con el final de línea del sistema (CRLF en Windows).
+    QCOMPARE(w.m_stack->documentIo()->literalText(), mdliteral::decode(read(txt)).text);
     QVERIFY(read(txt).startsWith("# hola"));
 }
 
@@ -325,10 +339,18 @@ void TestPlainText::closingLastTabReturnsToMarkdown()
     QVERIFY(w.m_stack->activeEditor()->toPlainText().trimmed().isEmpty());
 }
 
+void TestPlainText::nonUtf8IsRefusedAndLeftAlone_data()
+{
+    QTest::addColumn<QString>("name");
+    QTest::newRow("txt") << "m.txt";
+    QTest::newRow("md") << "m.md";
+}
+
 void TestPlainText::nonUtf8IsRefusedAndLeftAlone()
 {
+    QFETCH(QString, name);
     const QByteArray latin1 = "espa\xF1" "a\n";
-    const QString path = write(QStringLiteral("m.txt"), latin1);
+    const QString path = write(name, latin1);
     MainWindow w;
     w.show();
     w.openPathInTab(write(QStringLiteral("previo.md"), "previo\n"));
@@ -345,6 +367,95 @@ void TestPlainText::nonUtf8IsRefusedAndLeftAlone()
     // El documento que estaba abierto sigue ahí.
     QVERIFY(!w.m_stack->split()->isLiteral());
     QCOMPARE(w.m_stack->editor()->toPlainText(), QStringLiteral("previo"));
+}
+
+void TestPlainText::unknownExtensionIsLiteral()
+{
+    const QByteArray body = "class A {\n\n\n    int *x;  // a_b_c\n}\n";
+    const QString path = write(QStringLiteral("A.java"), body);
+    MainWindow w;
+    w.show();
+    w.openPathInTab(path);
+    QVERIFY(w.m_stack->split()->isLiteral());
+    QVERIFY(w.m_stack->file()->save());
+    QCOMPARE(read(path), body);
+}
+
+void TestPlainText::newPlainTextDocument()
+{
+    MainWindow w;
+    w.show();
+    action(w, QStringLiteral("Nuevo texto plano"))->trigger();
+    QCOMPARE(w.m_tabs->count(), 2);
+    QVERIFY(w.m_stack->split()->isLiteral());
+    QVERIFY(!w.m_stack->documentIo()->isModified());
+    QTest::keyClicks(w.m_stack->activeEditor(), QStringLiteral("* a_b_c"));
+    QVERIFY(w.m_stack->documentIo()->isModified());
+    const QString path = m_dir.filePath(QStringLiteral("nuevo.txt"));
+    QVERIFY(w.m_stack->file()->writeToFile(path));
+    QCOMPARE(read(path), QByteArray("* a_b_c"));
+}
+
+void TestPlainText::untitledTextDraftKeepsItsFormat()
+{
+    RecoveryManager r;
+    r.saveDraft(QString(), QStringLiteral("a\nb\n\n\n"), true);
+    const auto drafts = RecoveryManager::leftoverDrafts();
+    QCOMPARE(drafts.size(), 1);
+    r.clearDraft();
+    QVERIFY(drafts.at(0).originalPath.isEmpty());
+    QVERIFY(drafts.at(0).untitledText);
+    MainWindow w;
+    w.show();
+    QVERIFY(w.m_stack->file()->loadRecoveredDraft(QString(), drafts.at(0).body, true));
+    QVERIFY(w.m_stack->split()->isLiteral());
+    QCOMPARE(w.m_stack->file()->currentBody(), QStringLiteral("a\nb\n\n\n"));
+}
+
+void TestPlainText::spellChecksProseOnly()
+{
+    const QStringList langs = SpellChecker::availableLanguages();
+    if (!SpellChecker::isEngineAvailable() || langs.isEmpty())
+        QSKIP("sin motor o sin diccionarios");
+    AppSettings::setSpellLanguage(langs.constFirst());
+    const auto underlined = [](const QTextEdit *ed) {
+        QCoreApplication::processEvents();
+        const auto formats = ed->document()->firstBlock().layout()->formats();
+        for (const auto &f : formats)
+            if (f.format.underlineStyle() == QTextCharFormat::SpellCheckUnderline)
+                return true;
+        return false;
+    };
+    MainWindow w;
+    w.show();
+    w.openPathInTab(write(QStringLiteral("s.txt"), "xqzwvkj\n"));
+    QVERIFY(underlined(w.m_stack->activeEditor()));
+    QVERIFY(!w.m_stack->documentIo()->isModified());
+    QVERIFY(!w.isWindowModified());
+    w.openPathInTab(write(QStringLiteral("s.java"), "xqzwvkj\n"));
+    QVERIFY(!underlined(w.m_stack->activeEditor()));
+    // La vista de fuente de un Markdown tampoco, aunque la pestaña fuera de texto.
+    QVERIFY(w.m_stack->file()->openFile(m_dir.filePath(QStringLiteral("s.txt"))));
+    QVERIFY(underlined(w.m_stack->activeEditor()));
+    QVERIFY(w.m_stack->file()->openFile(write(QStringLiteral("s.md"), "xqzwvkj\n")));
+    QVERIFY(underlined(w.m_stack->editor()));
+    w.m_sourceModeAction->setChecked(true);
+    QVERIFY(!underlined(w.m_stack->activeEditor()));
+    // Un documento nuevo también se corrige, sin esperar a guardarlo y abrirlo.
+    w.newTab();
+    w.m_stack->editor()->insertPlainText(QStringLiteral("xqzwvkj "));
+    QVERIFY(underlined(w.m_stack->editor()));
+}
+
+void TestPlainText::linkToTextOpensInTab()
+{
+    const QString txt = write(QStringLiteral("n.txt"), "x\n");
+    MainWindow w;
+    w.show();
+    w.openPathInTab(write(QStringLiteral("n.md"), "[x](n.txt)\n"));
+    w.openLink(QStringLiteral("n.txt"));
+    QCOMPARE(w.m_tabs->count(), 2);
+    QCOMPARE(w.m_stack->documentIo()->currentFile(), txt);
 }
 
 QTEST_MAIN(TestPlainText)

@@ -58,7 +58,9 @@ serializa de vuelta a Markdown puro.
   de ancho fijo y se guardan **tal cual**, sin interpretar nada como Markdown: se respetan
   los espacios, los saltos de línea y su tipo (Windows o Unix). El formato, el esquema y
   las vistas de Markdown no están disponibles en ellos. Para convertir uno en Markdown,
-  guárdalo con extensión `.md`.
+  guárdalo con extensión `.md`. **Archivo → Nuevo texto plano** crea uno desde cero. Los
+  archivos de otras extensiones (código, configuración…) se abren igual, pero sin corrector
+  ortográfico.
 - También puedes **arrastrar y soltar** un archivo sobre la ventana para
   abrirlo.
 

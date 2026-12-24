@@ -58,7 +58,9 @@ il documento viene serializzato di nuovo in Markdown puro.
   larghezza fissa e vengono salvati **così come sono**, senza interpretare nulla come
   Markdown: si conservano gli spazi, le interruzioni di riga e il loro tipo (Windows o
   Unix). La formattazione, la struttura e le viste Markdown non sono disponibili. Per
-  convertirne uno in Markdown, salvalo con l'estensione `.md`.
+  convertirne uno in Markdown, salvalo con l'estensione `.md`. **File → Nuovo testo
+  semplice** ne crea uno da zero. I file con altre estensioni (codice, configurazione…) si
+  aprono allo stesso modo, ma senza correttore ortografico.
 - Puoi anche **trascinare e rilasciare** un file sulla finestra per aprirlo.
 
 ### Schede (più documenti)

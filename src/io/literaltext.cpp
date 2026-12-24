@@ -20,6 +20,17 @@ bool isUnsafe(QChar c)
 }
 }  // namespace
 
+bool isUnicodeText(const QByteArray &bytes)
+{
+    if (QStringConverter::encodingForData(bytes).value_or(QStringConverter::Utf8)
+        != QStringConverter::Utf8)
+        return true;
+    QStringDecoder decoder(QStringConverter::Utf8, QStringConverter::Flag::Stateless);
+    const QString text = decoder.decode(bytes);
+    Q_UNUSED(text)  // decode() es perezoso: el error no se sabe hasta convertirlo
+    return !decoder.hasError();
+}
+
 Decoded decode(const QByteArray &bytes)
 {
     Decoded d;

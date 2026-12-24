@@ -177,10 +177,15 @@ bool DocumentIo::load(const QString &path, QString *errorString)
         return false;
     }
 
-    QTextStream in(&file);
+    const QByteArray bytes = file.readAll();
+    file.close();
+    if (!mdliteral::isUnicodeText(bytes)) {
+        m_decodeFailed = true;  // como en loadLiteral: guardar haría definitiva la pérdida
+        return false;
+    }
+    QTextStream in(bytes);
     in.setEncoding(QStringConverter::Utf8);
     QString content = in.readAll();
-    file.close();
     setFormat(fmt.literal ? mdformat::Id::Markdown : fmt.id);
 
     // Separa el front matter (si lo hay) antes de renderizar: se conserva

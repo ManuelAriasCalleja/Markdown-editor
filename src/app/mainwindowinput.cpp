@@ -9,6 +9,8 @@
 // MainWindow, separados de mainwindow.cpp para aligerarlo.
 
 #include "mainwindow.h"
+
+#include "docformat.h"
 #include "editorstack.h"
 #include "blockconstructs.h"
 #include "footnotes.h"
@@ -116,6 +118,9 @@ bool MainWindow::eventFilter(QObject *watched, QEvent *event)
         if (handleSourceKeyPress(static_cast<QKeyEvent *>(event)))
             return true;
     } else if (m_stack->split() && watched == m_stack->split()->sourceEditor()->viewport()) {
+        // En un literal, el menú del corrector; la fuente de un Markdown no se corrige.
+        if (event->type() == QEvent::ContextMenu && m_stack->split()->isLiteral())
+            return m_stack->spell()->showContextMenu(static_cast<QContextMenuEvent *>(event));
         if (handleZoomAndFileDrop(event))
             return true;
     }
@@ -534,15 +539,13 @@ void MainWindow::openLink(const QString &href)
     QUrl url(href);
     if (url.isRelative())
         url = m_stack->editor()->document()->baseUrl().resolved(url);
-    // Si el enlace apunta a un archivo Markdown local existente, lo abrimos en una
+    // Si el enlace apunta a un archivo local de los nuestros (.md, .txt), lo abrimos en una
     // pestaña (como Archivo → Abrir) en vez de delegar en el SO: como md-editor es
     // el manejador por defecto de los .md, QDesktopServices lanzaría otra instancia
     // de la propia aplicación en lugar de reusar esta ventana.
     if (url.isLocalFile()) {
         const QString path = url.toLocalFile();
-        const QString suffix = QFileInfo(path).suffix().toLower();
-        if ((suffix == QLatin1String("md") || suffix == QLatin1String("markdown"))
-            && QFileInfo::exists(path)) {
+        if (mdformat::isKnown(path) && QFileInfo(path).isFile()) {
             openPathInTab(path);
             return;
         }

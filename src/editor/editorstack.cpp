@@ -32,6 +32,7 @@
 #include "formulacontroller.h"
 #include "insertcontroller.h"
 #include "linehighlight.h"
+#include "literalhighlighter.h"
 #include "literaltext.h"
 #include "markdownrender.h"
 #include "markdowntidy.h"
@@ -177,7 +178,14 @@ EditorStack::EditorStack(FindReplaceBar *findBar, OutlinePanel *outline,
     // Los formatos literales (texto plano) viven en el editor de fuente.
     m_documentIo->setLiteralEditor(m_split->sourceEditor());
     connect(m_documentIo, &DocumentIo::formatChanged, this,
-            [this](const mdformat::Format &format) { m_split->setLiteral(format.literal); });
+            [this](const mdformat::Format &format) {
+        m_split->setLiteral(format.literal);
+        // Solo la prosa literal se corrige; la fuente de un Markdown no lleva resaltador.
+        m_literalHighlighter->setDocument(
+            format.literal && format.prose ? m_split->sourceEditor()->document() : nullptr);
+    });
+    m_literalHighlighter = new LiteralHighlighter(this);
+    m_spell->setLiteralEditor(m_split->sourceEditor(), m_literalHighlighter);
     m_split->setRenderBody([this](const QString &body) { setBodyMarkdown(body); });
 
     // La vista (QSplitter con WYSIWYG + fuente) es el contenido de este widget, con la

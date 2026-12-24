@@ -60,7 +60,9 @@ document weer naar pure Markdown geserialiseerd.
   tekenbreedte en worden **ongewijzigd** opgeslagen, zonder iets als Markdown te
   interpreteren: spaties, regeleinden en hun type (Windows of Unix) blijven behouden.
   Opmaak, het overzicht en de Markdown-weergaven zijn er niet beschikbaar. Sla zo'n bestand
-  op met de extensie `.md` om er Markdown van te maken.
+  op met de extensie `.md` om er Markdown van te maken. **Bestand → Nieuwe platte
+  tekst** maakt er een vanaf nul. Bestanden met andere extensies (code, configuratie…)
+  openen op dezelfde manier, maar zonder spellingcontrole.
 - Je kunt ook een bestand op het venster **slepen en neerzetten** om het te
   openen.
 

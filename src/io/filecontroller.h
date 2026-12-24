@@ -9,6 +9,8 @@
 
 #include <functional>
 
+#include "docformat.h"
+
 class QTextEdit;
 class QTimer;
 class QWidget;
@@ -54,8 +56,10 @@ public:
     /// \brief Carga en este documento un cuerpo de borrador recuperado y su ruta
     /// original ("" = sin título): abre el archivo asociado (si existe) y le
     /// superpone el cuerpo, dejándolo marcado como modificado. Lo usa el arranque
+    /// (`untitledText`: sin título, pero de texto plano)
     /// para repartir varios borradores huérfanos entre pestañas.
-    bool loadRecoveredDraft(const QString &originalPath, const QString &body);
+    bool loadRecoveredDraft(const QString &originalPath, const QString &body,
+                            bool untitledText = false);
 
     /// \brief Marca que hubo cambios desde el último autoguardado (lo conecta MainWindow a
     /// los textChanged de los editores).
@@ -96,8 +100,8 @@ private:
     void autosaveDraft();
     // Superpone el cuerpo de un borrador al documento abierto, según su formato.
     void restoreBody(const QString &body);
-    // Lo mismo, pero sin archivo asociado (`original` solo dice de qué formato era).
-    void loadUntitledBody(const QString &original, const QString &body);
+    // Lo mismo, pero sin archivo asociado.
+    void loadUntitledBody(mdformat::Id format, const QString &body);
     // Lleva el cursor a la posición recordada del archivo actual (si la hay).
     void restoreCursorPosition();
 

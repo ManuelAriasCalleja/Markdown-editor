@@ -121,6 +121,10 @@ void MainWindow::createFileMenu()
     newAction->setShortcut(QKeySequence::New);  // documento nuevo en una pestaña nueva
     connect(newAction, &QAction::triggered, this, &MainWindow::newTab);
 
+    QAction *newTextAction = fileMenu->addAction(tr("Nuevo texto plano"));
+    newTextAction->setToolTip(tr("Crea un documento de texto sin formato (.txt)"));
+    connect(newTextAction, &QAction::triggered, this, &MainWindow::newPlainTextTab);
+
     m_templateMenu = fileMenu->addMenu(tr("Nuevo desde &plantilla"));
     rebuildTemplateMenu();
 

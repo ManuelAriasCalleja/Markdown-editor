@@ -348,6 +348,8 @@ private:
     EditorStack *stackAt(int index) const;
     // Documento nuevo en una pestaña nueva (Archivo → Nuevo).
     void newTab();
+    // Ídem, de texto plano (Archivo → Nuevo texto plano).
+    void newPlainTextTab();
     // Cambia a la pestaña +delta/-delta (con envoltura), si hay más de una.
     // Atajos Ctrl+AvPág/RePág y Ctrl+Tab/Ctrl+Shift+Tab.
     void cycleTab(int delta);

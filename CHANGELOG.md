@@ -13,12 +13,19 @@ y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
   líneas en blanco, el BOM y los finales de línea (LF, CRLF o CR). Las órdenes propias
   de Markdown quedan deshabilitadas en esas pestañas. *Guardar como* con extensión
   `.md` lo convierte en un documento Markdown.
+- **Nuevo texto plano** (*Archivo*): crea un `.txt` desde cero.
+- **Corrector ortográfico en los `.txt`**, con su menú de sugerencias.
+- **Los enlaces a un `.txt` local** se abren en una pestaña, como los de un `.md`.
 - **Ctrl+rueda y soltar un archivo** funcionan también en la vista de código.
 
 ### Corregido
 - **Abrir y guardar un `.txt` ya no lo altera.** Antes se trataba como Markdown: se
   unían líneas, se perdían espacios y se escapaban símbolos.
-- **Un `.txt` que no está en UTF-8 no se abre**, con un aviso que explica por qué, en
+- **Los archivos de otras extensiones** (código, configuración…) se abren como texto
+  literal, no como Markdown: guardarlos los estropeaba. Sin extensión, siguen siendo
+  Markdown.
+- **El corrector no funcionaba en una pestaña nueva** hasta guardar y reabrir el documento.
+- **Un `.txt` o `.md` que no está en Unicode no se abre**, con un aviso que explica por qué, en
   vez de perder los caracteres que no se entienden.
 - Al cambiar a una pestaña en modo fuente, las acciones de formato volvían a quedar
   habilitadas y actuaban sobre el editor oculto.

@@ -27,6 +27,7 @@
 #include "fileerrors.h"
 #include "focuseditor.h"
 #include "recentfilesmanager.h"
+#include "spellcontroller.h"
 #include "singleinstance.h"
 #include "recoverymanager.h"
 #include "splitviewcontroller.h"
@@ -157,7 +158,9 @@ void MainWindow::startSession(const QString &cmdLineFile)
             // El primero reusa la pestaña inicial; los demás, una pestaña nueva.
             for (int i = 0; i < drafts.size(); ++i) {
                 EditorStack *s = (i == 0) ? m_stack : addTab();
-                s->file()->loadRecoveredDraft(drafts[i].originalPath, drafts[i].body);
+                s->file()->loadRecoveredDraft(drafts[i].originalPath, drafts[i].body,
+                                              drafts[i].untitledText);
+                s->spell()->applyLanguage();  // sin título no hay documentLoaded que lo haga
             }
         }
         // Recuperados o descartados, los borradores viejos salen del disco (los

@@ -17,7 +17,6 @@
 #include <QTimer>
 
 #include "appsettings.h"
-#include "docformat.h"
 #include "documentio.h"
 #include "fileerrors.h"
 #include "focuseditor.h"
@@ -135,13 +134,21 @@ bool FileController::saveAs()
     const auto filterFor = [](const mdformat::Format &f) {
         return QCoreApplication::translate("MainWindow", f.filterLabel).arg(mdformat::patterns(f));
     };
-    QStringList filters{filterFor(current)};
+    QStringList filters;
+    if (!current.extensions.isEmpty())
+        filters << filterFor(current);
     // Un texto se puede convertir en Markdown con solo cambiarle la extensión. Al
     // revés no se ofrece: quien quiere el texto SIN las marcas tiene Exportar.
     const mdformat::Format &markdown = mdformat::byId(mdformat::Id::Markdown);
     if (current.literal)
         filters << filterFor(markdown);
-    filters << QCoreApplication::translate("MainWindow", "Todos los archivos (*)");
+    // Un archivo de otra extensión (.java) no se vería con ninguno de los filtros.
+    const QString everything =
+        QCoreApplication::translate("MainWindow", "Todos los archivos (*)");
+    if (current.extensions.isEmpty())
+        filters.prepend(everything);
+    else
+        filters << everything;
 
     QString chosenFilter;
     QString path = QFileDialog::getSaveFileName(
@@ -154,7 +161,10 @@ bool FileController::saveAs()
         return false;
     if (QFileInfo(path).suffix().isEmpty()) {
         const bool toMarkdown = current.literal && chosenFilter == filterFor(markdown);
-        path += QLatin1Char('.') + (toMarkdown ? markdown : current).extensions.constFirst();
+        const QStringList &extensions = (toMarkdown ? markdown : current).extensions;
+        path += QLatin1Char('.')
+                + (extensions.isEmpty() ? QFileInfo(currentFile).suffix()
+                                        : extensions.constFirst());
     }
 
     return writeToFile(path);
@@ -227,7 +237,8 @@ void FileController::autosaveDraft()
     // se está editando en modo fuente (cuyos cambios aún no se han volcado).
     const bool modified = m_documentIo->isModified() || m_split->isSourceDirty();
     if (modified)
-        m_recovery->saveDraft(m_documentIo->currentFile(), currentBody());
+        m_recovery->saveDraft(m_documentIo->currentFile(), currentBody(),
+                              m_documentIo->isLiteral());
     else
         m_recovery->clearDraft();  // el documento coincide con el disco
 }
@@ -264,12 +275,12 @@ void FileController::restoreBody(const QString &body)
         m_renderBody(body);
 }
 
-void FileController::loadUntitledBody(const QString &original, const QString &body)
+void FileController::loadUntitledBody(mdformat::Id format, const QString &body)
 {
     m_split->toggleSourceMode(false);
     // Conserva el formato aunque falte el archivo: un .txt renderizado como Markdown
     // perdería saltos de línea y espacios.
-    m_documentIo->reset(mdformat::forPath(original).id);
+    m_documentIo->reset(format);
     restoreBody(body);
 }
 
@@ -277,10 +288,12 @@ bool FileController::recoverDraft()
 {
     if (!m_recovery->hasDraft())
         return false;
-    return loadRecoveredDraft(m_recovery->draftOriginalPath(), m_recovery->draftBody());
+    return loadRecoveredDraft(m_recovery->draftOriginalPath(), m_recovery->draftBody(),
+                              m_recovery->draftIsUntitledText());
 }
 
-bool FileController::loadRecoveredDraft(const QString &original, const QString &body)
+bool FileController::loadRecoveredDraft(const QString &original, const QString &body,
+                                        bool untitledText)
 {
     if (!original.isEmpty() && QFileInfo::exists(original)) {
         // Abre el documento guardado (fija ruta, baseUrl y la línea base) y le
@@ -289,10 +302,11 @@ bool FileController::loadRecoveredDraft(const QString &original, const QString &
         if (openFile(original))
             restoreBody(body);
         else
-            loadUntitledBody(original, body);
+            loadUntitledBody(mdformat::forPath(original).id, body);
     } else {
         // Sin archivo asociado (o ya no existe): se recupera como sin título.
-        loadUntitledBody(original, body);
+        loadUntitledBody(untitledText ? mdformat::Id::PlainText
+                                      : mdformat::forPath(original).id, body);
     }
 
     emit windowModifiedChanged(m_documentIo->isModified());

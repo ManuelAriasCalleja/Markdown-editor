@@ -57,7 +57,9 @@ serializowany do czystego Markdown.
   szerokości znaków i są zapisywane **bez zmian**, bez interpretowania czegokolwiek jako
   Markdown: zachowywane są spacje, końce wierszy i ich rodzaj (Windows lub Unix).
   Formatowanie, konspekt i widoki Markdown nie są w nich dostępne. Aby zamienić taki plik
-  na Markdown, zapisz go z rozszerzeniem `.md`.
+  na Markdown, zapisz go z rozszerzeniem `.md`. **Plik → Nowy zwykły tekst** tworzy
+  nowy. Pliki z innymi rozszerzeniami (kod, konfiguracja…) otwierają się tak samo, ale bez
+  sprawdzania pisowni.
 - Plik możesz też **przeciągnąć i upuścić** na okno, aby go otworzyć.
 
 ### Karty (wiele dokumentów)

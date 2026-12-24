@@ -27,6 +27,7 @@
 #include "documentio.h"
 #include "exporters.h"
 #include "installcmd.h"
+#include "literalhighlighter.h"
 #include "mathblocks.h"
 #include "spellscan.h"
 
@@ -39,6 +40,26 @@ SpellController::SpellController(QTextEdit *editor, CodeBlockHighlighter *highli
 {
     m_enabled = AppSettings::spellCheck();
     m_highlighter->setSpellChecker(&m_checker);  // el resaltado consume el motor
+}
+
+void SpellController::setLiteralEditor(QTextEdit *editor, LiteralHighlighter *highlighter)
+{
+    m_literalEditor = editor;
+    m_literalHighlighter = highlighter;
+    m_literalHighlighter->setSpellChecker(&m_checker);
+}
+
+QTextEdit *SpellController::currentEditor() const
+{
+    return m_literalEditor && m_documentIo->isLiteral() ? m_literalEditor : m_editor;
+}
+
+void SpellController::rehighlight()
+{
+    if (currentEditor() == m_editor)
+        m_highlighter->rehighlight();
+    else
+        m_literalHighlighter->rehighlight();  // no hace nada si no está enganchado
 }
 
 QString SpellController::languageLabel(const QString &code)
@@ -70,9 +91,10 @@ void SpellController::applyLanguage()
 {
     // Desactivado: descarga el diccionario (sin subrayado y sin huella de
     // memoria) y rehace el resaltado para limpiar las erratas marcadas.
-    if (!m_enabled) {
+    // Lo mismo si el documento no es prosa (código): ni subrayado ni avisos.
+    if (!m_enabled || !m_documentIo->format().prose) {
         m_checker.setLanguage(QString());
-        m_highlighter->rehighlight();
+        rehighlight();
         return;
     }
     // Idioma: override manual (Ver → Idioma de corrección) si lo hay; si no,
@@ -91,7 +113,7 @@ void SpellController::applyLanguage()
 
     m_checker.setPersonalWords(AppSettings::personalDictionary());
     m_checker.setLanguage(code);
-    m_highlighter->rehighlight();  // re-subraya con el diccionario nuevo
+    rehighlight();  // re-subraya con el diccionario nuevo
 
     // Aviso visible SOLO si el problema está presente: el corrector está
     // activado pero no se cargó diccionario para el idioma pedido (degrada en
@@ -308,10 +330,11 @@ void SpellController::downloadDictionary(const QString &code)
 
 bool SpellController::showContextMenu(QContextMenuEvent *event)
 {
-    std::unique_ptr<QMenu> menu(m_editor->createStandardContextMenu());
+    QTextEdit *const editor = currentEditor();
+    std::unique_ptr<QMenu> menu(editor->createStandardContextMenu());
 
     // Palabra bajo el clic (misma tokenización que el subrayado).
-    const QTextCursor cursor = m_editor->cursorForPosition(event->pos());
+    const QTextCursor cursor = editor->cursorForPosition(event->pos());
     const QTextBlock block = cursor.block();
     const QString blockText = block.text();
     const int posInBlock = cursor.position() - block.position();
@@ -329,7 +352,7 @@ bool SpellController::showContextMenu(QContextMenuEvent *event)
         const QString word = blockText.mid(wordStart, wordLen);
         const int absStart = block.position() + wordStart;
         // Saltar código en línea / fórmula / enlace, igual que el subrayado.
-        QTextCursor fc(m_editor->document());
+        QTextCursor fc(editor->document());
         fc.setPosition(absStart + 1);
         const QTextCharFormat cf = fc.charFormat();
         const bool skip = cf.fontFixedPitch()
@@ -348,8 +371,8 @@ bool SpellController::showContextMenu(QContextMenuEvent *event)
                     QFont f = act->font();
                     f.setBold(true);
                     act->setFont(f);
-                    connect(act, &QAction::triggered, this, [this, absStart, wordLen, s] {
-                        QTextCursor c(m_editor->document());
+                    connect(act, &QAction::triggered, this, [editor, absStart, wordLen, s] {
+                        QTextCursor c(editor->document());
                         c.setPosition(absStart);
                         c.setPosition(absStart + wordLen, QTextCursor::KeepAnchor);
                         c.insertText(s);
@@ -362,12 +385,12 @@ bool SpellController::showContextMenu(QContextMenuEvent *event)
             connect(addAct, &QAction::triggered, this, [this, word] {
                 m_checker.addToPersonal(word);
                 AppSettings::setPersonalDictionary(m_checker.personalWords());
-                m_highlighter->rehighlight();
+                rehighlight();
             });
             QAction *ignoreAct = new QAction(QCoreApplication::translate("MainWindow", "Ignorar «%1»").arg(word), menu.get());
             connect(ignoreAct, &QAction::triggered, this, [this, word] {
                 m_checker.ignoreWord(word);
-                m_highlighter->rehighlight();
+                rehighlight();
             });
             menu->insertAction(before, addAct);
             menu->insertAction(before, ignoreAct);

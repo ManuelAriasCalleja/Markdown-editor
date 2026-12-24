@@ -223,6 +223,8 @@ add_library(md-editor-core STATIC
     src/highlight/codehighlighter.h
     src/highlight/languageregistry.cpp
     src/highlight/languageregistry.h
+    src/highlight/literalhighlighter.cpp
+    src/highlight/literalhighlighter.h
     # --- math ---
     src/math/formulacontroller.cpp
     src/math/formulacontroller.h

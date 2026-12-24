@@ -12,6 +12,11 @@
 #include <QTextStream>
 #include <QUuid>
 
+namespace {
+// En lugar de la ruta, que siempre es absoluta: no se puede confundir con ninguna.
+constexpr char kUntitledTextMark[] = "text/plain";
+}  // namespace
+
 RecoveryManager::RecoveryManager(QObject *parent)
     : QObject(parent)
     , m_slot(QUuid::createUuid().toString(QUuid::WithoutBraces))  // único por pestaña
@@ -52,10 +57,7 @@ QList<RecoveryManager::Draft> RecoveryManager::leftoverDrafts()
         d.metaFile.chop(3);  // ".md"
         d.metaFile += QStringLiteral(".path");
         d.body = readFile(d.bodyFile);
-        QString path = readFile(d.metaFile);
-        while (path.endsWith(QLatin1Char('\n')) || path.endsWith(QLatin1Char('\r')))
-            path.chop(1);
-        d.originalPath = path;
+        d.originalPath = readMeta(d.metaFile, &d.untitledText);
         d.timestamp = QFileInfo(d.bodyFile).lastModified();
         drafts.append(d);
     }
@@ -73,7 +75,8 @@ bool RecoveryManager::hasDraft() const
     return QFileInfo::exists(draftFilePath());
 }
 
-void RecoveryManager::saveDraft(const QString &originalPath, const QString &body)
+void RecoveryManager::saveDraft(const QString &originalPath, const QString &body,
+                                bool untitledText)
 {
     const QString dir = baseDir();
     if (dir.isEmpty())
@@ -82,7 +85,9 @@ void RecoveryManager::saveDraft(const QString &originalPath, const QString &body
     // El cuerpo primero: si fallara, no dejamos metadatos huérfanos. La meta se
     // escribe después para que hasDraft (que mira el cuerpo) sea consistente.
     if (writeFile(draftFilePath(), body))
-        writeFile(metaFilePath(), originalPath);
+        writeFile(metaFilePath(), originalPath.isEmpty() && untitledText
+                                      ? QString::fromLatin1(kUntitledTextMark)
+                                      : originalPath);
 }
 
 void RecoveryManager::clearDraft()
@@ -98,11 +103,25 @@ QString RecoveryManager::draftBody() const
 
 QString RecoveryManager::draftOriginalPath() const
 {
+    bool untitledText = false;
+    return readMeta(metaFilePath(), &untitledText);
+}
+
+bool RecoveryManager::draftIsUntitledText() const
+{
+    bool untitledText = false;
+    readMeta(metaFilePath(), &untitledText);
+    return untitledText;
+}
+
+QString RecoveryManager::readMeta(const QString &path, bool *untitledText)
+{
     // La meta lleva la ruta en una sola línea; recortamos el salto final.
-    QString path = readFile(metaFilePath());
-    while (path.endsWith(QLatin1Char('\n')) || path.endsWith(QLatin1Char('\r')))
-        path.chop(1);
-    return path;
+    QString original = readFile(path);
+    while (original.endsWith(QLatin1Char('\n')) || original.endsWith(QLatin1Char('\r')))
+        original.chop(1);
+    *untitledText = original == QLatin1String(kUntitledTextMark);
+    return *untitledText ? QString() : original;
 }
 
 QDateTime RecoveryManager::draftTimestamp() const

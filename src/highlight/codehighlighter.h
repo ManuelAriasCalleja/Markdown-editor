@@ -73,7 +73,6 @@ private:
     QColor m_numberColor;
     QColor m_mathColor;
     QColor m_markColor;  // fondo del resaltado `==texto==` (inválido = desactivado)
-    QColor m_misspellColor{0xd0, 0x30, 0x30};  // rojo del subrayado ortográfico
 
     SpellChecker *m_spell = nullptr;
     QHash<QString, QList<Rule>> m_cache;  // reglas compiladas por lenguaje

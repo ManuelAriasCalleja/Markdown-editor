@@ -13,6 +13,7 @@
 class CodeBlockHighlighter;
 class DictionaryInstaller;
 class DocumentIo;
+class LiteralHighlighter;
 class QContextMenuEvent;
 class QTextEdit;
 
@@ -33,6 +34,10 @@ class SpellController : public QObject
 public:
     SpellController(QTextEdit *editor, CodeBlockHighlighter *highlighter,
                     DocumentIo *documentIo, QObject *parent = nullptr);
+
+    /// \brief Editor y resaltador de los documentos literales. Se corrigen los de prosa
+    /// (mdformat::Format::prose); el resto va sin subrayado ni avisos.
+    void setLiteralEditor(QTextEdit *editor, LiteralHighlighter *highlighter);
 
     /// \brief Activa/desactiva el corrector (persiste el ajuste y recarga/limpia).
     void setEnabled(bool on);
@@ -67,7 +72,12 @@ private:
     // Aviso de descarga fallida, con «Reintentar» y la vía manual.
     void showDownloadFailedDialog(const QString &code, const QString &error);
 
+    QTextEdit *currentEditor() const;  // donde vive el documento actual
+    void rehighlight();                // rehace el subrayado del documento actual
+
     QTextEdit *m_editor = nullptr;
+    QTextEdit *m_literalEditor = nullptr;
+    LiteralHighlighter *m_literalHighlighter = nullptr;
     CodeBlockHighlighter *m_highlighter = nullptr;
     DocumentIo *m_documentIo = nullptr;
     SpellChecker m_checker;       // motor; lo consume el highlighter

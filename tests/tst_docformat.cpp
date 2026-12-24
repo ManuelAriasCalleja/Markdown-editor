@@ -25,7 +25,10 @@ void TestDocFormat::formatByExtension_data()
     QTest::newRow("manda la última extensión") << "/a/b.md.txt" << true;
     QTest::newRow("sin extensión") << "/a/README" << false;
     QTest::newRow("la carpeta no cuenta") << "/a.txt/README" << false;
-    QTest::newRow("desconocida") << "/a/b.xyz" << false;
+    QTest::newRow("desconocida") << "/a/b.xyz" << true;
+    QTest::newRow("mdown") << "/a/b.mdown" << false;
+    QTest::newRow("código") << "/a/B.java" << true;
+    QTest::newRow("oculto") << "/a/.bashrc" << true;
     QTest::newRow("vacía") << "" << false;
 }
 
@@ -40,7 +43,7 @@ void TestDocFormat::extensionsBelongToOneFormat()
 {
     QStringList seen;
     for (const mdformat::Format &f : mdformat::all()) {
-        QVERIFY(!f.extensions.isEmpty());
+        QCOMPARE(f.extensions.isEmpty(), f.id == mdformat::Id::OtherText);
         QCOMPARE(mdformat::byId(f.id).extensions, f.extensions);
         for (const QString &ext : f.extensions) {
             QCOMPARE(ext, ext.toLower());
@@ -52,7 +55,10 @@ void TestDocFormat::extensionsBelongToOneFormat()
 
 void TestDocFormat::patternsCoverEveryFormat()
 {
-    QCOMPARE(mdformat::allPatterns(), QStringLiteral("*.md *.markdown *.txt"));
+    QCOMPARE(mdformat::allPatterns(), QStringLiteral("*.md *.markdown *.mdown *.mkd *.txt"));
+    QVERIFY(mdformat::isKnown(QStringLiteral("a.TXT")));
+    QVERIFY(!mdformat::isKnown(QStringLiteral("a.java")));
+    QVERIFY(!mdformat::isKnown(QStringLiteral("README")));
 }
 
 QTEST_GUILESS_MAIN(TestDocFormat)

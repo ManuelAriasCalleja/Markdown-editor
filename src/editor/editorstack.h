@@ -17,6 +17,7 @@ class QByteArray;
 class FocusEditor;
 class ImageObject;
 class CodeBlockHighlighter;
+class LiteralHighlighter;
 class CodeBlockOverlay;
 class TableToolbar;
 class DocumentIo;
@@ -238,6 +239,7 @@ private:
     FocusEditor *m_editor = nullptr;
     ImageObject *m_imageObject = nullptr;  // handler que escala las imágenes al zoom (registrado en el doc)
     CodeBlockHighlighter *m_highlighter = nullptr;
+    LiteralHighlighter *m_literalHighlighter = nullptr;  // documentos literales de prosa
     CodeBlockOverlay *m_codeOverlay = nullptr;  // etiqueta lenguaje + copiar (al pasar el ratón)
     int m_codeOverlayFirstBlock = -1;           // primer bloque del fence bajo el ratón
     TableToolbar *m_tableBar = nullptr;         // fila de herramientas, visible dentro de una tabla

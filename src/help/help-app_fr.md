@@ -60,7 +60,9 @@ document est sérialisé de nouveau en Markdown pur.
   à chasse fixe et sont enregistrés **tels quels**, sans rien interpréter comme du
   Markdown : les espaces, les sauts de ligne et leur type (Windows ou Unix) sont conservés.
   La mise en forme, le plan et les vues Markdown n'y sont pas disponibles. Pour en
-  convertir un en Markdown, enregistrez-le avec l'extension `.md`.
+  convertir un en Markdown, enregistrez-le avec l'extension `.md`. **Fichier →
+  Nouveau texte brut** en crée un à partir de zéro. Les fichiers d'autres extensions (code,
+  configuration…) s'ouvrent de la même façon, mais sans correcteur orthographique.
 - Vous pouvez aussi **glisser-déposer** un fichier sur la fenêtre pour l'ouvrir.
 
 ### Onglets (plusieurs documents)

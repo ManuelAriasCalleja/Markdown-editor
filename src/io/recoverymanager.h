@@ -36,8 +36,11 @@ public:
     bool hasDraft() const;
 
     /// \brief Escribe/actualiza el borrador con el cuerpo Markdown dado y la ruta del
-    /// documento original asociado ("" = sin título).
-    void saveDraft(const QString &originalPath, const QString &body);
+    /// documento original asociado ("" = sin título). `untitledText` marca un documento
+    /// de texto plano sin título: sin ruta de la que deducirlo, se recuperaría como
+    /// Markdown.
+    void saveDraft(const QString &originalPath, const QString &body,
+                   bool untitledText = false);
 
     /// \brief Borra el borrador (no falla si no existe).
     void clearDraft();
@@ -46,6 +49,8 @@ public:
     QString draftBody() const;
     /// \brief Ruta del documento original asociado, o "" (sin título / sin borrador).
     QString draftOriginalPath() const;
+    /// \brief ¿El borrador es un texto plano sin título?
+    bool draftIsUntitledText() const;
     /// \brief Momento del último guardado del borrador (para informar al recuperar).
     QDateTime draftTimestamp() const;
 
@@ -54,6 +59,7 @@ public:
     {
         QString body;          ///< cuerpo Markdown del documento
         QString originalPath;  ///< ruta del archivo asociado ("" = sin título)
+        bool untitledText = false;  ///< texto plano sin título (ver saveDraft)
         QDateTime timestamp;   ///< último guardado del borrador
         QString bodyFile;      ///< ruta del .md del borrador (para borrarlo tras recuperar)
         QString metaFile;      ///< ruta del .path del borrador
@@ -71,6 +77,8 @@ private:
     QString metaFilePath() const;   // <AppData>/recovery-draft-<slot>.path
     static QString baseDir();
 
+    // Lee el .path: la ruta, y si era la marca de texto plano sin título.
+    static QString readMeta(const QString &path, bool *untitledText);
     static QString readFile(const QString &path);
     static bool writeFile(const QString &path, const QString &text);
 

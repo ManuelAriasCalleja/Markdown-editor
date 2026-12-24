@@ -59,7 +59,9 @@ serializat înapoi în Markdown pur.
   lățime fixă și sunt salvate **așa cum sunt**, fără a interpreta nimic ca Markdown: se
   păstrează spațiile, sfârșiturile de linie și tipul lor (Windows sau Unix). Formatarea,
   structura și vizualizările Markdown nu sunt disponibile pentru ele. Pentru a transforma
-  un astfel de fișier în Markdown, salvează-l cu extensia `.md`.
+  un astfel de fișier în Markdown, salvează-l cu extensia `.md`. **Fișier → Text simplu nou**
+  creează unul de la zero. Fișierele cu alte extensii (cod, configurare…) se deschid la fel,
+  dar fără corector ortografic.
 - Poți de asemenea **trage și plasa** un fișier pe fereastră pentru a-l deschide.
 
 ### File (mai multe documente)
