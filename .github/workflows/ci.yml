@@ -34,12 +34,13 @@ jobs:
           - name: Windows
             os: windows-latest
             qt_arch: win64_msvc2022_64
-          # macos-14, no macos-latest: la imagen reciente rodó a un SDK que
-          # eliminó el framework AGL que los binarios de Qt 6.8.2 todavía
-          # referencian (`ld: framework 'AGL' not found`). Misma imagen que usa
-          # release.yml para el DMG.
+          # macos-15, no macos-latest (macOS 26): el SDK 26 eliminó el framework
+          # AGL que los binarios de Qt 6.8.2 todavía referencian (`ld: framework
+          # 'AGL' not found`); el 15.5, el de esta imagen, aún lo trae. Para pasar
+          # a macOS 26 hay que subir antes Qt (6.9.3 ya no usa AGL). Misma imagen
+          # que usa release.yml para el DMG.
           - name: macOS
-            os: macos-14
+            os: macos-15
     steps:
       - uses: actions/checkout@v5
 

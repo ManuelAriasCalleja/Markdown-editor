@@ -481,7 +481,7 @@ final de este documento).
 
 - **RNF-TEC-01 — Stack.** Qt 6 ≥ 6.5 (módulos `Widgets`, `PrintSupport`,
   `LinguistTools`, `Test`) y C++17 (GCC 9+, Clang 10+, MSVC 19.20+). CMake ≥ 3.16.
-  Las builds de CI/release usan Qt 6.8.2.
+  Las builds de CI/release usan Qt 6.8.2. El DMG requiere macOS 14 o posterior.
 - **RNF-TEC-02 — Cabeceras privadas de Qt.** Usa `Qt6::GuiPrivate` (QZip privado)
   para incrustar el idioma en `.odt`/`.docx` y empaquetar `.epub`; requiere las
   cabeceras privadas (`qt6-base-private-dev` en Debian/Ubuntu). API privada: revisar

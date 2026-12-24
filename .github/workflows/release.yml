@@ -308,12 +308,16 @@ jobs:
   # -----------------------------------------------------------------
   build-macos:
     name: macOS (DMG universal)
-    # macos-14 (no macos-latest): la imagen reciente de macos-latest rodó a un SDK
-    # nuevo (AppleClang 21) que ELIMINÓ el framework AGL (OpenGL legacy) que la
-    # interfaz de enlace de los binarios de Qt 6.8.2 todavía referencia →
-    # `ld: framework 'AGL' not found`. macos-14 es la imagen con la que compiló la
-    # release v2.1.0 (aún tiene AGL) y construye el universal (x86_64;arm64).
-    runs-on: macos-14
+    # macos-15 (no macos-latest, que es macOS 26): el SDK 26 ELIMINÓ el framework AGL
+    # (OpenGL legacy) que la interfaz de enlace de los binarios de Qt 6.8.2 todavía
+    # referencia → `ld: framework 'AGL' not found`. El SDK 15.5 de esta imagen aún lo
+    # trae. Para pasar a macOS 26 hay que subir antes Qt (6.9.3 ya no usa AGL).
+    runs-on: macos-15
+    env:
+      # Versión mínima de macOS del DMG. Sin fijarla, el compilador toma la del
+      # runner, y cambiar de imagen dejaría fuera a usuarios sin que nada lo
+      # avisara. La leen CMake y clang (también el `configure` de Hunspell).
+      MACOSX_DEPLOYMENT_TARGET: '14.0'
     # --- Firma + notarización (opcional, REQUIERE Apple Developer Program, 99 $/año) ---
     # No hay vía gratuita para notarizar; sin esto, el DMG viaja SIN firmar y el
     # usuario lo abre con Ctrl+clic → Abrir (ver «Installing on macOS» en el README).
@@ -427,7 +431,17 @@ jobs:
             exit 1
           fi
 
-          # 2. Y que arranque de verdad, con un documento y sin escritorio.
+          # 2. Las dos arquitecturas piden la versión mínima de macOS prevista.
+          for arch in arm64 x86_64; do
+            minos=$(otool -arch "$arch" -l "$BIN" | awk '$1 == "minos" { print $2; exit }')
+            echo "macOS mínimo ($arch): $minos"
+            if [ "$minos" != "$MACOSX_DEPLOYMENT_TARGET" ]; then
+              echo "Se esperaba $MACOSX_DEPLOYMENT_TARGET"
+              exit 1
+            fi
+          done
+
+          # 3. Y que arranque de verdad, con un documento y sin escritorio.
           printf '# Prueba\n\nTexto **con formato**, `código` y $E = mc^2$.\n' > smoke.md
           QT_QPA_PLATFORM=offscreen MD_EDITOR_NO_POPUPS=1 "$BIN" smoke.md > smoke.log 2>&1 &
           pid=$!
