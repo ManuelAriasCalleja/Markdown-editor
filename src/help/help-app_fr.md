@@ -56,6 +56,11 @@ document est sérialisé de nouveau en Markdown pur.
 - Si le fichier change hors de l'éditeur, l'application le détecte et, si vous
   n'avez pas de modifications non enregistrées, le recharge ; sinon, elle demande
   quoi faire.
+- **Texte brut** : les fichiers `.txt` (UTF-8 ou ASCII) s'ouvrent dans un éditeur de texte
+  à chasse fixe et sont enregistrés **tels quels**, sans rien interpréter comme du
+  Markdown : les espaces, les sauts de ligne et leur type (Windows ou Unix) sont conservés.
+  La mise en forme, le plan et les vues Markdown n'y sont pas disponibles. Pour en
+  convertir un en Markdown, enregistrez-le avec l'extension `.md`.
 - Vous pouvez aussi **glisser-déposer** un fichier sur la fenêtre pour l'ouvrir.
 
 ### Onglets (plusieurs documents)

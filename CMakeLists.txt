@@ -137,12 +137,16 @@ add_library(md-editor-core STATIC
     # --- io ---
     src/io/diskwatcher.cpp
     src/io/diskwatcher.h
+    src/io/docformat.cpp
+    src/io/docformat.h
     src/io/documentio.cpp
     src/io/documentio.h
     src/io/filecontroller.cpp
     src/io/filecontroller.h
     src/io/fileerrors.cpp
     src/io/fileerrors.h
+    src/io/literaltext.cpp
+    src/io/literaltext.h
     src/io/recentfilesmanager.cpp
     src/io/recentfilesmanager.h
     src/io/recoverymanager.cpp
@@ -626,6 +630,9 @@ if(Qt6Test_FOUND)
         tst_goldenexport
         tst_recovery
         tst_appsettings
+        tst_docformat
+        tst_literaltext
+        tst_plaintext
         tst_documentio
         tst_themecontroller
         tst_themespec

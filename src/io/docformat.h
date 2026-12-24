@@ -1,0 +1,49 @@
+#ifndef DOCFORMAT_H
+#define DOCFORMAT_H
+
+/// \file
+/// \brief Catálogo de formatos de documento que edita el programa (lógica pura).
+
+#include <QList>
+#include <QString>
+#include <QStringList>
+
+/// \brief Qué formato tiene cada archivo y qué se puede hacer con él.
+///
+/// Es el ÚNICO sitio que relaciona extensiones con formatos. El resto del programa
+/// pregunta por la capacidad (`literal`), nunca por un formato concreto: así añadir
+/// otro (HTML, un lenguaje de programación) es añadir una fila, no repartir `if`.
+namespace mdformat {
+
+enum class Id {
+    Markdown,   ///< se renderiza y se edita en el WYSIWYG
+    PlainText,  ///< .txt
+};
+
+struct Format {
+    Id id;
+    QStringList extensions;  ///< en minúsculas y sin punto; la primera es la de defecto
+    /// Rótulo para los diálogos de archivo, con %1 = patrones. Marcado con
+    /// QT_TRANSLATE_NOOP("MainWindow", …): lo traduce quien lo muestra.
+    const char *filterLabel;
+    /// El archivo ES su texto: se edita y se guarda tal cual, sin pasar por el
+    /// documento WYSIWYG ni por ninguna ayuda de Markdown.
+    bool literal;
+};
+
+/// \brief Todos los formatos; el primero (Markdown) es el de un documento nuevo.
+const QList<Format> &all();
+/// \brief Descriptor de `id`.
+const Format &byId(Id id);
+/// \brief Formato de `path` según su extensión (sin distinguir mayúsculas). Lo
+/// desconocido o sin extensión es Markdown, como ha sido siempre.
+const Format &forPath(const QString &path);
+
+/// \brief Patrones de un formato: "*.md *.markdown".
+QString patterns(const Format &format);
+/// \brief Patrones de todos los formatos, para el diálogo de abrir.
+QString allPatterns();
+
+}  // namespace mdformat
+
+#endif // DOCFORMAT_H

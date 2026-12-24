@@ -5,6 +5,7 @@
 
 #include <QAction>
 #include <QApplication>
+#include <QCoreApplication>
 #include <QFont>
 #include <QScrollBar>
 #include <QSplitter>
@@ -114,6 +115,48 @@ void SplitViewController::syncActionsToMode()
         setWysiwygActionsEnabled(!m_sourceEditor->hasFocus());  // según el panel con foco
     else
         setWysiwygActionsEnabled(true);              // WYSIWYG puro: todas activas
+
+    // Un documento literal no tiene render: ni otras vistas, ni órdenes de Markdown.
+    for (QAction *a : m_markdownActions)
+        a->setEnabled(!m_literal);
+    if (m_sourceModeAction)
+        m_sourceModeAction->setEnabled(!m_literal);
+    if (m_splitAction)
+        m_splitAction->setEnabled(!m_literal);
+    m_outline->setEnabled(!m_sourceMode);
+}
+
+void SplitViewController::setLiteral(bool on)
+{
+    if (on == m_literal)
+        return;
+    if (on && m_splitMode)
+        toggleSplitView(false);
+    m_literal = on;
+    m_sourceMode = on;
+    m_sourceDirty = false;
+    if (!on) {
+        const bool wasSyncing = beginProgrammaticChange();
+        m_sourceEditor->clear();  // era el documento anterior, no la fuente del nuevo
+        endProgrammaticChange(wasSyncing);
+    }
+    // En sentencias separadas: dentro de un ?: junto a translate(), lupdate atribuye
+    // el tr() a otro contexto.
+    if (on)
+        m_sourceEditor->setAccessibleName(
+            QCoreApplication::translate("EditorStack", "Editor del documento"));
+    else
+        m_sourceEditor->setAccessibleName(tr("Código fuente Markdown"));
+
+    updateEditorVisibility();
+    m_findBar->setEditor(activeEditor());
+    // Desmarcada también en un literal: no se está viendo la fuente de nada.
+    if (m_sourceModeAction)
+        m_sourceModeAction->setChecked(false);
+    syncActionsToMode();
+    emit tableActionsShouldUpdate();
+    activeEditor()->setFocus();
+    emit wordCountShouldUpdate();
 }
 
 void SplitViewController::updateEditorVisibility()
@@ -139,6 +182,12 @@ void SplitViewController::updateActionsForFocus()
 
 void SplitViewController::onSourceTextChanged()
 {
+    if (m_literal) {
+        // Este editor ES el documento: no hay nada que volcar al WYSIWYG.
+        emit documentModified();
+        emit wordCountShouldUpdate();
+        return;
+    }
     // Edición real del usuario en el panel de fuente (no un refresco programático,
     // que va con m_syncing): marca el fuente como la versión más fresca, en modo
     // fuente o en vista dividida.
@@ -186,7 +235,7 @@ void SplitViewController::commitSourceToDocument()
 
 void SplitViewController::refreshSourceFromDocument()
 {
-    if (m_sourceMode || m_splitMode) {
+    if (!m_literal && (m_sourceMode || m_splitMode)) {
         m_syncing = true;
         m_sourceEditor->setPlainText(mdtable::documentMarkdown(m_editor->document()));
         m_syncing = false;
@@ -196,7 +245,7 @@ void SplitViewController::refreshSourceFromDocument()
 
 void SplitViewController::toggleSourceMode(bool on)
 {
-    if (on == m_sourceMode)
+    if (on == m_sourceMode || m_literal)
         return;
 
     if (on) {
@@ -239,7 +288,7 @@ void SplitViewController::toggleSourceMode(bool on)
 
 void SplitViewController::toggleSplitView(bool on)
 {
-    if (on == m_splitMode)
+    if (on == m_splitMode || m_literal)
         return;
 
     if (on) {

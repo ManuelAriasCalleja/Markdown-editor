@@ -84,7 +84,11 @@ final de este documento).
 
 - **RF-ARC-01 — Nuevo / Abrir / Guardar / Guardar como.** `Ctrl+N`, `Ctrl+O`,
   `Ctrl+S`, `Ctrl+Shift+S`. Se guarda en UTF-8.
-- **RF-ARC-02 — Filtros de apertura.** `*.md`, `*.markdown`, `*.mdown`, `*.mkd`.
+- **RF-ARC-02 — Filtros de apertura.** `*.md`, `*.markdown`, `*.txt`.
+- **RF-ARC-02b — Texto plano.** Un `.txt` en UTF-8 o ASCII se edita como texto literal y
+  se guarda idéntico salvo lo editado (espacios, saltos, BOM y tipo de final de línea);
+  si mezcla finales de línea, se avisa y se unifican al guardar. Lo que no es UTF-8 se
+  rechaza sin tocarlo. Las vistas y órdenes de Markdown no están disponibles.
 - **RF-ARC-03 — Confirmación de cambios sin guardar** antes de cerrar o descartar un
   documento.
 - **RF-ARC-04 — Abrir arrastrando y soltando** un archivo sobre la ventana. Si ya
@@ -631,7 +635,8 @@ final de este documento).
 ## C2. Archivos y sesión · _RF-ARC-\*_
 
 - [ ] Nuevo / Abrir / Guardar / Guardar como (atajos) funcionan; se guarda en UTF-8. _(RF-ARC-01)_
-- [ ] El diálogo de apertura filtra `*.md`, `*.markdown`, `*.mdown`, `*.mkd`. _(RF-ARC-02)_
+- [ ] El diálogo de apertura filtra `*.md`, `*.markdown`, `*.txt`. _(RF-ARC-02)_
+- [ ] Abrir un `.txt` y guardarlo sin editar lo deja idéntico byte a byte. _(RF-ARC-02b)_
 - [ ] Cerrar/descartar con cambios sin guardar **pide confirmación**. _(RF-ARC-03)_
 - [ ] Arrastrar y soltar un `.md` sobre la ventana lo abre; si ya estaba abierto,
       salta a su pestaña. _(RF-ARC-04)_

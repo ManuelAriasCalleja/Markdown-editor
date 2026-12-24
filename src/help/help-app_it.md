@@ -54,6 +54,11 @@ il documento viene serializzato di nuovo in Markdown puro.
   e modifiche in sospeso.
 - Se il file cambia fuori dall'editor, l'applicazione lo rileva e, se non hai
   modifiche non salvate, lo ricarica; altrimenti chiede cosa fare.
+- **Testo semplice**: i file `.txt` (UTF-8 o ASCII) si aprono in un editor di testo a
+  larghezza fissa e vengono salvati **così come sono**, senza interpretare nulla come
+  Markdown: si conservano gli spazi, le interruzioni di riga e il loro tipo (Windows o
+  Unix). La formattazione, la struttura e le viste Markdown non sono disponibili. Per
+  convertirne uno in Markdown, salvalo con l'estensione `.md`.
 - Puoi anche **trascinare e rilasciare** un file sulla finestra per aprirlo.
 
 ### Schede (più documenti)

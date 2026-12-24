@@ -51,7 +51,26 @@ QString DocumentIo::currentFile() const
 
 bool DocumentIo::isModified() const
 {
-    return mdtable::documentMarkdown(m_editor->document()) != m_baseline;
+    return currentContent() != m_baseline;
+}
+
+QString DocumentIo::literalText() const
+{
+    return mdliteral::textOf(m_literalEditor->document());
+}
+
+QString DocumentIo::currentContent() const
+{
+    return isLiteral() ? literalText() : mdtable::documentMarkdown(m_editor->document());
+}
+
+void DocumentIo::setFormat(mdformat::Id id)
+{
+    if (id == m_format)
+        return;
+    m_format = id;
+    m_mixedEol = false;
+    emit formatChanged(format());
 }
 
 bool DocumentIo::hasFrontMatter() const
@@ -69,13 +88,20 @@ void DocumentIo::setCurrentFile(const QString &path)
     m_currentFile = path;
     // Fija la línea base con el contenido ya cargado/guardado: a partir de aquí
     // "modificado" significa que el usuario lo cambió respecto a esto.
-    m_baseline = mdtable::documentMarkdown(m_editor->document());
+    m_baseline = currentContent();
     m_editor->document()->setModified(false);
     emit currentFileChanged(path);
 }
 
-void DocumentIo::reset()
+void DocumentIo::reset(mdformat::Id format)
 {
+    setFormat(format);
+    if (isLiteral()) {
+        m_literalEditor->clear();
+        m_bom = false;
+        m_eol = mdliteral::Eol::Lf;
+        m_mixedEol = false;
+    }
     m_editor->clear();
     // clear() no reinicia el formato de inserción del cursor: lo restablecemos
     // para que el documento nuevo empiece sin formato heredado.
@@ -86,6 +112,7 @@ void DocumentIo::reset()
 
 void DocumentIo::loadFromString(const QString &content, bool asModified)
 {
+    setFormat(mdformat::Id::Markdown);
     QString body = content;
     // Mismo tratamiento que load(): el front matter se conserva verbatim (no se
     // renderiza) y las fórmulas/notas al pie se protegen del re-parseo.
@@ -104,8 +131,45 @@ void DocumentIo::loadFromString(const QString &content, bool asModified)
     emit documentLoaded();
 }
 
+bool DocumentIo::loadLiteral(const QString &path, mdformat::Id id, QString *errorString)
+{
+    // Sin QIODevice::Text: los finales de línea se detectan para reescribirlos igual.
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly)) {
+        if (errorString)
+            *errorString = file.errorString();
+        return false;
+    }
+    const mdliteral::Decoded decoded = mdliteral::decode(file.readAll());
+    if (!decoded.ok) {
+        // Abrirlo de todos modos cambiaría por U+FFFD lo que no se entiende, y al
+        // guardar esa pérdida sería definitiva.
+        m_decodeFailed = true;
+        return false;
+    }
+
+    setFormat(id);
+    m_frontMatter.clear();
+    m_bom = decoded.bom;
+    m_eol = decoded.eol;
+    m_mixedEol = decoded.mixedEol;
+    m_editor->clear();
+    m_editor->document()->setBaseUrl(
+        QUrl::fromLocalFile(QFileInfo(path).absolutePath() + QLatin1Char('/')));
+    m_literalEditor->setPlainText(decoded.text);
+
+    setCurrentFile(path);
+    emit documentLoaded();
+    return true;
+}
+
 bool DocumentIo::load(const QString &path, QString *errorString)
 {
+    m_decodeFailed = false;
+    const mdformat::Format &fmt = mdformat::forPath(path);
+    if (fmt.literal && m_literalEditor)
+        return loadLiteral(path, fmt.id, errorString);
+
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
         if (errorString)
@@ -117,6 +181,7 @@ bool DocumentIo::load(const QString &path, QString *errorString)
     in.setEncoding(QStringConverter::Utf8);
     QString content = in.readAll();
     file.close();
+    setFormat(fmt.literal ? mdformat::Id::Markdown : fmt.id);
 
     // Separa el front matter (si lo hay) antes de renderizar: se conserva
     // verbatim y se reescribe al guardar, en vez de dejarlo a merced de
@@ -147,10 +212,25 @@ bool DocumentIo::write(const QString &path, QString *errorString)
     // intacto en vez de truncarse. Y comprobamos el estado antes de dar por bueno
     // el guardado, para no actualizar la línea base sobre un archivo corrupto.
     QSaveFile file(path);
-    if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
+    const QIODevice::OpenMode mode = isLiteral()
+        ? QIODevice::OpenMode(QIODevice::WriteOnly)  // los saltos los pone encode()
+        : QIODevice::WriteOnly | QIODevice::Text;
+    if (!file.open(mode)) {
         if (errorString)
             *errorString = file.errorString();
         return false;
+    }
+
+    if (isLiteral()) {
+        const QByteArray bytes = mdliteral::encode(literalText(), m_bom, m_eol);
+        if (file.write(bytes) != bytes.size() || !file.commit()) {
+            if (errorString)
+                *errorString = file.errorString();
+            return false;
+        }
+        m_mixedEol = false;
+        setCurrentFile(path);
+        return true;
     }
 
     QTextStream out(&file);

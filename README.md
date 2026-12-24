@@ -107,6 +107,8 @@ Privacy & Security* and click **Open anyway**.
   output.
 - **Multiple documents in tabs**: open several files at once, each in its own
   tab; the open tabs reopen on the next launch.
+- **Plain text files** (`.txt`, UTF-8 or ASCII): edited as they are, with no Markdown
+  involved, and saved byte for byte except for what you change.
 - **Clean round-trip**: what you open is what you save. Aligned tables, quotes,
   nested lists, task lists, footnotes, code blocks with syntax highlighting,
   `==highlight==` and `^super^` / `~sub~` script.

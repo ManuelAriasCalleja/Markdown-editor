@@ -61,6 +61,9 @@ public:
     void setModeActions(QAction *sourceModeAction, QAction *splitAction);
     /// \brief Fija la lista de acciones válidas solo en WYSIWYG (se deshabilitan en fuente).
     void setWysiwygActions(const QList<QAction *> &actions) { m_wysiwygActions = actions; }
+    /// \brief Fija las acciones que solo tienen sentido en un documento Markdown (valen
+    /// en WYSIWYG y en fuente, pero no en un documento literal).
+    void setMarkdownActions(const QList<QAction *> &actions) { m_markdownActions = actions; }
     /// Renderiza un cuerpo Markdown en el documento WYSIWYG dejándolo plenamente al
     /// día (MainWindow::setBodyMarkdown). Es el único punto de re-render.
     void setRenderBody(std::function<void(const QString &)> fn) { m_renderBody = std::move(fn); }
@@ -68,6 +71,16 @@ public:
     /// Editor actualmente visible/activo (fuente en modo fuente; según el foco en
     /// dividido; WYSIWYG en otro caso).
     QTextEdit *activeEditor() const;
+    /// \brief Pasa a (o sale de) documento **literal**: el editor de fuente es el único
+    /// panel y ES el documento, sin volcado ni sincronización con el WYSIWYG. Para los
+    /// demás cuenta como modo fuente (sourceMode() es cierto), pero no se puede salir
+    /// de él con los conmutadores de vista: lo decide el formato del archivo.
+    void setLiteral(bool on);
+    /// \brief ¿El documento es literal (texto plano)?
+    bool isLiteral() const { return m_literal; }
+    /// \brief Editor donde vive el documento: el de fuente si es literal, si no el
+    /// WYSIWYG (aunque se esté viendo su fuente).
+    FocusEditor *primaryEditor() const { return m_literal ? m_sourceEditor : m_editor; }
     /// \brief Indica si el modo fuente a pantalla completa está activo.
     bool sourceMode() const { return m_sourceMode; }
     /// \brief Indica si la vista dividida está activa.
@@ -130,8 +143,10 @@ private:
     QAction *m_sourceModeAction = nullptr;
     QAction *m_splitAction = nullptr;
     QList<QAction *> m_wysiwygActions;
+    QList<QAction *> m_markdownActions;
     std::function<void(const QString &)> m_renderBody;
 
+    bool m_literal = false;                 // documento de texto plano (implica m_sourceMode)
     bool m_sourceMode = false;              // fuente a pantalla completa
     bool m_splitMode = false;               // WYSIWYG + fuente lado a lado
     bool m_sourceDirty = false;             // el fuente tiene cambios sin volcar

@@ -83,6 +83,9 @@ public:
 
     /// Editor visible ahora mismo (WYSIWYG o fuente); delega en el split.
     QTextEdit *activeEditor() const;
+    /// \brief Pone al día el estado de las acciones de formato con lo que hay bajo el
+    /// cursor, salvo que el WYSIWYG esté oculto (ahí van deshabilitadas).
+    void refreshFormatActions();
 
     /// Aplica un borde visible a todas las tablas del documento (no se serializa a
     /// Markdown). Lo dispara también la carga y la inserción de tablas.

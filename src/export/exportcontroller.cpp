@@ -34,6 +34,7 @@
 #include "documentio.h"
 #include "exporters.h"
 #include "fileerrors.h"
+#include "focuseditor.h"
 #include "richpaste.h"
 #include "splitviewcontroller.h"
 #include "tableedit.h"
@@ -139,6 +140,18 @@ bool ExportController::writeUtf8File(const QString &path, const QString &content
     return true;
 }
 
+const QTextDocument *ExportController::sourceDocument()
+{
+    if (!m_split->isLiteral())
+        return m_editor->document();
+    // Con su letra de ancho fijo, para que sigan cuadrando las columnas alineadas con
+    // espacios.
+    m_literalDocument = std::make_unique<QTextDocument>();
+    m_literalDocument->setDefaultFont(m_split->sourceEditor()->document()->defaultFont());
+    m_literalDocument->setPlainText(m_documentIo->literalText());
+    return m_literalDocument.get();
+}
+
 bool ExportController::runExport(const FileExporter &exp)
 {
     m_split->commitSourceToDocument();
@@ -155,12 +168,13 @@ bool ExportController::runExport(const FileExporter &exp)
 
     // Documento a serializar: el clon «plano» (limpio de propiedades de math) para
     // casi todos; el original para LaTeX, que emite las fórmulas verbatim.
-    const QTextDocument *doc = m_editor->document();
+    const QTextDocument *source = sourceDocument();
+    const QTextDocument *doc = source;
     std::unique_ptr<QTextDocument> flat;
     if (exp.useFlatClone) {
-        flat.reset(mdexport::cloneForExport(m_editor->document()));
+        flat.reset(mdexport::cloneForExport(source));
         if (exp.needsBaseUrl)  // resolver imágenes de ruta relativa al embeberlas
-            flat->setBaseUrl(m_editor->document()->baseUrl());
+            flat->setBaseUrl(source->baseUrl());
         doc = flat.get();
     }
 
@@ -248,7 +262,7 @@ bool ExportController::print()
     if (dialog.exec() != QDialog::Accepted)
         return false;
     std::unique_ptr<QTextDocument> flat(
-        mdexport::cloneForExport(m_editor->document()));
+        mdexport::cloneForExport(sourceDocument()));
     renderToPrinter(flat.get(), &printer);
     emit statusMessage(QCoreApplication::translate("MainWindow", "Documento enviado a la impresora."), 4000);
     reportMissingCjkFont(flat.get());  // el papel sufre lo mismo que el PDF
@@ -259,7 +273,7 @@ namespace {
 // Documento listo para exportar/imprimir con SOLO la selección del editor, o
 // nullptr si no hay selección. Pasa por cloneForExport (limpia las propiedades
 // de math, conserva el formato visible).
-std::unique_ptr<QTextDocument> selectionExportDocument(QTextEdit *editor)
+std::unique_ptr<QTextDocument> selectionExportDocument(QTextEdit *editor, bool literal)
 {
     const QTextCursor cursor = editor->textCursor();
     if (!cursor.hasSelection())
@@ -268,6 +282,8 @@ std::unique_ptr<QTextDocument> selectionExportDocument(QTextEdit *editor)
     // Hereda la baseUrl del documento para que las imágenes de ruta relativa de la
     // selección se resuelvan también al exportar/imprimir solo la selección.
     selection.setBaseUrl(editor->document()->baseUrl());
+    if (literal)  // la letra de ancho fijo no va en el fragmento, sino en el documento
+        selection.setDefaultFont(editor->document()->defaultFont());
     QTextCursor into(&selection);
     into.insertFragment(cursor.selection());
     return std::unique_ptr<QTextDocument>(mdexport::cloneForExport(&selection));
@@ -277,7 +293,8 @@ std::unique_ptr<QTextDocument> selectionExportDocument(QTextEdit *editor)
 bool ExportController::printSelection()
 {
     m_split->commitSourceToDocument();
-    std::unique_ptr<QTextDocument> doc = selectionExportDocument(m_editor);
+    std::unique_ptr<QTextDocument> doc =
+        selectionExportDocument(m_split->primaryEditor(), m_split->isLiteral());
     if (!doc) {
         emit statusMessage(QCoreApplication::translate("MainWindow", "No hay texto seleccionado."), 4000);
         return false;
@@ -295,7 +312,8 @@ bool ExportController::printSelection()
 bool ExportController::exportSelectionPdf()
 {
     m_split->commitSourceToDocument();
-    std::unique_ptr<QTextDocument> doc = selectionExportDocument(m_editor);
+    std::unique_ptr<QTextDocument> doc =
+        selectionExportDocument(m_split->primaryEditor(), m_split->isLiteral());
     if (!doc) {
         emit statusMessage(QCoreApplication::translate("MainWindow", "No hay texto seleccionado."), 4000);
         return false;
@@ -324,7 +342,7 @@ bool ExportController::printPreview()
     // El render se pide cada vez que la vista lo necesita (zoom, cambio de página…).
     connect(&dialog, &QPrintPreviewDialog::paintRequested, this, [this](QPrinter *p) {
         std::unique_ptr<QTextDocument> flat(
-            mdexport::cloneForExport(m_editor->document()));
+            mdexport::cloneForExport(sourceDocument()));
         renderToPrinter(flat.get(), p);
     });
     return dialog.exec() == QDialog::Accepted;
@@ -340,7 +358,7 @@ void ExportController::copyHtmlToClipboard()
 {
     m_split->commitSourceToDocument();  // en modo fuente, copia lo último
     std::unique_ptr<QTextDocument> flat(
-        mdexport::cloneForExport(m_editor->document()));
+        mdexport::cloneForExport(sourceDocument()));
     auto *mime = new QMimeData;
     // Con las imágenes embebidas: el destino del pegado (correo, procesador de
     // textos) no tiene forma de resolver una ruta relativa como `imagen.png`, así
@@ -378,7 +396,7 @@ bool ExportController::exportPdf()
     printer.setOutputFileName(path);
     applyPdfMetadata(&printer);
     std::unique_ptr<QTextDocument> flat(
-        mdexport::cloneForExport(m_editor->document()));
+        mdexport::cloneForExport(sourceDocument()));
     renderToPrinter(flat.get(), &printer);
 
     emit statusMessage(QCoreApplication::translate("MainWindow", "Exportado a PDF: %1").arg(path), 4000);

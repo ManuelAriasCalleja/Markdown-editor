@@ -54,6 +54,11 @@ serializa de vuelta a Markdown puro.
   tiene archivo y cambios pendientes.
 - Si el archivo cambia fuera del editor, la aplicación lo detecta y, si no
   tienes cambios sin guardar, lo recarga; si los tienes, pregunta qué hacer.
+- **Texto plano**: los `.txt` (en UTF-8 o ASCII) se abren en un editor de texto de letra
+  de ancho fijo y se guardan **tal cual**, sin interpretar nada como Markdown: se respetan
+  los espacios, los saltos de línea y su tipo (Windows o Unix). El formato, el esquema y
+  las vistas de Markdown no están disponibles en ellos. Para convertir uno en Markdown,
+  guárdalo con extensión `.md`.
 - También puedes **arrastrar y soltar** un archivo sobre la ventana para
   abrirlo.
 

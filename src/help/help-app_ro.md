@@ -55,6 +55,11 @@ serializat înapoi în Markdown pur.
   și modificări în așteptare.
 - Dacă fișierul se schimbă în afara editorului, aplicația detectează asta și, dacă
   nu ai modificări nesalvate, îl reîncarcă; dacă ai, întreabă ce să facă.
+- **Text simplu**: fișierele `.txt` (UTF-8 sau ASCII) se deschid într-un editor de text cu
+  lățime fixă și sunt salvate **așa cum sunt**, fără a interpreta nimic ca Markdown: se
+  păstrează spațiile, sfârșiturile de linie și tipul lor (Windows sau Unix). Formatarea,
+  structura și vizualizările Markdown nu sunt disponibile pentru ele. Pentru a transforma
+  un astfel de fișier în Markdown, salvează-l cu extensia `.md`.
 - Poți de asemenea **trage și plasa** un fișier pe fereastră pentru a-l deschide.
 
 ### File (mai multe documente)

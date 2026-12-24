@@ -17,7 +17,11 @@ class QWidget;
 namespace mdfileerr {
 
 /// Qué se intentaba hacer con el archivo.
-enum class Op { Read, Write };
+enum class Op {
+    Read,
+    Write,
+    Decode,  ///< se leyó, pero no es texto UTF-8 (ver mdliteral::decode)
+};
 
 /// \brief Causa probable y remedio, traducidos, a partir del estado de `path`.
 /// \param path archivo que falló (absoluto).

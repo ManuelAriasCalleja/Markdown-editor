@@ -32,6 +32,7 @@
 #include "formulacontroller.h"
 #include "insertcontroller.h"
 #include "linehighlight.h"
+#include "literaltext.h"
 #include "markdownrender.h"
 #include "markdowntidy.h"
 #include "mathblocks.h"
@@ -168,8 +169,15 @@ EditorStack::EditorStack(FindReplaceBar *findBar, OutlinePanel *outline,
             this, &EditorStack::wordCountShouldUpdate);
     connect(m_split, &SplitViewController::formatActionsShouldUpdate,
             this, [this] { m_format->updateActions(); });
-    connect(m_split, &SplitViewController::documentModified,
-            this, [this] { emit windowModifiedChanged(true); });
+    connect(m_split, &SplitViewController::documentModified, this, [this] {
+        // En un literal se compara de verdad (deshacer hasta el principio lo deja
+        // limpio); el fuente de un Markdown aún no se ha volcado y cuenta como cambio.
+        emit windowModifiedChanged(!m_documentIo->isLiteral() || m_documentIo->isModified());
+    });
+    // Los formatos literales (texto plano) viven en el editor de fuente.
+    m_documentIo->setLiteralEditor(m_split->sourceEditor());
+    connect(m_documentIo, &DocumentIo::formatChanged, this,
+            [this](const mdformat::Format &format) { m_split->setLiteral(format.literal); });
     m_split->setRenderBody([this](const QString &body) { setBodyMarkdown(body); });
 
     // La vista (QSplitter con WYSIWYG + fuente) es el contenido de este widget, con la
@@ -226,9 +234,9 @@ EditorStack::EditorStack(FindReplaceBar *findBar, OutlinePanel *outline,
 
     // Los botones de formato reflejan lo que hay bajo el cursor.
     connect(m_editor, &QTextEdit::currentCharFormatChanged,
-            this, [this] { m_format->updateActions(); });
+            this, &EditorStack::refreshFormatActions);
     connect(m_editor, &QTextEdit::cursorPositionChanged,
-            this, [this] { m_format->updateActions(); });
+            this, &EditorStack::refreshFormatActions);
     connect(m_editor, &QTextEdit::cursorPositionChanged,
             this, &EditorStack::announceFormulaUnderCursor);
     connect(m_editor, &QTextEdit::cursorPositionChanged,
@@ -274,6 +282,14 @@ EditorStack::EditorStack(FindReplaceBar *findBar, OutlinePanel *outline,
         rebuildExtraSelections(m_editor);
         rebuildExtraSelections(m_split->sourceEditor());
     });
+}
+
+void EditorStack::refreshFormatActions()
+{
+    // Con el WYSIWYG oculto sus acciones están deshabilitadas: updateActions() las
+    // volvería a habilitar y actuarían sobre un editor que no se ve.
+    if (!m_split->sourceMode())
+        m_format->updateActions();
 }
 
 QTextEdit *EditorStack::activeEditor() const
@@ -663,7 +679,9 @@ void EditorStack::applyLineOp(mdmoveline::Result (*op)(const QStringList &, int)
     QTextEdit *ed = activeEditor();
     if (ed != m_split->sourceEditor())
         return;  // los comandos de línea solo tienen sentido en la vista de código
-    const QStringList lines = ed->toPlainText().split(QLatin1Char('\n'));
+    // textOf y no toPlainText: esta orden reescribe el documento entero, y cambiaría
+    // de paso los espacios duros por normales.
+    const QStringList lines = mdliteral::textOf(ed->document()).split(QLatin1Char('\n'));
     const QTextCursor cur = ed->textCursor();
     const int line = cur.blockNumber();
     const int col = cur.positionInBlock();

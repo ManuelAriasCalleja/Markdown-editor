@@ -74,6 +74,7 @@ class MainWindow : public QMainWindow
     friend class TestLineCommands;
     friend class TestInputRules;
     friend class TestTabDrag;
+    friend class TestPlainText;
 
 public:
     explicit MainWindow(QWidget *parent = nullptr);
@@ -179,6 +180,9 @@ protected:
     /// \brief Sub-manejador del viewport: zoom con Ctrl+rueda, enlaces, arrastrar-soltar,
     /// tareas y notas al pie. \return true si consume el evento.
     bool handleViewportEvent(QEvent *event);
+    /// \brief Lo que vale igual para los dos editores: zoom con Ctrl+rueda y soltar un
+    /// archivo para abrirlo. \return true si consume el evento.
+    bool handleZoomAndFileDrop(QEvent *event);
     // Barra de pestañas: detecta que una pestaña pulsada sale de la barra y arranca
     // el arrastre hacia otra ventana (el reordenado dentro de la barra es de Qt).
     bool handleTabBarEvent(QEvent *event);
@@ -334,8 +338,9 @@ private:
     // closeTab con la opción de no apuntar el documento en «reabrir pestaña cerrada»
     // (cuando se cierra porque pasó a otra ventana, reabrirlo lo duplicaría).
     void closeTabImpl(int index, bool remember);
-    // Posición del cursor para llevarla a otra ventana: la del WYSIWYG, o -1 si el
-    // panel activo es el de fuente (su posición es de otro texto, no vale allí).
+    // Posición del cursor para llevarla a otra ventana: la del editor donde vive el
+    // documento, o -1 si se está viendo la fuente de un Markdown (su posición es de
+    // otro texto, no vale allí).
     static int handoffCursor(const EditorStack *stack);
     // Reabre la última pestaña cerrada que tenía archivo en disco (Ctrl+Shift+R).
     void reopenClosedTab();
@@ -421,6 +426,7 @@ private:
     QAction *m_sourceModeAction = nullptr;   // toggle de Ver → Código fuente
     QAction *m_splitAction = nullptr;        // toggle de Ver → Vista dividida
     QList<QAction *> m_wysiwygActions;       // acciones válidas solo en WYSIWYG
+    QList<QAction *> m_markdownActions;      // válidas en Markdown (WYSIWYG o fuente), no en texto plano
 
     QAction *m_boldAction = nullptr;
     QAction *m_italicAction = nullptr;

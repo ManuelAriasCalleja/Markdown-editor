@@ -104,7 +104,7 @@ void MainWindow::setCursorPosition(int position)
 {
     if (position < 0)
         return;  // desconocida (venía del modo fuente): se queda donde la carga la deje
-    QTextEdit *ed = m_stack->editor();
+    QTextEdit *ed = m_stack->split()->primaryEditor();
     QTextCursor c = ed->textCursor();
     c.setPosition(qBound(0, position, qMax(0, ed->document()->characterCount() - 1)));
     ed->setTextCursor(c);
@@ -280,7 +280,9 @@ void MainWindow::reloadFromDisk()
         mdfileerr::showError(this, tr("No se pudo recargar"),
                              tr("No se pudo recargar «%1» desde el disco.")
                                  .arg(QDir::toNativeSeparators(path)),
-                             path, error, mdfileerr::Op::Read);
+                             path, error,
+                             m_stack->documentIo()->decodeFailed() ? mdfileerr::Op::Decode
+                                                                   : mdfileerr::Op::Read);
         return;
     }
     // Si el panel de fuente está visible (modo fuente o vista dividida), su texto

@@ -17,6 +17,7 @@
 #include <QTimer>
 
 #include "appsettings.h"
+#include "docformat.h"
 #include "documentio.h"
 #include "fileerrors.h"
 #include "focuseditor.h"
@@ -53,6 +54,8 @@ void FileController::startAutosave()
 
 QString FileController::currentBody() const
 {
+    if (m_documentIo->isLiteral())
+        return m_documentIo->literalText();
     return m_split->isSourceDirty() ? m_split->sourceEditor()->toPlainText()
                                     : mdtable::documentMarkdown(m_editor->document());
 }
@@ -82,7 +85,9 @@ bool FileController::openFile(const QString &path)
                              QCoreApplication::translate("MainWindow", "No se pudo abrir"),
                              QCoreApplication::translate("MainWindow",
                                  "No se pudo abrir «%1».").arg(QDir::toNativeSeparators(path)),
-                             path, error, mdfileerr::Op::Read);
+                             path, error,
+                             m_documentIo->decodeFailed() ? mdfileerr::Op::Decode
+                                                          : mdfileerr::Op::Read);
         emit loadFailed(path);  // si venía de recientes y ya no es accesible
         return false;
     }
@@ -91,6 +96,10 @@ bool FileController::openFile(const QString &path)
     if (m_documentIo->hasFrontMatter())
         emit statusMessage(QCoreApplication::translate("MainWindow",
                                "%1 — front matter conservado").arg(path), 0);
+    else if (m_documentIo->hadMixedEol())
+        emit statusMessage(QCoreApplication::translate("MainWindow",
+                               "%1 — mezcla finales de línea: se unificarán al guardar")
+                               .arg(path), 0);
     else
         emit statusMessage(path, 0);
 
@@ -122,17 +131,31 @@ bool FileController::save()
 bool FileController::saveAs()
 {
     const QString currentFile = m_documentIo->currentFile();
+    const mdformat::Format &current = m_documentIo->format();
+    const auto filterFor = [](const mdformat::Format &f) {
+        return QCoreApplication::translate("MainWindow", f.filterLabel).arg(mdformat::patterns(f));
+    };
+    QStringList filters{filterFor(current)};
+    // Un texto se puede convertir en Markdown con solo cambiarle la extensión. Al
+    // revés no se ofrece: quien quiere el texto SIN las marcas tiene Exportar.
+    const mdformat::Format &markdown = mdformat::byId(mdformat::Id::Markdown);
+    if (current.literal)
+        filters << filterFor(markdown);
+    filters << QCoreApplication::translate("MainWindow", "Todos los archivos (*)");
+
+    QString chosenFilter;
     QString path = QFileDialog::getSaveFileName(
         m_parent,
         QCoreApplication::translate("MainWindow", "Guardar como"),
         currentFile.isEmpty() ? QDir::homePath() : currentFile,
-        QCoreApplication::translate("MainWindow",
-            "Archivos Markdown (*.md *.markdown);;Todos los archivos (*)"));
+        filters.join(QStringLiteral(";;")), &chosenFilter);
 
     if (path.isEmpty())
         return false;
-    if (QFileInfo(path).suffix().isEmpty())
-        path += QStringLiteral(".md");
+    if (QFileInfo(path).suffix().isEmpty()) {
+        const bool toMarkdown = current.literal && chosenFilter == filterFor(markdown);
+        path += QLatin1Char('.') + (toMarkdown ? markdown : current).extensions.constFirst();
+    }
 
     return writeToFile(path);
 }
@@ -156,6 +179,18 @@ bool FileController::writeToFile(const QString &path)
     // Guardado en disco: el borrador de recuperación ya no hace falta.
     m_recovery->clearDraft();
     m_autosaveDirty = false;
+    // Guardado con la extensión de otro formato (nota.txt → nota.md): se vuelve a
+    // abrir como lo que ahora es, igual que se vería al abrirlo la próxima vez.
+    if (mdformat::forPath(path).id != m_documentIo->format().id
+        && !m_documentIo->load(path, &error)) {
+        mdfileerr::showError(m_parent,
+                             QCoreApplication::translate("MainWindow", "No se pudo abrir"),
+                             QCoreApplication::translate("MainWindow",
+                                 "No se pudo abrir «%1».").arg(QDir::toNativeSeparators(path)),
+                             path, error,
+                             m_documentIo->decodeFailed() ? mdfileerr::Op::Decode
+                                                          : mdfileerr::Op::Read);
+    }
     emit statusMessage(QCoreApplication::translate("MainWindow", "Guardado: %1").arg(path), 4000);
     return true;
 }
@@ -201,7 +236,7 @@ void FileController::rememberCursorPosition()
 {
     const QString file = m_documentIo->currentFile();
     if (!file.isEmpty())
-        AppSettings::setCursorPosition(file, m_editor->textCursor().position());
+        AppSettings::setCursorPosition(file, m_split->primaryEditor()->textCursor().position());
 }
 
 void FileController::restoreCursorPosition()
@@ -212,12 +247,30 @@ void FileController::restoreCursorPosition()
     const int pos = AppSettings::cursorPosition(file);
     if (pos <= 0)
         return;
-    QTextCursor cursor = m_editor->textCursor();
+    QTextEdit *editor = m_split->primaryEditor();
+    QTextCursor cursor = editor->textCursor();
     // characterCount() incluye el carácter final de bloque; el último índice
     // válido es uno menos. Acotamos por si el archivo encogió desde la última vez.
-    cursor.setPosition(qMin(pos, m_editor->document()->characterCount() - 1));
-    m_editor->setTextCursor(cursor);
-    m_editor->ensureCursorVisible();
+    cursor.setPosition(qMin(pos, editor->document()->characterCount() - 1));
+    editor->setTextCursor(cursor);
+    editor->ensureCursorVisible();
+}
+
+void FileController::restoreBody(const QString &body)
+{
+    if (m_documentIo->isLiteral())
+        m_split->sourceEditor()->setPlainText(body);
+    else if (m_renderBody)
+        m_renderBody(body);
+}
+
+void FileController::loadUntitledBody(const QString &original, const QString &body)
+{
+    m_split->toggleSourceMode(false);
+    // Conserva el formato aunque falte el archivo: un .txt renderizado como Markdown
+    // perdería saltos de línea y espacios.
+    m_documentIo->reset(mdformat::forPath(original).id);
+    restoreBody(body);
 }
 
 bool FileController::recoverDraft()
@@ -233,15 +286,13 @@ bool FileController::loadRecoveredDraft(const QString &original, const QString &
         // Abre el documento guardado (fija ruta, baseUrl y la línea base) y le
         // superpone el cuerpo del borrador: así queda asociado a su archivo pero
         // marcado como modificado (el borrador difiere de lo guardado).
-        openFile(original);
-        if (m_renderBody)
-            m_renderBody(body);
+        if (openFile(original))
+            restoreBody(body);
+        else
+            loadUntitledBody(original, body);
     } else {
         // Sin archivo asociado (o ya no existe): se recupera como sin título.
-        m_split->toggleSourceMode(false);
-        m_documentIo->reset();
-        if (m_renderBody)
-            m_renderBody(body);
+        loadUntitledBody(original, body);
     }
 
     emit windowModifiedChanged(m_documentIo->isModified());

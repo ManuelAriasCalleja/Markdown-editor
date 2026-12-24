@@ -56,6 +56,11 @@ Speichern wird das Dokument wieder als reines Markdown serialisiert.
 - Ändert sich die Datei außerhalb des Editors, erkennt die Anwendung das und lädt
   sie neu, wenn keine ungespeicherten Änderungen vorliegen; andernfalls fragt sie
   nach.
+- **Nur Text**: `.txt`-Dateien (UTF-8 oder ASCII) öffnen sich in einem Texteditor mit
+  fester Zeichenbreite und werden **unverändert** gespeichert, ohne etwas als Markdown zu
+  deuten: Leerzeichen, Zeilenumbrüche und deren Art (Windows oder Unix) bleiben erhalten.
+  Formatierung, Gliederung und die Markdown-Ansichten stehen dort nicht zur Verfügung. Um
+  eine solche Datei in Markdown umzuwandeln, speichern Sie sie mit der Endung `.md`.
 - Sie können eine Datei auch per **Ziehen und Ablegen** auf das Fenster öffnen.
 
 ### Tabs (mehrere Dokumente)

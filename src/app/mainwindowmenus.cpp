@@ -104,6 +104,7 @@ void MainWindow::configureStack(EditorStack *stack)
 {
     stack->split()->setModeActions(m_sourceModeAction, m_splitAction);
     stack->split()->setWysiwygActions(m_wysiwygActions);
+    stack->split()->setMarkdownActions(m_markdownActions);
     stack->format()->setActions(m_formatActions);
     stack->table()->setActions(m_tableActions);
     stack->table()->updateActions();  // estado inicial (sin tabla bajo el cursor)
@@ -158,6 +159,7 @@ void MainWindow::createFileMenu()
     saveTemplateAction->setToolTip(
         tr("Guarda el documento actual como una plantilla reutilizable"));
     connect(saveTemplateAction, &QAction::triggered, this, &MainWindow::saveAsTemplate);
+    m_markdownActions << saveTemplateAction;  // las plantillas son Markdown
 
     QAction *revertAction = fileMenu->addAction(tr("&Revertir a lo guardado"));
     revertAction->setToolTip(tr("Descarta los cambios y recarga el archivo del disco"));
@@ -204,6 +206,7 @@ void MainWindow::createFileMenu()
     connect(exportEpubAction, &QAction::triggered, this, [this] { m_stack->exporter()->exportEpub(); });
     QAction *exportTxtAction = exportMenu->addAction(tr("A texto plano (TXT)..."));
     connect(exportTxtAction, &QAction::triggered, this, [this] { m_stack->exporter()->exportPlainText(); });
+    m_markdownActions << exportTxtAction;  // un .txt ya lo es: propondría pisarse a sí mismo
     exportMenu->addSeparator();
     QAction *exportSelPdfAction = exportMenu->addAction(tr("Selección a PDF..."));
     exportSelPdfAction->setToolTip(tr("Exporta a PDF solo el texto seleccionado"));
@@ -315,6 +318,7 @@ void MainWindow::createEditMenu()
 
     QAction *copyMdAction = editMenu->addAction(tr("Copiar como Markdown"));
     connect(copyMdAction, &QAction::triggered, this, [this] { m_stack->exporter()->copyMarkdownToClipboard(); });
+    m_markdownActions << pasteMdAction << copyMdAction;
 
     editMenu->addSeparator();
 
@@ -363,6 +367,7 @@ void MainWindow::createEditMenu()
     cleanAction->setToolTip(
         tr("Normaliza viñetas, espacios y líneas en blanco (sin tocar el código)"));
     connect(cleanAction, &QAction::triggered, this, [this] { m_stack->cleanMarkdown(); });
+    m_markdownActions << cleanAction;
 
     editMenu->addSeparator();
 
@@ -624,6 +629,8 @@ void MainWindow::createInsertMenu()
         m_stack->insertMarkdown(mdcsvtable::toMarkdownTable(data.rows));
     });
 
+    m_markdownActions << insTableClip;
+
     QAction *insRule = insertMenu->addAction(tr("Regla horizontal"));
     connect(insRule, &QAction::triggered, this, [this] { m_stack->insert()->insertHorizontalRule(); });
 
@@ -858,6 +865,7 @@ void MainWindow::createViewMenu()
     goToHeadingAction->setToolTip(withShortcut(
         tr("Salta a un encabezado del documento"), goToHeadingAction->shortcut()));
     connect(goToHeadingAction, &QAction::triggered, this, &MainWindow::goToHeading);
+    m_markdownActions << goToHeadingAction;
 
     QAction *goToLineAction = viewMenu->addAction(tr("Ir a línea..."));
     goToLineAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_L));

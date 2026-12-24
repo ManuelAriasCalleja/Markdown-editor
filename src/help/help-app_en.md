@@ -53,6 +53,10 @@ serialized back to plain Markdown.
   pending changes.
 - If the file changes outside the editor, the application detects it and, if you
   have no unsaved changes, reloads it; if you do, it asks what to do.
+- **Plain text**: `.txt` files (UTF-8 or ASCII) open in a fixed-width text editor and are
+  saved **as they are**, without interpreting anything as Markdown: spaces, line breaks and
+  their type (Windows or Unix) are kept. Formatting, the outline and the Markdown views are
+  not available in them. To turn one into Markdown, save it with the `.md` extension.
 - You can also **drag and drop** a file onto the window to open it.
 
 ### Tabs (multiple documents)

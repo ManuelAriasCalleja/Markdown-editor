@@ -11,6 +11,7 @@
 #include "tasklist.h"
 #include "diskwatcher.h"
 #include "distractionfreecontroller.h"
+#include "docformat.h"
 #include "documentio.h"
 #include "editorstack.h"
 #include "exportcontroller.h"
@@ -353,7 +354,7 @@ void MainWindow::connectStack(EditorStack *stack)
             showStatusMessage(tr("El archivo se eliminó o movió en disco."), 6000);
     });
     connect(stack, &EditorStack::documentLoaded, this, [this, stack] {
-        if (stack == m_stack && !stack->split()->sourceMode())
+        if (stack == m_stack && (!stack->split()->sourceMode() || stack->split()->isLiteral()))
             m_outline->rebuild(stack->editor()->document());
     });
 }
@@ -678,18 +679,21 @@ void MainWindow::setActiveStack(EditorStack *stack)
             if (EditorStack *s = stackAt(i))
                 s->setSearchMatches({});
     }
-    if (!stack->split()->sourceMode())
+    // En un literal el documento WYSIWYG está vacío: así se vacía el esquema en vez de
+    // dejar a la vista los encabezados de la pestaña anterior.
+    if (!stack->split()->sourceMode() || stack->split()->isLiteral())
         m_outline->rebuild(stack->editor()->document());
 
     // Estado de las acciones dependientes del documento (si ya hay menús).
     if (m_sourceModeAction) {
-        m_sourceModeAction->setChecked(stack->split()->sourceMode());
+        m_sourceModeAction->setChecked(stack->split()->sourceMode()
+                                       && !stack->split()->isLiteral());
         m_splitAction->setChecked(stack->split()->splitMode());
         // Las acciones WYSIWYG son únicas y compartidas: re-sincroniza su estado
         // habilitado con el modo de ESTA pestaña (la anterior pudo dejarlas
         // deshabilitadas en modo fuente y nadie las re-habilitaba).
         stack->split()->syncActionsToMode();
-        stack->format()->updateActions();
+        stack->refreshFormatActions();
         stack->table()->updateActions();
     }
     // El modo sin distracciones es de la ventana pero opera sobre el editor de una
@@ -769,7 +773,8 @@ void MainWindow::showTabContextMenu(const QPoint &pos)
 
 int MainWindow::handoffCursor(const EditorStack *stack)
 {
-    return stack->activeEditor() == stack->editor() ? stack->editor()->textCursor().position() : -1;
+    const QTextEdit *primary = stack->split()->primaryEditor();
+    return stack->activeEditor() == primary ? primary->textCursor().position() : -1;
 }
 
 void MainWindow::openInNewWindow(EditorStack *stack)
@@ -830,7 +835,7 @@ void MainWindow::openInTab()
 {
     const QString path = QFileDialog::getOpenFileName(
         this, tr("Abrir"), dialogStartDir(),
-        tr("Archivos Markdown (*.md *.markdown *.txt);;Todos los archivos (*)"));
+        tr("Documentos compatibles (%1);;Todos los archivos (*)").arg(mdformat::allPatterns()));
     if (!path.isEmpty())
         openPathInTab(path);
 }

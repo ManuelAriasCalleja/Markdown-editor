@@ -53,6 +53,11 @@ serializowany do czystego Markdown.
   zmiany.
 - Jeśli plik zmieni się poza edytorem, aplikacja to wykryje i — jeśli nie masz
   niezapisanych zmian — przeładuje go; jeśli masz, zapyta, co zrobić.
+- **Zwykły tekst**: pliki `.txt` (UTF-8 lub ASCII) otwierają się w edytorze tekstu o stałej
+  szerokości znaków i są zapisywane **bez zmian**, bez interpretowania czegokolwiek jako
+  Markdown: zachowywane są spacje, końce wierszy i ich rodzaj (Windows lub Unix).
+  Formatowanie, konspekt i widoki Markdown nie są w nich dostępne. Aby zamienić taki plik
+  na Markdown, zapisz go z rozszerzeniem `.md`.
 - Plik możesz też **przeciągnąć i upuścić** na okno, aby go otworzyć.
 
 ### Karty (wiele dokumentów)

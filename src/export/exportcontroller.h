@@ -8,6 +8,7 @@
 #include <QString>
 
 #include <functional>
+#include <memory>
 
 class QMimeData;
 class QPrinter;
@@ -76,6 +77,9 @@ signals:
     void statusMessage(const QString &text, int timeoutMs);
 
 private:
+    // Documento a exportar: el del WYSIWYG o, si es un formato literal (texto plano),
+    // uno construido con su texto. Vale hasta la siguiente llamada.
+    const QTextDocument *sourceDocument();
     // Título para la exportación: el `title` del front matter, o "" si no hay.
     QString exportTitle() const;
     // Pide al usuario el idioma del documento (por defecto, el `lang`/`language`
@@ -141,6 +145,7 @@ private:
     void reportLatexIssues(const mdexport::LatexIssues &issues) const;
 
     QTextEdit *m_editor = nullptr;          // editor WYSIWYG (no es propiedad nuestra)
+    std::unique_ptr<QTextDocument> m_literalDocument;  // ver sourceDocument()
     DocumentIo *m_documentIo = nullptr;
     SplitViewController *m_split = nullptr;
     QWidget *m_parent = nullptr;            // padre de los diálogos

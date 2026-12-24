@@ -115,6 +115,9 @@ bool MainWindow::eventFilter(QObject *watched, QEvent *event)
              && event->type() == QEvent::KeyPress) {
         if (handleSourceKeyPress(static_cast<QKeyEvent *>(event)))
             return true;
+    } else if (m_stack->split() && watched == m_stack->split()->sourceEditor()->viewport()) {
+        if (handleZoomAndFileDrop(event))
+            return true;
     }
     return QMainWindow::eventFilter(watched, event);
 }
@@ -238,11 +241,8 @@ bool MainWindow::handleTabDropEvent(QEvent *event)
     return true;
 }
 
-bool MainWindow::handleViewportEvent(QEvent *event)
+bool MainWindow::handleZoomAndFileDrop(QEvent *event)
 {
-    if (event->type() == QEvent::ContextMenu) {
-        return m_stack->spell()->showContextMenu(static_cast<QContextMenuEvent *>(event));
-    }
     if (event->type() == QEvent::Wheel) {
         auto *wheel = static_cast<QWheelEvent *>(event);
         if (wheel->modifiers() & Qt::ControlModifier) {
@@ -270,9 +270,19 @@ bool MainWindow::handleViewportEvent(QEvent *event)
             return true;
         }
     }
+    return false;
+}
+
+bool MainWindow::handleViewportEvent(QEvent *event)
+{
+    if (event->type() == QEvent::ContextMenu) {
+        return m_stack->spell()->showContextMenu(static_cast<QContextMenuEvent *>(event));
+    }
+    if (handleZoomAndFileDrop(event))
+        return true;
     // Al pasar por encima de un enlace: cursor de mano y pista de cómo abrirlo.
     // (El clic normal coloca el cursor para editar; Ctrl+clic abre.)
-    else if (event->type() == QEvent::MouseMove) {
+    if (event->type() == QEvent::MouseMove) {
         auto *me = static_cast<QMouseEvent *>(event);
         if (me->buttons() == Qt::NoButton) {
             // Overlay del bloque de código (etiqueta de lenguaje + copiar): se muestra
@@ -450,6 +460,19 @@ bool MainWindow::handleSourceKeyPress(QKeyEvent *ke)
     if (mods == (Qt::ControlModifier | Qt::ShiftModifier) && ke->key() == Qt::Key_K) {
         m_stack->deleteLine();
         return true;
+    }
+
+    if (m_stack->split()->isLiteral()) {
+        // Texto plano: ni listas ni pares automáticos, se escribe lo que se teclea. Y
+        // Mayús+Intro es un salto normal: QTextEdit insertaría un U+2028, que acabaría
+        // en el archivo y casi ningún otro programa trata como salto de línea.
+        if ((ke->key() == Qt::Key_Return || ke->key() == Qt::Key_Enter)
+            && mods == Qt::ShiftModifier) {
+            m_stack->activeEditor()->textCursor().insertBlock();
+            m_stack->activeEditor()->ensureCursorVisible();
+            return true;
+        }
+        return false;
     }
 
     // Continuación inteligente de listas en el editor de código fuente.

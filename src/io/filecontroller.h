@@ -94,6 +94,10 @@ signals:
 
 private:
     void autosaveDraft();
+    // Superpone el cuerpo de un borrador al documento abierto, según su formato.
+    void restoreBody(const QString &body);
+    // Lo mismo, pero sin archivo asociado (`original` solo dice de qué formato era).
+    void loadUntitledBody(const QString &original, const QString &body);
     // Lleva el cursor a la posición recordada del archivo actual (si la hay).
     void restoreCursorPosition();
 

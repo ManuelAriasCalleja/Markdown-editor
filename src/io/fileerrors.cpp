@@ -35,6 +35,11 @@ QString hint(const QString &path, Op op)
     const QFileInfo info(path);
     const QString dir = QDir::toNativeSeparators(info.absolutePath());
 
+    if (op == Op::Decode)
+        return tr("No es texto en UTF-8 o ASCII: puede estar en otra codificación (por "
+                  "ejemplo, Latin-1) o no ser un archivo de texto. No se ha abierto para "
+                  "no estropearlo. Conviértelo a UTF-8 con otro programa y vuelve a "
+                  "intentarlo.");
     if (op == Op::Read) {
         if (!info.exists())
             return tr("El archivo ya no está ahí: puede que se haya movido, renombrado "

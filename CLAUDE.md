@@ -84,7 +84,8 @@ en su carpeta):
   `blockconstructs`, `typewriter`).
 - `view/` — apariencia y modos de vista: `SplitViewController`,
   `DistractionFreeController`, `ThemeController`, `themespec`/`mdtheme`.
-- `io/` — E/S y persistencia en disco: `DocumentIo`, `FileController`,
+- `io/` — E/S y persistencia en disco: `docformat` (catálogo de formatos),
+  `literaltext` (texto sin pérdidas), `DocumentIo`, `FileController`,
   `DiskWatcher`, `RecoveryManager`, `RecentFilesManager`.
 - `markdown/` — lógica Markdown pura compartida: `markdownrender` (pipeline de
   carga), `tableedit` (serialización canónica), y las extensiones ligeras
@@ -279,6 +280,27 @@ añadir lógica nueva: hay un `tst_*` por módulo.
   la estructural; la cursiva y el tachado sí). Y `**` sobre PARTE de un enlace
   (`[a **b**](u)`) sale como dos enlaces: eso lo parte Qt por su cuenta, también en
   un párrafo y ya antes de este arreglo.
+- **Formatos de documento (`mdformat`) y documentos literales.** `io/docformat` es el
+  ÚNICO sitio que relaciona extensiones con formatos: una tabla (Markdown, texto plano)
+  de la que salen los filtros de los diálogos y qué se puede hacer con cada uno. El
+  resto pregunta por la capacidad `literal`, **nunca por un formato concreto**: añadir
+  otro (HTML, un lenguaje de programación) es añadir una fila y lo que tenga de propio
+  (resaltado, vista previa), sin tocar los demás. Lo desconocido es Markdown.
+  - Un documento **literal** ES el texto del editor de fuente
+    (`SplitViewController::primaryEditor`); el WYSIWYG se queda vacío y oculto y no hay
+    volcado ni sincronización. `DocumentIo` emite `formatChanged` **antes** de poner el
+    contenido, y `SplitViewController::setLiteral` cambia la vista. Cuenta como modo
+    fuente (`sourceMode()` es cierto) para lo que ya se guiaba por eso, pero los
+    conmutadores de vista no hacen nada. Las órdenes que solo valen para Markdown aunque
+    funcionen en su vista de fuente van en `m_markdownActions` (`mainwindowmenus.cpp`).
+  - **Ida y vuelta byte a byte** (`io/literaltext`, `mdliteral`): conserva BOM y final de
+    línea. El texto se saca con `mdliteral::textOf`, **no con `toPlainText()`**, que
+    cambia los espacios duros por normales. Lo que no es UTF-8 no se abre
+    (`mdfileerr::Op::Decode`): abrirlo lo llenaría de U+FFFD y guardar lo haría
+    definitivo.
+  - Guardar con la extensión de otro formato reabre el archivo como lo que ahora es
+    (`FileController::writeToFile`). La exportación parte de
+    `ExportController::sourceDocument()`, no de `m_editor->document()`.
 - **Front matter.** Si el archivo empieza por `---…---`/`+++…+++`, `DocumentIo` lo
   separa antes de `setMarkdown` (para que no se tome por una regla horizontal), lo
   conserva verbatim y lo reescribe al guardar. No se renderiza ni se edita. Se

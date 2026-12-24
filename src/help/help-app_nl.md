@@ -56,6 +56,11 @@ document weer naar pure Markdown geserialiseerd.
 - Als het bestand buiten de editor verandert, detecteert de toepassing dat en
   herlaadt het als je geen niet-opgeslagen wijzigingen hebt; anders vraagt ze wat
   te doen.
+- **Platte tekst**: `.txt`-bestanden (UTF-8 of ASCII) openen in een teksteditor met vaste
+  tekenbreedte en worden **ongewijzigd** opgeslagen, zonder iets als Markdown te
+  interpreteren: spaties, regeleinden en hun type (Windows of Unix) blijven behouden.
+  Opmaak, het overzicht en de Markdown-weergaven zijn er niet beschikbaar. Sla zo'n bestand
+  op met de extensie `.md` om er Markdown van te maken.
 - Je kunt ook een bestand op het venster **slepen en neerzetten** om het te
   openen.
 
