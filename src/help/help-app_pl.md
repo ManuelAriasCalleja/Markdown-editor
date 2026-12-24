@@ -60,6 +60,13 @@ serializowany do czystego Markdown.
   na Markdown, zapisz go z rozszerzeniem `.md`. **Plik → Nowy zwykły tekst** tworzy
   nowy. Pliki z innymi rozszerzeniami (kod, konfiguracja…) otwierają się tak samo, ale bez
   sprawdzania pisowni.
+  Jeśli stary plik `.txt` lub `.md` nie jest w UTF-8, program to wyjaśnia i proponuje
+  konwersję, pokazując najpierw wynik; plik nie zmienia się, dopóki go nie zapiszesz.
+- **Strony HTML**: pliki `.html` i `.htm` edytuje się jako kolorowany kod, a obok widać
+  podgląd odświeżany podczas pisania (**Widok → Widok podzielony** ukrywa go lub pokazuje).
+  Podgląd jest uproszczony: podstawowy HTML i CSS, bez JavaScriptu i treści z Internetu.
+  **Otwórz w przeglądarce** pokazuje prawdziwą, zapisaną stronę. Eksport i druk dają stronę,
+  a nie jej kod.
 - Plik możesz też **przeciągnąć i upuścić** na okno, aby go otworzyć.
 
 ### Karty (wiele dokumentów)

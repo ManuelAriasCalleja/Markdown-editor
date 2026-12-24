@@ -11,13 +11,14 @@
 /// \brief Qué formato tiene cada archivo y qué se puede hacer con él.
 ///
 /// Es el ÚNICO sitio que relaciona extensiones con formatos. El resto del programa
-/// pregunta por la capacidad (`literal`), nunca por un formato concreto: así añadir
-/// otro (HTML, un lenguaje de programación) es añadir una fila, no repartir `if`.
+/// pregunta por la capacidad (`literal`, `webPage`…), nunca por un formato concreto: así añadir
+/// otro (un lenguaje de programación) es añadir una fila, no repartir `if`.
 namespace mdformat {
 
 enum class Id {
     Markdown,   ///< se renderiza y se edita en el WYSIWYG
     PlainText,  ///< .txt
+    Html,       ///< página web: código con vista previa
     OtherText,  ///< cualquier otra extensión (código, configuración…), sin nada propio
 };
 
@@ -33,6 +34,9 @@ struct Format {
     bool literal;
     /// El contenido es prosa: se le pasa el corrector ortográfico.
     bool prose;
+    /// Es una página web: se resalta como HTML, tiene vista previa y se abre en el
+    /// navegador; al exportar o imprimir sale la página, no su código.
+    bool webPage;
 };
 
 /// \brief Todos los formatos; el primero (Markdown) es el de un documento nuevo.

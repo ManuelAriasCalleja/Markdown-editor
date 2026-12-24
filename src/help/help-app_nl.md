@@ -63,6 +63,14 @@ document weer naar pure Markdown geserialiseerd.
   op met de extensie `.md` om er Markdown van te maken. **Bestand → Nieuwe platte
   tekst** maakt er een vanaf nul. Bestanden met andere extensies (code, configuratie…)
   openen op dezelfde manier, maar zonder spellingcontrole.
+  Als een oud `.txt`- of `.md`-bestand niet in UTF-8 staat, legt het programma dat uit en
+  biedt het aan om te converteren, met eerst een voorbeeld; het bestand verandert pas als je
+  het opslaat.
+- **HTML-pagina's**: `.html`- en `.htm`-bestanden bewerk je als gekleurde code, naast een
+  voorbeeld dat tijdens het typen wordt bijgewerkt (**Beeld → Gesplitste weergave** verbergt
+  of toont het). Het voorbeeld is vereenvoudigd: eenvoudige HTML en CSS, zonder JavaScript of
+  inhoud van internet. **Openen in browser** toont de echte pagina, zoals ze is opgeslagen.
+  Bij exporteren of afdrukken krijg je de pagina, niet de code.
 - Je kunt ook een bestand op het venster **slepen en neerzetten** om het te
   openen.
 

@@ -18,6 +18,11 @@ class FocusEditor;
 class ImageObject;
 class CodeBlockHighlighter;
 class LiteralHighlighter;
+class HtmlHighlighter;
+class HtmlPreview;
+class QSplitter;
+class QTimer;
+class QUrl;
 class CodeBlockOverlay;
 class TableToolbar;
 class DocumentIo;
@@ -138,6 +143,9 @@ public:
     /// round-trip, ni a «modificado», ni al historial de deshacer. Lo fija MainWindow
     /// al aplicar el zoom y al activar la pestaña.
     void setContentScale(qreal scale);
+    /// \brief Abre la página web del documento en el navegador. Este lee del disco, así
+    /// que antes ofrece guardar los cambios.
+    void openInBrowser();
 
     /// Inserta Markdown en el editor activo: crudo en la vista de fuente (es texto
     /// Markdown) y renderizado como fragmento en WYSIWYG. Base de insertSnippet y de
@@ -171,6 +179,8 @@ signals:
     void documentLoaded();
     /// Hay que recalcular el contador de palabras de la barra de estado.
     void wordCountShouldUpdate();
+    /// \brief Se pulsó un enlace en la vista previa de una página web.
+    void previewLinkActivated(const QUrl &url);
     /// El cursor del editor activo se movió (para el indicador Ln/Col). Señal
     /// explícita en vez de colgarse de `wordCountShouldUpdate` (que solo salta al
     /// cambiar texto/selección, no al mover el cursor en el editor WYSIWYG).
@@ -185,6 +195,8 @@ signals:
     void diskVanished();
 
 private:
+    void refreshPreview();
+    void setPreviewShown(bool shown);
     // Si el cursor del editor WYSIWYG está sobre una fórmula, anuncia su TeX (vía
     // statusMessage → QAccessibleAnnouncementEvent) una sola vez al entrar: una
     // fórmula 2D es un único ObjectReplacementCharacter opaco para los lectores,
@@ -240,6 +252,11 @@ private:
     ImageObject *m_imageObject = nullptr;  // handler que escala las imágenes al zoom (registrado en el doc)
     CodeBlockHighlighter *m_highlighter = nullptr;
     LiteralHighlighter *m_literalHighlighter = nullptr;  // documentos literales de prosa
+    HtmlHighlighter *m_htmlHighlighter = nullptr;        // páginas web
+    HtmlPreview *m_preview = nullptr;                    // ídem (oculta en lo demás)
+    QSplitter *m_previewSplitter = nullptr;              // código | vista previa
+    bool m_previewSized = false;                         // ya se repartió el ancho
+    QTimer *m_previewTimer = nullptr;                    // debounce de la vista previa
     CodeBlockOverlay *m_codeOverlay = nullptr;  // etiqueta lenguaje + copiar (al pasar el ratón)
     int m_codeOverlayFirstBlock = -1;           // primer bloque del fence bajo el ratón
     TableToolbar *m_tableBar = nullptr;         // fila de herramientas, visible dentro de una tabla

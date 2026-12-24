@@ -6,6 +6,8 @@
 #include <QApplication>
 #include <QClipboard>
 #include <QColor>
+#include <QDesktopServices>
+#include <QFileInfo>
 #include <QMimeData>
 #include <QPalette>
 #include <QSplitter>
@@ -19,6 +21,8 @@
 #include <QTextTable>
 #include <QTextFrame>
 #include <QTextTable>
+#include <QTimer>
+#include <QUrl>
 #include <QVBoxLayout>
 
 #include "codehighlighter.h"
@@ -30,6 +34,8 @@
 #include "focuseditor.h"
 #include "formatcontroller.h"
 #include "formulacontroller.h"
+#include "htmlhighlighter.h"
+#include "htmlpreview.h"
 #include "insertcontroller.h"
 #include "linehighlight.h"
 #include "literalhighlighter.h"
@@ -183,6 +189,15 @@ EditorStack::EditorStack(FindReplaceBar *findBar, OutlinePanel *outline,
         // Solo la prosa literal se corrige; la fuente de un Markdown no lleva resaltador.
         m_literalHighlighter->setDocument(
             format.literal && format.prose ? m_split->sourceEditor()->document() : nullptr);
+        m_htmlHighlighter->setDocument(
+            format.webPage ? m_split->sourceEditor()->document() : nullptr);
+        m_split->setWebPage(format.webPage);
+    });
+    m_htmlHighlighter = new HtmlHighlighter(this);
+    m_htmlHighlighter->setSyntaxColors(mdtheme::specFor(m_theme->currentTheme()).syntax);
+    connect(m_theme, &ThemeController::themeChanged, m_htmlHighlighter,
+            [this](mdtheme::ThemeId id) {
+        m_htmlHighlighter->setSyntaxColors(mdtheme::specFor(id).syntax);
     });
     m_literalHighlighter = new LiteralHighlighter(this);
     m_spell->setLiteralEditor(m_split->sourceEditor(), m_literalHighlighter);
@@ -194,7 +209,29 @@ EditorStack::EditorStack(FindReplaceBar *findBar, OutlinePanel *outline,
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(0);
     layout->addWidget(m_tableBar);
-    layout->addWidget(m_split->splitView());
+
+    // Vista previa de las páginas web, a la derecha de su código.
+    m_preview = new HtmlPreview(this);
+    m_previewSplitter = new QSplitter(Qt::Horizontal, this);
+    m_previewSplitter->addWidget(m_split->splitView());
+    m_previewSplitter->addWidget(m_preview);
+    m_previewSplitter->setStretchFactor(0, 1);
+    m_previewSplitter->setStretchFactor(1, 1);
+    m_preview->hide();
+    layout->addWidget(m_previewSplitter);
+    m_previewTimer = new QTimer(this);
+    m_previewTimer->setSingleShot(true);
+    m_previewTimer->setInterval(300);
+    connect(m_previewTimer, &QTimer::timeout, this, &EditorStack::refreshPreview);
+    connect(m_split->sourceEditor(), &QTextEdit::textChanged, this, [this] {
+        if (!m_preview->isHidden())
+            m_previewTimer->start();
+    });
+    connect(m_documentIo, &DocumentIo::documentLoaded, this, &EditorStack::refreshPreview);
+    connect(m_split, &SplitViewController::previewShownChanged, this,
+            &EditorStack::setPreviewShown);
+    connect(m_preview, &HtmlPreview::linkActivated, this, &EditorStack::previewLinkActivated);
+    connect(m_preview, &HtmlPreview::browserRequested, this, &EditorStack::openInBrowser);
 
     // Comandos de formato y sincronización de sus acciones con el cursor.
     m_format = new FormatController(m_editor, m_highlighter, this);
@@ -298,6 +335,45 @@ void EditorStack::refreshFormatActions()
     // volvería a habilitar y actuarían sobre un editor que no se ve.
     if (!m_split->sourceMode())
         m_format->updateActions();
+}
+
+void EditorStack::setPreviewShown(bool shown)
+{
+    m_preview->setVisible(shown);
+    if (shown) {
+        // A medias, salvo que el usuario ya hubiera movido el divisor en esta pestaña.
+        const QList<int> sizes = m_previewSplitter->sizes();
+        if (!m_previewSized || sizes.value(0) < 50 || sizes.value(1) < 50)
+            m_previewSplitter->setSizes({1000, 1000});  // proporciones, no píxeles
+        m_previewSized = true;
+        refreshPreview();
+    } else {
+        m_previewTimer->stop();
+        m_preview->setContent(QString(), QUrl());  // no retener la página ni sus imágenes
+    }
+}
+
+void EditorStack::refreshPreview()
+{
+    m_previewTimer->stop();
+    if (m_preview->isHidden())
+        return;
+    const QString file = m_documentIo->currentFile();
+    m_preview->setFont(m_editor->font());  // sigue al zoom
+    m_preview->setContent(m_documentIo->literalText(),
+                          file.isEmpty() ? QUrl()
+                                         : QUrl::fromLocalFile(QFileInfo(file).absolutePath()
+                                                               + QLatin1Char('/')));
+}
+
+void EditorStack::openInBrowser()
+{
+    if ((m_documentIo->isModified() || m_documentIo->currentFile().isEmpty())
+        && !m_file->maybeSave())
+        return;
+    const QString file = m_documentIo->currentFile();
+    if (!file.isEmpty() && !QDesktopServices::openUrl(QUrl::fromLocalFile(file)))
+        emit statusMessage(tr("No se pudo abrir el navegador."), 5000);
 }
 
 QTextEdit *EditorStack::activeEditor() const
@@ -465,6 +541,7 @@ void EditorStack::setLineSpacing(int percent)
 
 void EditorStack::setContentScale(qreal scale)
 {
+    m_preview->setFont(m_editor->font());
     const qreal s = scale > 0 ? scale : 1.0;
     if (!m_imageObject || qFuzzyCompare(m_contentScale, s))
         return;  // sin cambio: no re-maquetar

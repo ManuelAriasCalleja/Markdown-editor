@@ -48,8 +48,8 @@ private slots:
     void reloadsExternalChange();
     void cursorIsRemembered();
     void closingLastTabReturnsToMarkdown();
-    void nonUtf8IsRefusedAndLeftAlone_data();
-    void nonUtf8IsRefusedAndLeftAlone();
+    void binaryIsRefusedAndLeftAlone_data();
+    void binaryIsRefusedAndLeftAlone();
     void unknownExtensionIsLiteral();
     void newPlainTextDocument();
     void untitledTextDraftKeepsItsFormat();
@@ -339,18 +339,18 @@ void TestPlainText::closingLastTabReturnsToMarkdown()
     QVERIFY(w.m_stack->activeEditor()->toPlainText().trimmed().isEmpty());
 }
 
-void TestPlainText::nonUtf8IsRefusedAndLeftAlone_data()
+void TestPlainText::binaryIsRefusedAndLeftAlone_data()
 {
     QTest::addColumn<QString>("name");
     QTest::newRow("txt") << "m.txt";
     QTest::newRow("md") << "m.md";
 }
 
-void TestPlainText::nonUtf8IsRefusedAndLeftAlone()
+void TestPlainText::binaryIsRefusedAndLeftAlone()
 {
     QFETCH(QString, name);
-    const QByteArray latin1 = "espa\xF1" "a\n";
-    const QString path = write(name, latin1);
+    const QByteArray binary("\xF1\0\x01z\n", 5);
+    const QString path = write(name, binary);
     MainWindow w;
     w.show();
     w.openPathInTab(write(QStringLiteral("previo.md"), "previo\n"));
@@ -362,8 +362,8 @@ void TestPlainText::nonUtf8IsRefusedAndLeftAlone()
         }
     });
     QVERIFY(!w.m_stack->file()->openFile(path));
-    QVERIFY(message.contains(QStringLiteral("UTF-8")));
-    QCOMPARE(read(path), latin1);
+    QVERIFY(message.contains(QStringLiteral("codificación")));
+    QCOMPARE(read(path), binary);
     // El documento que estaba abierto sigue ahí.
     QVERIFY(!w.m_stack->split()->isLiteral());
     QCOMPARE(w.m_stack->editor()->toPlainText(), QStringLiteral("previo"));

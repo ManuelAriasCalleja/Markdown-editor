@@ -80,6 +80,12 @@ public slots:
     /// \brief Abre `path` en el documento. Devuelve true si se cargó; false si el
     /// usuario canceló el guardado previo o la carga falló (ya avisó por su cuenta).
     bool openFile(const QString &path);
+    /// \brief Carga `path` del disco en el documento, sin preguntar por los cambios sin
+    /// guardar. Si está en una codificación antigua, ofrece convertirlo. Devuelve false
+    /// si no se cargó: con *failed (y el aviso `title`/`what` ya mostrado) si hubo un
+    /// error, sin él si el usuario no quiso convertirlo.
+    bool loadFromDisk(const QString &path, const QString &title, const QString &what,
+                      bool *failed = nullptr);
     /// \brief Guarda en la ruta actual, o pide una con «Guardar como» si no la hay.
     bool save();
     /// \brief Pide una ruta con un diálogo y guarda en ella.

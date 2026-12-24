@@ -26,5 +26,5 @@ Exec=md-editor %F
 Icon=md-editor
 Terminal=false
 Categories=Utility;TextEditor;
-MimeType=text/markdown;text/x-markdown;text/plain;
+MimeType=text/markdown;text/x-markdown;text/plain;text/html;
 StartupWMClass=md-editor

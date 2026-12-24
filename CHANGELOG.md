@@ -13,6 +13,13 @@ y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
   líneas en blanco, el BOM y los finales de línea (LF, CRLF o CR). Las órdenes propias
   de Markdown quedan deshabilitadas en esas pestañas. *Guardar como* con extensión
   `.md` lo convierte en un documento Markdown.
+- **Edición de páginas HTML** (`.html`, `.htm`): el código con resaltado y, al lado, una
+  vista previa que se actualiza al escribir (*Ver → Vista dividida* la oculta). Usa el visor
+  de Qt: HTML y CSS básicos, sin JavaScript ni acceso a la red. *Abrir en el navegador*
+  muestra la página real. Exportar e imprimir sacan la página, no su código.
+- **Conversión a UTF-8 de textos antiguos** (Windows-1252, MS-DOS, UTF-16…): al abrir uno se
+  explica por qué hace falta, se elige la codificación viendo el resultado y el archivo no
+  cambia hasta guardarlo. En una página HTML se actualiza también su `charset`.
 - **Nuevo texto plano** (*Archivo*): crea un `.txt` desde cero.
 - **Corrector ortográfico en los `.txt`**, con su menú de sugerencias.
 - **Los enlaces a un `.txt` local** se abren en una pestaña, como los de un `.md`.
@@ -25,8 +32,8 @@ y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
   literal, no como Markdown: guardarlos los estropeaba. Sin extensión, siguen siendo
   Markdown.
 - **El corrector no funcionaba en una pestaña nueva** hasta guardar y reabrir el documento.
-- **Un `.txt` o `.md` que no está en Unicode no se abre**, con un aviso que explica por qué, en
-  vez de perder los caracteres que no se entienden.
+- **Un archivo que no está en UTF-8 ya no pierde los caracteres que no se entienden**: se
+  ofrece convertirlo y, si no es texto, no se abre y se dice por qué.
 - Al cambiar a una pestaña en modo fuente, las acciones de formato volvían a quedar
   habilitadas y actuaban sobre el editor oculto.
 - Las órdenes de línea de la vista de código (mover, duplicar, borrar, unir) ya no

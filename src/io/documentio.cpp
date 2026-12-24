@@ -3,6 +3,7 @@
 
 #include "documentio.h"
 
+#include "legacytext.h"
 #include "markdownrender.h"
 #include "tableedit.h"
 
@@ -131,7 +132,8 @@ void DocumentIo::loadFromString(const QString &content, bool asModified)
     emit documentLoaded();
 }
 
-bool DocumentIo::loadLiteral(const QString &path, mdformat::Id id, QString *errorString)
+bool DocumentIo::loadLiteral(const QString &path, const mdformat::Format &fmt,
+                             QString *errorString, const QString &legacyEncoding)
 {
     // Sin QIODevice::Text: los finales de línea se detectan para reescribirlos igual.
     QFile file(path);
@@ -140,7 +142,14 @@ bool DocumentIo::loadLiteral(const QString &path, mdformat::Id id, QString *erro
             *errorString = file.errorString();
         return false;
     }
-    const mdliteral::Decoded decoded = mdliteral::decode(file.readAll());
+    QByteArray bytes = file.readAll();
+    if (!legacyEncoding.isEmpty()) {
+        QString text = mdlegacy::decode(bytes, legacyEncoding);
+        if (fmt.webPage)
+            text = mdlegacy::withUtf8Charset(text);
+        bytes = text.toUtf8();
+    }
+    const mdliteral::Decoded decoded = mdliteral::decode(bytes);
     if (!decoded.ok) {
         // Abrirlo de todos modos cambiaría por U+FFFD lo que no se entiende, y al
         // guardar esa pérdida sería definitiva.
@@ -148,7 +157,7 @@ bool DocumentIo::loadLiteral(const QString &path, mdformat::Id id, QString *erro
         return false;
     }
 
-    setFormat(id);
+    setFormat(fmt.id);
     m_frontMatter.clear();
     m_bom = decoded.bom;
     m_eol = decoded.eol;
@@ -159,16 +168,19 @@ bool DocumentIo::loadLiteral(const QString &path, mdformat::Id id, QString *erro
     m_literalEditor->setPlainText(decoded.text);
 
     setCurrentFile(path);
+    if (!legacyEncoding.isEmpty())
+        m_baseline = QString();  // en disco sigue como estaba: falta guardarlo
     emit documentLoaded();
     return true;
 }
 
-bool DocumentIo::load(const QString &path, QString *errorString)
+bool DocumentIo::load(const QString &path, QString *errorString,
+                      const QString &legacyEncoding)
 {
     m_decodeFailed = false;
     const mdformat::Format &fmt = mdformat::forPath(path);
     if (fmt.literal && m_literalEditor)
-        return loadLiteral(path, fmt.id, errorString);
+        return loadLiteral(path, fmt, errorString, legacyEncoding);
 
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
@@ -177,8 +189,10 @@ bool DocumentIo::load(const QString &path, QString *errorString)
         return false;
     }
 
-    const QByteArray bytes = file.readAll();
+    QByteArray bytes = file.readAll();
     file.close();
+    if (!legacyEncoding.isEmpty())
+        bytes = mdlegacy::decode(bytes, legacyEncoding).toUtf8();
     if (!mdliteral::isUnicodeText(bytes)) {
         m_decodeFailed = true;  // como en loadLiteral: guardar haría definitiva la pérdida
         return false;
@@ -206,6 +220,8 @@ bool DocumentIo::load(const QString &path, QString *errorString)
     mdrender::setMarkdownWithExtensions(m_editor, content);
 
     setCurrentFile(path);
+    if (!legacyEncoding.isEmpty())
+        m_baseline = QString();  // en disco sigue como estaba: falta guardarlo
     emit documentLoaded();
     return true;
 }

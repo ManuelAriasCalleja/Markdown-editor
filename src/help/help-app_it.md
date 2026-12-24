@@ -61,6 +61,13 @@ il documento viene serializzato di nuovo in Markdown puro.
   convertirne uno in Markdown, salvalo con l'estensione `.md`. **File → Nuovo testo
   semplice** ne crea uno da zero. I file con altre estensioni (codice, configurazione…) si
   aprono allo stesso modo, ma senza correttore ortografico.
+  Se un vecchio `.txt` o `.md` non è in UTF-8, il programma lo spiega e propone di
+  convertirlo mostrando prima il risultato; il file non cambia finché non lo salvi.
+- **Pagine HTML**: i file `.html` e `.htm` si modificano come codice colorato, accanto a
+  un'anteprima che si aggiorna mentre scrivi (**Visualizza → Vista divisa** la nasconde o la
+  mostra). L'anteprima è semplificata: HTML e CSS di base, senza JavaScript né contenuti da
+  Internet. **Apri nel browser** mostra la pagina vera, così com'è salvata. Esportando o
+  stampando si ottiene la pagina, non il suo codice.
 - Puoi anche **trascinare e rilasciare** un file sulla finestra per aprirlo.
 
 ### Schede (più documenti)

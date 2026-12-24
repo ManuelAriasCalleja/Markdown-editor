@@ -278,16 +278,10 @@ void MainWindow::reloadFromDisk()
     // Conserva aproximadamente la posición del cursor del editor activo.
     const int caret = m_stack->activeEditor()->textCursor().position();
 
-    QString error;
-    if (!m_stack->documentIo()->load(path, &error)) {  // emite currentFileChanged → revigila
-        mdfileerr::showError(this, tr("No se pudo recargar"),
-                             tr("No se pudo recargar «%1» desde el disco.")
-                                 .arg(QDir::toNativeSeparators(path)),
-                             path, error,
-                             m_stack->documentIo()->decodeFailed() ? mdfileerr::Op::Decode
-                                                                   : mdfileerr::Op::Read);
+    if (!m_stack->file()->loadFromDisk(  // emite currentFileChanged → revigila
+            path, tr("No se pudo recargar"),
+            tr("No se pudo recargar «%1» desde el disco.").arg(QDir::toNativeSeparators(path))))
         return;
-    }
     // Si el panel de fuente está visible (modo fuente o vista dividida), su texto
     // plano hay que refrescarlo con lo recargado (load() solo toca el documento
     // WYSIWYG).

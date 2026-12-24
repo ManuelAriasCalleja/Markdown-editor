@@ -1,0 +1,44 @@
+#ifndef LEGACYTEXT_H
+#define LEGACYTEXT_H
+
+/// \file
+/// \brief Textos en codificaciones anteriores a UTF-8: reconocerlos y convertirlos.
+
+#include <QByteArray>
+#include <QList>
+#include <QString>
+
+/// \brief Qué codificaciones antiguas podría tener un archivo que no es UTF-8, y su
+/// conversión (lógica pura). Ninguna se puede saber con certeza mirando los bytes: los
+/// mismos valen para varias. Por eso se proponen candidatas y decide el usuario viendo
+/// cómo queda su texto.
+namespace mdlegacy {
+
+struct Encoding {
+    QString name;       ///< nombre para decode()
+    const char *label;  ///< para mostrar; QT_TRANSLATE_NOOP("MainWindow", …)
+};
+
+/// \brief Codificaciones con las que `bytes` se lee entero y sin caracteres imposibles,
+/// la más probable primero. Vacía: no es texto (o no hay con qué leerlo).
+/// \param language idioma de la interfaz, que desempata entre las candidatas.
+/// \param declared codificación que declara el propio archivo (declaredCharset), o "".
+QList<Encoding> candidates(const QByteArray &bytes, const QString &language,
+                           const QString &declared = QString());
+
+/// \brief Texto de `bytes` leído como `encoding`; *ok=false si algo no se entiende.
+QString decode(const QByteArray &bytes, const QString &encoding, bool *ok = nullptr);
+
+/// \brief Unas líneas de `text` con caracteres no ASCII, que son las que delatan una
+/// codificación equivocada.
+QString sample(const QString &text);
+
+/// \brief Codificación que declara una página HTML (`<meta charset>`), o "".
+QString declaredCharset(const QByteArray &html);
+/// \brief La página con esa declaración cambiada a UTF-8: si se dejara la antigua, el
+/// navegador leería mal el archivo ya convertido.
+QString withUtf8Charset(const QString &html);
+
+}  // namespace mdlegacy
+
+#endif // LEGACYTEXT_H

@@ -109,6 +109,10 @@ Privacy & Security* and click **Open anyway**.
   tab; the open tabs reopen on the next launch.
 - **Plain text files** (`.txt`, UTF-8 or ASCII): edited as they are, with no Markdown
   involved, and saved byte for byte except for what you change.
+  Old files in another encoding (Windows-1252, MS-DOS, UTF-16…) can be converted to UTF-8 as
+  they are opened.
+- **HTML pages** (`.html`): highlighted source with a live, simplified preview next to it
+  (no JavaScript, no network), and a button to open the real page in your browser.
 - **Clean round-trip**: what you open is what you save. Aligned tables, quotes,
   nested lists, task lists, footnotes, code blocks with syntax highlighting,
   `==highlight==` and `^super^` / `~sub~` script.

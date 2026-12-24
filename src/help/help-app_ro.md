@@ -62,6 +62,14 @@ serializat înapoi în Markdown pur.
   un astfel de fișier în Markdown, salvează-l cu extensia `.md`. **Fișier → Text simplu nou**
   creează unul de la zero. Fișierele cu alte extensii (cod, configurare…) se deschid la fel,
   dar fără corector ortografic.
+  Dacă un fișier `.txt` sau `.md` vechi nu este în UTF-8, programul explică acest lucru și
+  oferă să îl convertească, arătând mai întâi rezultatul; fișierul nu se schimbă până nu îl
+  salvezi.
+- **Pagini HTML**: fișierele `.html` și `.htm` se editează ca un cod colorat, lângă o
+  previzualizare care se actualizează pe măsură ce scrii (**Vizualizare → Vizualizare
+  divizată** o ascunde sau o arată). Previzualizarea este simplificată: HTML și CSS de bază,
+  fără JavaScript și fără conținut de pe internet. **Deschide în browser** arată pagina
+  reală, așa cum este salvată. La export sau tipărire iese pagina, nu codul ei.
 - Poți de asemenea **trage și plasa** un fișier pe fereastră pentru a-l deschide.
 
 ### File (mai multe documente)

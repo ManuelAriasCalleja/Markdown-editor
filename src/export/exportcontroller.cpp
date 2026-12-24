@@ -57,6 +57,11 @@ ExportController::ExportController(QTextEdit *editor, DocumentIo *documentIo,
 
 QString ExportController::exportTitle() const
 {
+    if (m_documentIo->format().webPage) {
+        QTextDocument page;
+        page.setHtml(m_documentIo->literalText());
+        return page.metaInformation(QTextDocument::DocumentTitle);  // su <title>
+    }
     return mdexport::frontMatterValue(m_documentIo->frontMatter(),
                                       QStringLiteral("title"));
 }
@@ -147,6 +152,13 @@ const QTextDocument *ExportController::sourceDocument()
     // Con su letra de ancho fijo, para que sigan cuadrando las columnas alineadas con
     // espacios.
     m_literalDocument = std::make_unique<QTextDocument>();
+    if (m_documentIo->format().webPage) {
+        // La página, no su código: como se ve en la vista previa.
+        m_literalDocument->setDefaultFont(m_editor->document()->defaultFont());
+        m_literalDocument->setBaseUrl(m_editor->document()->baseUrl());
+        m_literalDocument->setHtml(m_documentIo->literalText());
+        return m_literalDocument.get();
+    }
     m_literalDocument->setDefaultFont(m_split->sourceEditor()->document()->defaultFont());
     m_literalDocument->setPlainText(m_documentIo->literalText());
     return m_literalDocument.get();

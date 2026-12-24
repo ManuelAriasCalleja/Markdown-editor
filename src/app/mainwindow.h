@@ -19,6 +19,7 @@ class QTabWidget;
 class QTextCharFormat;
 class QTextCursor;
 class QAction;
+class QUrl;
 class QCloseEvent;
 class QEvent;
 class QKeyEvent;
@@ -303,6 +304,8 @@ private:
     void showHelpDialog();
     // Abre `href` (Ctrl+clic sobre un enlace); resuelve rutas relativas con la
     // baseUrl del documento.
+    // Enlace pulsado en la vista previa de una página web.
+    void openPreviewLink(const QUrl &url);
     void openLink(const QString &href);
     // Refleja en el título y la lista de recientes el archivo actual (conectado
     // a DocumentIo::currentFileChanged).
@@ -427,6 +430,8 @@ private:
 
     QAction *m_sourceModeAction = nullptr;   // toggle de Ver → Código fuente
     QAction *m_splitAction = nullptr;        // toggle de Ver → Vista dividida
+    QAction *m_browserAction = nullptr;     // solo en páginas web
+    QAction *m_exportHtmlAction = nullptr;  // en todas menos en ellas
     QList<QAction *> m_wysiwygActions;       // acciones válidas solo en WYSIWYG
     QList<QAction *> m_markdownActions;      // válidas en Markdown (WYSIWYG o fuente), no en texto plano
 

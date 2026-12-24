@@ -345,6 +345,7 @@ void MainWindow::connectStack(EditorStack *stack)
         if (m_recentFiles)
             m_recentFiles->removeFile(path);  // ya no accesible: quitar de recientes
     });
+    connect(stack, &EditorStack::previewLinkActivated, this, &MainWindow::openPreviewLink);
     connect(stack, &EditorStack::diskExternalChange, this, [this, stack](const QByteArray &b) {
         if (stack == m_stack)
             onDiskExternalChange(b);
@@ -688,7 +689,7 @@ void MainWindow::setActiveStack(EditorStack *stack)
     if (m_sourceModeAction) {
         m_sourceModeAction->setChecked(stack->split()->sourceMode()
                                        && !stack->split()->isLiteral());
-        m_splitAction->setChecked(stack->split()->splitMode());
+        m_splitAction->setChecked(stack->split()->hasSidePanel());
         // Las acciones WYSIWYG son únicas y compartidas: re-sincroniza su estado
         // habilitado con el modo de ESTA pestaña (la anterior pudo dejarlas
         // deshabilitadas en modo fuente y nadie las re-habilitaba).

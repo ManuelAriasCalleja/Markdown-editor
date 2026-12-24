@@ -63,6 +63,15 @@ Speichern wird das Dokument wieder als reines Markdown serialisiert.
   eine solche Datei in Markdown umzuwandeln, speichern Sie sie mit der Endung `.md`.
   **Datei → Neuer reiner Text** erstellt eine neue. Dateien mit anderen Endungen (Code,
   Konfiguration…) öffnen sich genauso, aber ohne Rechtschreibprüfung.
+  Ist eine alte `.txt`- oder `.md`-Datei nicht in UTF-8, erklärt das Programm dies und
+  bietet an, sie umzuwandeln, mit Vorschau des Ergebnisses; die Datei ändert sich erst beim
+  Speichern.
+- **HTML-Seiten**: `.html`- und `.htm`-Dateien werden als farbig hervorgehobener Quelltext
+  bearbeitet, daneben eine Vorschau, die sich beim Tippen aktualisiert (**Geteilte Ansicht**
+  im Menü **Ansicht** blendet sie aus oder ein). Die Vorschau ist vereinfacht: einfaches HTML
+  und CSS, ohne JavaScript und ohne Inhalte aus dem Internet. **Im Browser öffnen** zeigt die
+  echte, gespeicherte Seite. Beim Exportieren oder Drucken wird die Seite ausgegeben, nicht
+  ihr Quelltext.
 - Sie können eine Datei auch per **Ziehen und Ablegen** auf das Fenster öffnen.
 
 ### Tabs (mehrere Dokumente)

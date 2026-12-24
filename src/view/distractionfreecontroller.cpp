@@ -62,7 +62,7 @@ void DistractionFreeController::setActive(bool on)
     if (on) {
         // El modo sin distracciones es de columna única: salimos de la vista
         // dividida (si estaba activa) para concentrarse en la escritura.
-        if (m_split->splitMode())
+        if (m_split->hasSidePanel())
             m_split->toggleSplitView(false);
         // Recuerda el estado para restaurarlo al salir (y para persistirlo si
         // se cierra la app dentro del modo, en vez del estado a pantalla
@@ -157,7 +157,7 @@ void DistractionFreeController::retarget(FocusEditor *editor, SplitViewControlle
 
     // El modo es de columna única: si la pestaña entrante estaba en vista dividida,
     // salimos de ella, igual que al entrar al modo.
-    if (m_split->splitMode())
+    if (m_split->hasSidePanel())
         m_split->toggleSplitView(false);
     const int column = qRound(kReadingColumn * m_uiScale);
     m_editor->setReadingColumnWidth(column);

@@ -59,6 +59,13 @@ serialized back to plain Markdown.
   not available in them. To turn one into Markdown, save it with the `.md` extension.
   **File → New plain text** creates one from scratch. Files with other extensions (code,
   configuration…) open the same way, but without spell checking.
+  If an old `.txt` or `.md` file is not in UTF-8, the program explains it and offers to
+  convert it, showing you the result first; the file does not change until you save it.
+- **HTML pages**: `.html` and `.htm` files are edited as code, with colours, next to a
+  preview that updates as you type (**View → Split view** hides or shows it). The preview is
+  simplified: basic HTML and CSS, without JavaScript or Internet content. **Open in
+  browser** shows the real page, as it is saved. Exporting or printing outputs the page, not
+  its code.
 - You can also **drag and drop** a file onto the window to open it.
 
 ### Tabs (multiple documents)

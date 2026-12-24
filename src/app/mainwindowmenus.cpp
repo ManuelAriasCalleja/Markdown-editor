@@ -105,6 +105,7 @@ void MainWindow::configureStack(EditorStack *stack)
     stack->split()->setModeActions(m_sourceModeAction, m_splitAction);
     stack->split()->setWysiwygActions(m_wysiwygActions);
     stack->split()->setMarkdownActions(m_markdownActions);
+    stack->split()->setWebPageActions({m_browserAction}, {m_exportHtmlAction});
     stack->format()->setActions(m_formatActions);
     stack->table()->setActions(m_tableActions);
     stack->table()->updateActions();  // estado inicial (sin tabla bajo el cursor)
@@ -198,8 +199,9 @@ void MainWindow::createFileMenu()
     QMenu *exportMenu = fileMenu->addMenu(tr("&Exportar"));
     QAction *exportPdfAction = exportMenu->addAction(tr("A PDF..."));
     connect(exportPdfAction, &QAction::triggered, this, [this] { m_stack->exporter()->exportPdf(); });
-    QAction *exportHtmlAction = exportMenu->addAction(tr("A HTML..."));
-    connect(exportHtmlAction, &QAction::triggered, this, [this] { m_stack->exporter()->exportHtml(); });
+    // No para una página web: ya lo es, y propondría pisarse a sí misma.
+    m_exportHtmlAction = exportMenu->addAction(tr("A HTML..."));
+    connect(m_exportHtmlAction, &QAction::triggered, this, [this] { m_stack->exporter()->exportHtml(); });
     QAction *exportOdfAction = exportMenu->addAction(tr("A ODF (ODT)..."));
     connect(exportOdfAction, &QAction::triggered, this, [this] { m_stack->exporter()->exportOdf(); });
     QAction *exportDocxAction = exportMenu->addAction(tr("A DOCX (Word)..."));
@@ -783,9 +785,14 @@ void MainWindow::createViewMenu()
     // atajo resulta imposible de pulsar). «D» de «Dividida».
     m_splitAction->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_D));
     m_splitAction->setToolTip(withShortcut(
-        tr("Editar WYSIWYG y código fuente a la vez, lado a lado"),
+        tr("Editar WYSIWYG y código fuente a la vez, lado a lado; en una página HTML, su "
+           "código y la vista previa"),
         m_splitAction->shortcut()));
     connect(m_splitAction, &QAction::toggled, this, [this](bool on) { m_stack->split()->toggleSplitView(on); });
+
+    m_browserAction = viewMenu->addAction(tr("Abrir en el navegador"));
+    m_browserAction->setToolTip(tr("Abre la página HTML en tu navegador, tal como es"));
+    connect(m_browserAction, &QAction::triggered, this, [this] { m_stack->openInBrowser(); });
 
     m_distractionAction = viewMenu->addAction(tr("Sin distracciones"));
     m_distractionAction->setCheckable(true);

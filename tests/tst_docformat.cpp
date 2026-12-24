@@ -28,6 +28,7 @@ void TestDocFormat::formatByExtension_data()
     QTest::newRow("desconocida") << "/a/b.xyz" << true;
     QTest::newRow("mdown") << "/a/b.mdown" << false;
     QTest::newRow("código") << "/a/B.java" << true;
+    QTest::newRow("html") << "/a/b.HTM" << true;
     QTest::newRow("oculto") << "/a/.bashrc" << true;
     QTest::newRow("vacía") << "" << false;
 }
@@ -55,7 +56,7 @@ void TestDocFormat::extensionsBelongToOneFormat()
 
 void TestDocFormat::patternsCoverEveryFormat()
 {
-    QCOMPARE(mdformat::allPatterns(), QStringLiteral("*.md *.markdown *.mdown *.mkd *.txt"));
+    QCOMPARE(mdformat::allPatterns(), QStringLiteral("*.md *.markdown *.mdown *.mkd *.txt *.html *.htm"));
     QVERIFY(mdformat::isKnown(QStringLiteral("a.TXT")));
     QVERIFY(!mdformat::isKnown(QStringLiteral("a.java")));
     QVERIFY(!mdformat::isKnown(QStringLiteral("README")));

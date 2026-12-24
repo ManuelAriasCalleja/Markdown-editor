@@ -48,7 +48,10 @@ public:
     bool decodeFailed() const { return m_decodeFailed; }
 
     /// \brief Carga `path` en el editor. Devuelve false y rellena *errorString si falla.
-    bool load(const QString &path, QString *errorString);
+    /// Con `legacyEncoding` (mdlegacy), convierte el archivo a UTF-8 al cargarlo; queda
+    /// como modificado, porque el del disco sigue en la codificación antigua.
+    bool load(const QString &path, QString *errorString,
+              const QString &legacyEncoding = QString());
     /// \brief Escribe el documento en `path`. Devuelve false y rellena *errorString.
     bool write(const QString &path, QString *errorString);
 
@@ -92,7 +95,8 @@ private:
     void setCurrentFile(const QString &path);
     void setFormat(mdformat::Id id);
     QString currentContent() const;  // lo que se compara con la línea base
-    bool loadLiteral(const QString &path, mdformat::Id id, QString *errorString);
+    bool loadLiteral(const QString &path, const mdformat::Format &fmt, QString *errorString,
+                     const QString &legacyEncoding);
 
     QTextEdit *m_editor;
     QTextEdit *m_literalEditor = nullptr;

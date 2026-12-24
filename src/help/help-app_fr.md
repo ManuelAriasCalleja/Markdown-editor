@@ -63,6 +63,14 @@ document est sérialisé de nouveau en Markdown pur.
   convertir un en Markdown, enregistrez-le avec l'extension `.md`. **Fichier →
   Nouveau texte brut** en crée un à partir de zéro. Les fichiers d'autres extensions (code,
   configuration…) s'ouvrent de la même façon, mais sans correcteur orthographique.
+  Si un ancien `.txt` ou `.md` n'est pas en UTF-8, le programme l'explique et propose de le
+  convertir en montrant d'abord le résultat ; le fichier ne change pas tant que vous ne
+  l'enregistrez pas.
+- **Pages HTML** : les `.html` et `.htm` se modifient sous forme de code coloré, à côté d'un
+  aperçu mis à jour pendant la saisie (**Affichage → Vue divisée** le masque ou l'affiche).
+  L'aperçu est simplifié : HTML et CSS de base, sans JavaScript ni contenu d'Internet.
+  **Ouvrir dans le navigateur** montre la vraie page, telle qu'elle est enregistrée.
+  L'exportation et l'impression produisent la page, pas son code.
 - Vous pouvez aussi **glisser-déposer** un fichier sur la fenêtre pour l'ouvrir.
 
 ### Onglets (plusieurs documents)

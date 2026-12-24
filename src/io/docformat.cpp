@@ -14,11 +14,16 @@ const QList<Format> &all()
         {Id::Markdown, {QStringLiteral("md"), QStringLiteral("markdown"),
                         QStringLiteral("mdown"), QStringLiteral("mkd")},
          QT_TRANSLATE_NOOP("MainWindow", "Archivos Markdown (%1)"), /*literal=*/false,
-         /*prose=*/true},
+         /*prose=*/true, /*webPage=*/false},
         {Id::PlainText, {QStringLiteral("txt")},
-         QT_TRANSLATE_NOOP("MainWindow", "Texto plano (%1)"), /*literal=*/true, /*prose=*/true},
+         QT_TRANSLATE_NOOP("MainWindow", "Texto plano (%1)"), /*literal=*/true, /*prose=*/true,
+         /*webPage=*/false},
+        {Id::Html, {QStringLiteral("html"), QStringLiteral("htm")},
+         QT_TRANSLATE_NOOP("MainWindow", "Páginas HTML (%1)"), /*literal=*/true,
+         /*prose=*/false, /*webPage=*/true},
         {Id::OtherText, {},
-         QT_TRANSLATE_NOOP("MainWindow", "Texto plano (%1)"), /*literal=*/true, /*prose=*/false},
+         QT_TRANSLATE_NOOP("MainWindow", "Texto plano (%1)"), /*literal=*/true, /*prose=*/false,
+         /*webPage=*/false},
     };
     return formats;
 }

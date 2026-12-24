@@ -61,6 +61,13 @@ serializa de vuelta a Markdown puro.
   guárdalo con extensión `.md`. **Archivo → Nuevo texto plano** crea uno desde cero. Los
   archivos de otras extensiones (código, configuración…) se abren igual, pero sin corrector
   ortográfico.
+  Si un `.txt` o un `.md` es antiguo y no está en UTF-8, se explica y se ofrece
+  convertirlo, viendo antes cómo queda; el archivo no cambia hasta que lo guardas.
+- **Páginas HTML**: los `.html` y `.htm` se editan como código, con colores, y al lado se
+  ve una vista previa que se actualiza al escribir (**Ver → Vista dividida** la oculta o la
+  muestra). Es una vista simplificada: HTML y CSS básicos, sin JavaScript ni contenido de
+  Internet. **Abrir en el navegador** muestra la página de verdad, tal como está guardada.
+  Al exportar o imprimir sale la página, no su código.
 - También puedes **arrastrar y soltar** un archivo sobre la ventana para
   abrirlo.
 

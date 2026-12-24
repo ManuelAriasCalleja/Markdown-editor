@@ -130,6 +130,8 @@ add_library(md-editor-core STATIC
     src/view/distractionfreecontroller.h
     src/view/splitviewcontroller.cpp
     src/view/splitviewcontroller.h
+    src/view/htmlpreview.cpp
+    src/view/htmlpreview.h
     src/view/themecontroller.cpp
     src/view/themecontroller.h
     src/view/themespec.cpp
@@ -147,6 +149,8 @@ add_library(md-editor-core STATIC
     src/io/fileerrors.h
     src/io/literaltext.cpp
     src/io/literaltext.h
+    src/io/legacytext.cpp
+    src/io/legacytext.h
     src/io/recentfilesmanager.cpp
     src/io/recentfilesmanager.h
     src/io/recoverymanager.cpp
@@ -223,6 +227,10 @@ add_library(md-editor-core STATIC
     src/highlight/codehighlighter.h
     src/highlight/languageregistry.cpp
     src/highlight/languageregistry.h
+    src/highlight/htmlsyntax.cpp
+    src/highlight/htmlsyntax.h
+    src/highlight/htmlhighlighter.cpp
+    src/highlight/htmlhighlighter.h
     src/highlight/literalhighlighter.cpp
     src/highlight/literalhighlighter.h
     # --- math ---
@@ -277,6 +285,8 @@ add_library(md-editor-core STATIC
     src/widgets/gotoheadingdialog.h
     src/widgets/helpdialog.cpp
     src/widgets/helpdialog.h
+    src/widgets/legacyencodingdialog.cpp
+    src/widgets/legacyencodingdialog.h
     src/widgets/outlinepanel.cpp
     src/widgets/outlinepanel.h
     src/widgets/preferencesdialog.cpp
@@ -634,6 +644,9 @@ if(Qt6Test_FOUND)
         tst_appsettings
         tst_docformat
         tst_literaltext
+        tst_legacytext
+        tst_htmlsyntax
+        tst_htmldocument
         tst_plaintext
         tst_documentio
         tst_themecontroller

@@ -539,7 +539,7 @@ void MainWindow::openLink(const QString &href)
     QUrl url(href);
     if (url.isRelative())
         url = m_stack->editor()->document()->baseUrl().resolved(url);
-    // Si el enlace apunta a un archivo local de los nuestros (.md, .txt), lo abrimos en una
+    // Si el enlace apunta a un archivo local de los nuestros (.md, .txt, .html), lo abrimos en una
     // pestaña (como Archivo → Abrir) en vez de delegar en el SO: como md-editor es
     // el manejador por defecto de los .md, QDesktopServices lanzaría otra instancia
     // de la propia aplicación en lugar de reusar esta ventana.
@@ -551,6 +551,21 @@ void MainWindow::openLink(const QString &href)
         }
     }
     QDesktopServices::openUrl(url);
+}
+
+void MainWindow::openPreviewLink(const QUrl &url)
+{
+    // La página puede ser de cualquiera, y aquí basta un clic: solo se abre lo que se
+    // edita en el programa y lo que va al navegador o al correo, nunca otro archivo local
+    // (podría ser un ejecutable).
+    static const QStringList schemes = {QStringLiteral("http"), QStringLiteral("https"),
+                                        QStringLiteral("mailto")};
+    if (schemes.contains(url.scheme())
+        || (url.isLocalFile() && url.host().isEmpty() && mdformat::isKnown(url.toLocalFile())
+            && QFileInfo(url.toLocalFile()).isFile()))
+        openLink(url.toString());
+    else
+        showStatusMessage(tr("No se abre desde la vista previa: %1").arg(url.toDisplayString()));
 }
 
 void MainWindow::normalizeOutlineWidth()

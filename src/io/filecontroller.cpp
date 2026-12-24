@@ -6,8 +6,10 @@
 #include <QCoreApplication>
 #include <QDesktopServices>
 #include <QDir>
+#include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QLocale>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QUrl>
@@ -20,6 +22,8 @@
 #include "documentio.h"
 #include "fileerrors.h"
 #include "focuseditor.h"
+#include "legacyencodingdialog.h"
+#include "legacytext.h"
 #include "recoverymanager.h"
 #include "splitviewcontroller.h"
 #include "tableedit.h"
@@ -78,16 +82,13 @@ bool FileController::openFile(const QString &path)
 
     rememberCursorPosition();  // guarda dónde estaba el documento que se reemplaza
 
-    QString error;
-    if (!m_documentIo->load(path, &error)) {
-        mdfileerr::showError(m_parent,
-                             QCoreApplication::translate("MainWindow", "No se pudo abrir"),
-                             QCoreApplication::translate("MainWindow",
-                                 "No se pudo abrir «%1».").arg(QDir::toNativeSeparators(path)),
-                             path, error,
-                             m_documentIo->decodeFailed() ? mdfileerr::Op::Decode
-                                                          : mdfileerr::Op::Read);
-        emit loadFailed(path);  // si venía de recientes y ya no es accesible
+    bool failed = false;
+    if (!loadFromDisk(path, QCoreApplication::translate("MainWindow", "No se pudo abrir"),
+                      QCoreApplication::translate("MainWindow", "No se pudo abrir «%1».")
+                          .arg(QDir::toNativeSeparators(path)),
+                      &failed)) {
+        if (failed)
+            emit loadFailed(path);  // si venía de recientes y ya no es accesible
         return false;
     }
     // El front matter se conserva pero no se muestra: avisamos para que no
@@ -95,6 +96,10 @@ bool FileController::openFile(const QString &path)
     if (m_documentIo->hasFrontMatter())
         emit statusMessage(QCoreApplication::translate("MainWindow",
                                "%1 — front matter conservado").arg(path), 0);
+    else if (m_documentIo->isModified())
+        emit statusMessage(QCoreApplication::translate("MainWindow",
+                               "%1 — convertido a UTF-8: guárdalo para conservar el cambio")
+                               .arg(path), 0);
     else if (m_documentIo->hadMixedEol())
         emit statusMessage(QCoreApplication::translate("MainWindow",
                                "%1 — mezcla finales de línea: se unificarán al guardar")
@@ -104,6 +109,41 @@ bool FileController::openFile(const QString &path)
 
     restoreCursorPosition();  // reabre el documento donde se dejó
     return true;
+}
+
+bool FileController::loadFromDisk(const QString &path, const QString &title,
+                                  const QString &what, bool *failed)
+{
+    QString error;
+    if (m_documentIo->load(path, &error))
+        return true;
+
+    if (m_documentIo->decodeFailed()) {
+        QFile file(path);
+        const QByteArray bytes = file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+        QString language = AppSettings::language();
+        if (language.isEmpty())
+            language = QLocale::system().name();
+        const QString declared = mdformat::forPath(path).webPage
+                                     ? mdlegacy::declaredCharset(bytes) : QString();
+        const QList<mdlegacy::Encoding> encodings =
+            mdlegacy::candidates(bytes, language, declared);
+        if (!encodings.isEmpty()) {
+            LegacyEncodingDialog dialog(path, bytes, encodings, m_parent);
+            if (dialog.exec() != QDialog::Accepted)
+                return false;
+            if (m_documentIo->load(path, &error, dialog.encoding())) {
+                emit windowModifiedChanged(m_documentIo->isModified());
+                return true;
+            }
+        }
+    }
+    if (failed)
+        *failed = true;
+    mdfileerr::showError(m_parent, title, what, path, error,
+                         m_documentIo->decodeFailed() ? mdfileerr::Op::Decode
+                                                      : mdfileerr::Op::Read);
+    return false;
 }
 
 void FileController::openContainingFolder()
@@ -137,10 +177,11 @@ bool FileController::saveAs()
     QStringList filters;
     if (!current.extensions.isEmpty())
         filters << filterFor(current);
-    // Un texto se puede convertir en Markdown con solo cambiarle la extensión. Al
+    // Un texto (no una página web, que son etiquetas) se puede convertir en Markdown
+    // con solo cambiarle la extensión. Al
     // revés no se ofrece: quien quiere el texto SIN las marcas tiene Exportar.
     const mdformat::Format &markdown = mdformat::byId(mdformat::Id::Markdown);
-    if (current.literal)
+    if (current.literal && !current.webPage)
         filters << filterFor(markdown);
     // Un archivo de otra extensión (.java) no se vería con ninguno de los filtros.
     const QString everything =
@@ -191,16 +232,10 @@ bool FileController::writeToFile(const QString &path)
     m_autosaveDirty = false;
     // Guardado con la extensión de otro formato (nota.txt → nota.md): se vuelve a
     // abrir como lo que ahora es, igual que se vería al abrirlo la próxima vez.
-    if (mdformat::forPath(path).id != m_documentIo->format().id
-        && !m_documentIo->load(path, &error)) {
-        mdfileerr::showError(m_parent,
-                             QCoreApplication::translate("MainWindow", "No se pudo abrir"),
-                             QCoreApplication::translate("MainWindow",
-                                 "No se pudo abrir «%1».").arg(QDir::toNativeSeparators(path)),
-                             path, error,
-                             m_documentIo->decodeFailed() ? mdfileerr::Op::Decode
-                                                          : mdfileerr::Op::Read);
-    }
+    if (mdformat::forPath(path).id != m_documentIo->format().id)
+        loadFromDisk(path, QCoreApplication::translate("MainWindow", "No se pudo abrir"),
+                     QCoreApplication::translate("MainWindow", "No se pudo abrir «%1».")
+                         .arg(QDir::toNativeSeparators(path)));
     emit statusMessage(QCoreApplication::translate("MainWindow", "Guardado: %1").arg(path), 4000);
     return true;
 }

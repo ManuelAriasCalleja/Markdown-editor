@@ -122,7 +122,11 @@ void SplitViewController::syncActionsToMode()
     if (m_sourceModeAction)
         m_sourceModeAction->setEnabled(!m_literal);
     if (m_splitAction)
-        m_splitAction->setEnabled(!m_literal);
+        m_splitAction->setEnabled(!m_literal || m_webPage);
+    for (QAction *a : m_webOnlyActions)
+        a->setEnabled(m_webPage);
+    for (QAction *a : m_webNeverActions)
+        a->setEnabled(!m_webPage);
     m_outline->setEnabled(!m_sourceMode);
 }
 
@@ -157,6 +161,25 @@ void SplitViewController::setLiteral(bool on)
     emit tableActionsShouldUpdate();
     activeEditor()->setFocus();
     emit wordCountShouldUpdate();
+}
+
+void SplitViewController::setWebPage(bool on)
+{
+    if (on == m_webPage)
+        return;
+    m_webPage = on;
+    setPreviewShown(on);
+    syncActionsToMode();
+}
+
+void SplitViewController::setPreviewShown(bool on)
+{
+    if (on == m_previewShown)
+        return;
+    m_previewShown = on;
+    emit previewShownChanged(on);
+    if (m_splitAction && m_splitAction->isChecked() != on)
+        m_splitAction->setChecked(on);  // mantiene el menú en sincronía
 }
 
 void SplitViewController::updateEditorVisibility()
@@ -288,6 +311,10 @@ void SplitViewController::toggleSourceMode(bool on)
 
 void SplitViewController::toggleSplitView(bool on)
 {
+    if (m_webPage) {
+        setPreviewShown(on);
+        return;
+    }
     if (on == m_splitMode || m_literal)
         return;
 

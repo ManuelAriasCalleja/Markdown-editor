@@ -64,6 +64,12 @@ public:
     /// \brief Fija las acciones que solo tienen sentido en un documento Markdown (valen
     /// en WYSIWYG y en fuente, pero no en un documento literal).
     void setMarkdownActions(const QList<QAction *> &actions) { m_markdownActions = actions; }
+    /// \brief Fija las acciones propias de una página web y las que no valen para ella.
+    void setWebPageActions(const QList<QAction *> &only, const QList<QAction *> &never)
+    {
+        m_webOnlyActions = only;
+        m_webNeverActions = never;
+    }
     /// Renderiza un cuerpo Markdown en el documento WYSIWYG dejándolo plenamente al
     /// día (MainWindow::setBodyMarkdown). Es el único punto de re-render.
     void setRenderBody(std::function<void(const QString &)> fn) { m_renderBody = std::move(fn); }
@@ -76,6 +82,11 @@ public:
     /// demás cuenta como modo fuente (sourceMode() es cierto), pero no se puede salir
     /// de él con los conmutadores de vista: lo decide el formato del archivo.
     void setLiteral(bool on);
+    /// \brief El documento literal es (o deja de ser) una página web: «Vista dividida»
+    /// pasa a mostrar su vista previa, que aparece abierta. Va después de setLiteral().
+    void setWebPage(bool on);
+    /// \brief ¿Hay un segundo panel a la vista (la vista dividida o la vista previa)?
+    bool hasSidePanel() const { return m_splitMode || m_previewShown; }
     /// \brief ¿El documento es literal (texto plano)?
     bool isLiteral() const { return m_literal; }
     /// \brief Editor donde vive el documento: el de fuente si es literal, si no el
@@ -122,6 +133,8 @@ signals:
     void formatActionsShouldUpdate();
     /// \brief El documento se modificó (escritura en el panel de fuente).
     void documentModified();
+    /// \brief Hay que mostrar u ocultar la vista previa de la página web.
+    void previewShownChanged(bool shown);
 
 private:
     void syncSourceFromDocument();
@@ -131,6 +144,7 @@ private:
     void onDocumentContentsChanged();
     void onFocusChanged(QWidget *old, QWidget *now);
     void updateEditorVisibility();
+    void setPreviewShown(bool on);
     void updateActionsForFocus();
     void setWysiwygActionsEnabled(bool enabled);
 
@@ -144,9 +158,13 @@ private:
     QAction *m_splitAction = nullptr;
     QList<QAction *> m_wysiwygActions;
     QList<QAction *> m_markdownActions;
+    QList<QAction *> m_webOnlyActions;
+    QList<QAction *> m_webNeverActions;
     std::function<void(const QString &)> m_renderBody;
 
     bool m_literal = false;                 // documento de texto plano (implica m_sourceMode)
+    bool m_webPage = false;                 // literal con vista previa
+    bool m_previewShown = false;
     bool m_sourceMode = false;              // fuente a pantalla completa
     bool m_splitMode = false;               // WYSIWYG + fuente lado a lado
     bool m_sourceDirty = false;             // el fuente tiene cambios sin volcar

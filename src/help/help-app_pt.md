@@ -61,6 +61,13 @@ documento é serializado de volta para Markdown puro.
   Markdown, salve-o com a extensão `.md`. **Arquivo → Novo texto simples** cria um do zero.
   Os arquivos de outras extensões (código, configuração…) abrem da mesma forma, mas sem
   corretor ortográfico.
+  Se um `.txt` ou `.md` antigo não estiver em UTF-8, o programa explica-o e oferece
+  convertê-lo, mostrando antes o resultado; o arquivo não muda até você salvá-lo.
+- **Páginas HTML**: os `.html` e `.htm` são editados como código colorido, ao lado de uma
+  visualização que se atualiza ao escrever (**Exibir → Vista dividida** a oculta ou mostra). A
+  visualização é simplificada: HTML e CSS básicos, sem JavaScript nem conteúdo da Internet.
+  **Abrir no navegador** mostra a página real, tal como está salva. Ao exportar ou imprimir
+  sai a página, não o seu código.
 - Também pode **arrastar e largar** um arquivo sobre a janela para o abrir.
 
 ### Abas (vários documentos)
