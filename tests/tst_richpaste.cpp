@@ -1,15 +1,23 @@
 #include <QtTest>
 
+#include <QMimeData>
 #include <QTextCursor>
 #include <QTextDocument>
 #include <QTextDocumentFragment>
+#include <QTextEdit>
 
+#include "markdownrender.h"
 #include "richpaste.h"
+#include "tableedit.h"
 
 class TestRichPaste : public QObject
 {
     Q_OBJECT
 private slots:
+    void plainTextWins_data();
+    void plainTextWins();
+    void lineBreaksSurviveSaving_data();
+    void lineBreaksSurviveSaving();
     void emptyStaysEmpty();
     void convertsCharacterFormat();
     void convertsHeadingAndLink();
@@ -22,6 +30,57 @@ private slots:
     void fragmentHasNoTrailingNewline();
     void fragmentPreservesTableAlignment();
 };
+
+void TestRichPaste::plainTextWins_data()
+{
+    QTest::addColumn<QString>("html");
+    QTest::addColumn<bool>("plain");
+    QTest::newRow("texto suelto") << "<html><body>uno\ndos</body></html>" << true;
+    QTest::newRow("pre") << "<pre>uno\ndos</pre>" << true;
+    QTest::newRow("editor de código")
+        << "<div style='white-space:pre'><div><span style='color:#f00'>uno</span></div>"
+           "<div>dos</div></div>" << true;
+    QTest::newRow("br") << "uno<br>dos" << true;
+    QTest::newRow("párrafos") << "<p>uno</p><p>dos</p>" << false;
+    QTest::newRow("negrita") << "<b>uno</b><br>dos" << false;
+    QTest::newRow("negrita css") << "<span style='font-weight: 700'>uno</span><br>dos" << false;
+    QTest::newRow("lista") << "<ul><li>uno<li>dos</ul>" << false;
+    QTest::newRow("código web") << "<pre><code>uno\ndos</code></pre>" << false;
+}
+
+void TestRichPaste::plainTextWins()
+{
+    QFETCH(QString, html);
+    QFETCH(bool, plain);
+    QMimeData mime;
+    mime.setText(QStringLiteral("uno\ndos"));
+    QVERIFY(!mdrichpaste::prefersPlainText(&mime));  // sin HTML no hay nada que elegir
+    mime.setHtml(html);
+    QCOMPARE(mdrichpaste::prefersPlainText(&mime), plain);
+    mime.setText(QStringLiteral("una línea\n"));
+    QVERIFY(!mdrichpaste::prefersPlainText(&mime));
+}
+
+void TestRichPaste::lineBreaksSurviveSaving_data()
+{
+    QTest::addColumn<QString>("html");
+    QTest::addColumn<QString>("markdown");
+    QTest::newRow("párrafo") << "<p>uno<br>dos<br>tres</p>" << "uno\n\ndos\n\ntres\n\n";
+    QTest::newRow("encabezado") << "<h2>uno<br>dos</h2>" << "## uno dos\n\n";
+}
+
+void TestRichPaste::lineBreaksSurviveSaving()
+{
+    QFETCH(QString, html);
+    QFETCH(QString, markdown);
+    QTextDocument doc;
+    doc.setHtml(html);
+    const QString saved = mdtable::documentMarkdown(&doc);
+    QCOMPARE(saved, markdown);
+    QTextEdit reopened;
+    mdrender::setMarkdownWithExtensions(&reopened, saved);
+    QCOMPARE(mdtable::documentMarkdown(reopened.document()), saved);  // estable
+}
 
 void TestRichPaste::emptyStaysEmpty()
 {

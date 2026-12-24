@@ -6,6 +6,7 @@
 
 #include <QString>
 
+class QMimeData;
 class QTextDocumentFragment;
 
 /// Conversión de texto enriquecido (HTML del portapapeles) a Markdown, para
@@ -28,6 +29,14 @@ QString htmlToMarkdown(const QString &html);
 /// carácter del fragmento (negrita/cursiva/enlaces, y los grupos de math). Devuelve
 /// el Markdown sin el salto de línea final. Función «pura» (sin GUI).
 QString fragmentToMarkdown(const QTextDocumentFragment &fragment);
+
+/// ¿Conviene pegar el texto plano aunque el origen ofrezca también HTML?
+///
+/// Quien copia un texto sin formato (un `.txt` en el navegador, un editor de código)
+/// manda a menudo un HTML que es solo ese texto, y al leerlo se pierden los saltos de
+/// línea (en HTML un salto suelto es un espacio) o cada línea acaba siendo código. Es así
+/// cuando hay varias líneas y ni párrafos ni nada que Markdown sepa expresar.
+bool prefersPlainText(const QMimeData *source);
 
 }  // namespace mdrichpaste
 

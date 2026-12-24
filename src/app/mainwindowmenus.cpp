@@ -303,7 +303,7 @@ void MainWindow::createEditMenu()
             return;
         // El texto enriquecido (HTML) se normaliza a Markdown en vez de incrustar
         // su formato; sin HTML, se pega el texto plano tal cual.
-        if (mime->hasHtml()) {
+        if (mime->hasHtml() && !mdrichpaste::prefersPlainText(mime)) {
             const QString md = mdrichpaste::htmlToMarkdown(mime->html());
             if (md.isEmpty())
                 return;

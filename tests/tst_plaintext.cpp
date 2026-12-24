@@ -1,4 +1,6 @@
 #include <QtTest>
+#include <QClipboard>
+#include <QMimeData>
 
 #include <QAction>
 #include <QApplication>
@@ -31,6 +33,7 @@ class TestPlainText : public QObject
     Q_OBJECT
 
 private slots:
+    void pastedLinesStayApart();
     void initTestCase();
     void cleanup();
 
@@ -456,6 +459,29 @@ void TestPlainText::linkToTextOpensInTab()
     w.openLink(QStringLiteral("n.txt"));
     QCOMPARE(w.m_tabs->count(), 2);
     QCOMPARE(w.m_stack->documentIo()->currentFile(), txt);
+}
+
+// Un texto copiado del navegador llega también como HTML sin marcas: pegaba todo seguido.
+void TestPlainText::pastedLinesStayApart()
+{
+    MainWindow w;
+    w.show();
+    for (const char *paste : {"Pegar", "Pegar como Markdown"}) {
+        auto *mime = new QMimeData;
+        mime->setText(QStringLiteral("uno\ndos\n\ntres"));
+        mime->setHtml(QStringLiteral("<html><body>uno\ndos\n\ntres</body></html>"));
+        QApplication::clipboard()->setMimeData(mime);
+        w.m_stack->editor()->clear();
+        if (qstrcmp(paste, "Pegar") == 0) {
+            w.m_stack->editor()->paste();
+        } else {
+            const auto actions = w.findChildren<QAction *>();
+            for (QAction *a : actions)
+                if (a->text() == QString::fromUtf8(paste))
+                    a->trigger();
+        }
+        QCOMPARE(w.m_stack->editor()->toPlainText(), QStringLiteral("uno\ndos\n\ntres"));
+    }
 }
 
 QTEST_MAIN(TestPlainText)

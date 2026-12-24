@@ -31,6 +31,10 @@ antiguos que no están en UTF-8.
 - **Ctrl+rueda y soltar un archivo** funcionan también en la vista de código.
 
 ### Corregido
+- **Pegar texto con varias líneas ya no las junta en una** cuando el programa de origen lo
+  ofrece también como HTML sin formato.
+- **Los saltos de línea dentro de un párrafo** (Mayús+Intro, o pegados de una página) ya no
+  se pierden al guardar: quedan como párrafos.
 - **Abrir y guardar un `.txt` ya no lo altera.** Antes se trataba como Markdown: se
   unían líneas, se perdían espacios y se escapaban símbolos.
 - **Los archivos de otras extensiones** (código, configuración…) se abren como texto

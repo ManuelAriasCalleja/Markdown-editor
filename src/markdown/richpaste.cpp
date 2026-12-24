@@ -5,6 +5,8 @@
 
 #include "tableedit.h"
 
+#include <QMimeData>
+#include <QRegularExpression>
 #include <QTextCursor>
 #include <QTextDocument>
 #include <QTextDocumentFragment>
@@ -50,6 +52,23 @@ QString fragmentToMarkdown(const QTextDocumentFragment &fragment)
     while (md.endsWith(u'\n'))  // sin el salto final que añade toMarkdown()
         md.chop(1);
     return md;
+}
+
+bool prefersPlainText(const QMimeData *source)
+{
+    // Con text/markdown viene de un editor de Qt (este mismo), cuyo HTML es fiel.
+    if (!source || !source->hasHtml() || !source->hasText()
+        || source->hasFormat(QStringLiteral("text/markdown"))
+        || !source->text().trimmed().contains(QLatin1Char('\n')))
+        return false;
+    static const QRegularExpression formatting(
+        QStringLiteral("<(?:p|h[1-6]|b|strong|i|em|u|s|strike|del|ins|mark|sup|sub|a|code|kbd"
+                       "|samp|tt|ul|ol|li|dl|table|img|blockquote|hr)\\b"
+                       "|font-weight:\\s*(?:bold|[6-9]00)|font-style:\\s*italic"
+                       "|text-decoration[\\w-]*:\\s*(?:underline|line-through)"
+                       "|vertical-align:\\s*su[bp]"),
+        QRegularExpression::CaseInsensitiveOption);
+    return !source->html().contains(formatting);
 }
 
 }  // namespace mdrichpaste

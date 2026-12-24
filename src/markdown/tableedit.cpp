@@ -178,6 +178,26 @@ QString injectAlignments(const QString &md,
     return lines.join(QLatin1Char('\n'));
 }
 
+// Un salto dentro del párrafo (Mayús+Intro, un `<br>` pegado) Qt lo escribe como un salto
+// simple, que en Markdown no es nada: al reabrir, las dos líneas salían seguidas. Se parte
+// en párrafos, que es también como se leen los saltos duros al cargar. Donde partir el
+// bloque cambiaría la estructura se deja como estaba (listas) o es un espacio (encabezados
+// y celdas, que no admiten saltos).
+static void splitLineSeparators(QTextDocument *doc)
+{
+    QTextCursor cursor = doc->find(QString(QChar::LineSeparator));
+    while (!cursor.isNull()) {
+        const QTextBlock block = cursor.block();
+        const QTextBlockFormat format = block.blockFormat();
+        if (format.headingLevel() > 0 || cursor.currentTable())
+            cursor.insertText(QStringLiteral(" "));
+        else if (!block.textList() && !format.hasProperty(QTextFormat::BlockCodeFence)
+                 && !format.nonBreakableLines())
+            cursor.insertBlock();
+        cursor = doc->find(QString(QChar::LineSeparator), cursor.selectionEnd());
+    }
+}
+
 QString documentMarkdown(const QTextDocument *doc)
 {
     // Las fórmulas se almacenan en el documento como fragmentos «renderizados»:
@@ -192,6 +212,7 @@ QString documentMarkdown(const QTextDocument *doc)
     // clon antes de serializar (no aparecen en el Markdown ni cuentan para
     // «modificado», porque isModified compara la salida de esta función).
     mddiagram::removePreviewBlocks(clone.get());
+    splitLineSeparators(clone.get());
     const mdmath::MathSentinelTable table = mdmath::replaceMathWithSentinels(clone.get());
     // Énfasis dentro de un encabezado: toMarkdown lo lee al cargar pero no lo emite al
     // guardar (`## a **b**` volvía a disco como `## a b`), así que a centinelas también.

@@ -53,6 +53,7 @@
 #include "outlinepanel.h"
 #include "recoverymanager.h"
 #include "spellcontroller.h"
+#include "richpaste.h"
 #include "splitviewcontroller.h"
 #include "imageobject.h"
 #include "tablecontroller.h"
@@ -158,7 +159,12 @@ EditorStack::EditorStack(FindReplaceBar *findBar, OutlinePanel *outline,
     // Al pegar/soltar una imagen, guardarla a disco e insertar `![](ruta)` en vez
     // de incrustarla (el lambda consulta m_insert en tiempo de pegado).
     m_editor->setMimeInsertHandler([this](const QMimeData *src) {
-        return m_insert->handlePastedImage(src) || m_insert->handlePastedUrl(src);
+        if (m_insert->handlePastedImage(src) || m_insert->handlePastedUrl(src))
+            return true;
+        if (!mdrichpaste::prefersPlainText(src))
+            return false;
+        m_editor->insertPlainText(src->text());
+        return true;
     });
 
     // Vista de código fuente / dividida (posee el editor de fuente y el QSplitter
