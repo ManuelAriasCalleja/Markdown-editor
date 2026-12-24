@@ -74,6 +74,7 @@
 #include <QFontMetrics>
 #include <QGridLayout>
 #include <QLabel>
+#include <QPushButton>
 
 #include <QMenu>
 #include <QMenuBar>
@@ -275,6 +276,15 @@ MainWindow::MainWindow(QWidget *parent)
             m_distractionAction, &QAction::setChecked);
     m_distraction->setUiScale(uiScaleFactor());  // zoom guardado ya aplicado arriba
 
+    // Error del JSON o el XML que se edita; al pulsarlo se va a él.
+    m_problemButton = new QPushButton(this);
+    m_problemButton->setFlat(true);
+    m_problemButton->setFocusPolicy(Qt::TabFocus);
+    m_problemButton->setMinimumWidth(1);  // un mensaje largo no ensancha la ventana
+    m_problemButton->hide();
+    connect(m_problemButton, &QPushButton::clicked, this, [this] { m_stack->goToProblem(); });
+    statusBar()->addPermanentWidget(m_problemButton);
+
     // Contador de palabras/caracteres, anclado a la derecha de la barra de estado.
     m_countLabel = new QLabel(this);
     m_countLabel->setAccessibleName(tr("Contador de palabras"));
@@ -340,6 +350,10 @@ void MainWindow::connectStack(EditorStack *stack)
     connect(stack, &EditorStack::cursorMoved, this, [this, stack] {
         if (stack == m_stack)
             updateLineColumn();
+    });
+    connect(stack, &EditorStack::problemChanged, this, [this, stack] {
+        if (stack == m_stack)
+            updateProblem();
     });
     connect(stack, &EditorStack::loadFailed, this, [this](const QString &path) {
         if (m_recentFiles)
@@ -522,6 +536,24 @@ void MainWindow::updateLineColumn()
     m_lineColLabel->setText(tr("Ln %1, Col %2")
                                 .arg(cursor.blockNumber() + 1)
                                 .arg(cursor.positionInBlock() + 1));
+}
+
+void MainWindow::updateProblem()
+{
+    if (!m_problemButton)
+        return;
+    const QString problem = m_stack->problemText();
+    m_problemButton->setVisible(!problem.isEmpty());
+    constexpr int kMaxShown = 80;
+    QString shown = problem.left(kMaxShown);
+    if (shown.size() < problem.size())
+        shown += QChar(0x2026);
+    shown.replace(QLatin1Char('&'), QLatin1String("&&"));
+    m_problemButton->setText(QStringLiteral("⚠ ") + shown);
+    m_problemButton->setAccessibleName(problem);
+    // La etiqueta <a> del mensaje no es formato.
+    m_problemButton->setToolTip(QStringLiteral("<p>%1</p>").arg(
+        tr("%1. Pulsa para ir ahí.").arg(problem).toHtmlEscaped()));
 }
 
 void MainWindow::showDocumentStatistics()
@@ -722,6 +754,7 @@ void MainWindow::setActiveStack(EditorStack *stack)
                        .arg(file.isEmpty() ? tr("Sin título") : QFileInfo(file).fileName()));
     updateWordCount();
     updateLineColumn();
+    updateProblem();
 }
 
 void MainWindow::newTab()

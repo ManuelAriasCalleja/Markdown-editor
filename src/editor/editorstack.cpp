@@ -34,7 +34,8 @@
 #include "focuseditor.h"
 #include "formatcontroller.h"
 #include "formulacontroller.h"
-#include "htmlhighlighter.h"
+#include "datacheck.h"
+#include "sourcehighlighter.h"
 #include "htmlpreview.h"
 #include "insertcontroller.h"
 #include "linehighlight.h"
@@ -196,15 +197,15 @@ EditorStack::EditorStack(FindReplaceBar *findBar, OutlinePanel *outline,
         // Solo la prosa literal se corrige; la fuente de un Markdown no lleva resaltador.
         m_literalHighlighter->setDocument(
             format.literal && format.prose ? m_split->sourceEditor()->document() : nullptr);
-        m_htmlHighlighter->setDocument(
-            format.webPage ? m_split->sourceEditor()->document() : nullptr);
-        m_split->setWebPage(format.webPage);
+        m_sourceHighlighter->attach(m_split->sourceEditor()->document(), format.syntax);
+        m_split->setPreviewable(format.preview != mdformat::Preview::None, format.webPage);
+        checkSyntax();  // retira el error del documento anterior
     });
-    m_htmlHighlighter = new HtmlHighlighter(this);
-    m_htmlHighlighter->setSyntaxColors(mdtheme::specFor(m_theme->currentTheme()).syntax);
-    connect(m_theme, &ThemeController::themeChanged, m_htmlHighlighter,
+    m_sourceHighlighter = new SourceHighlighter(this);
+    m_sourceHighlighter->setSyntaxColors(mdtheme::specFor(m_theme->currentTheme()).syntax);
+    connect(m_theme, &ThemeController::themeChanged, m_sourceHighlighter,
             [this](mdtheme::ThemeId id) {
-        m_htmlHighlighter->setSyntaxColors(mdtheme::specFor(id).syntax);
+        m_sourceHighlighter->setSyntaxColors(mdtheme::specFor(id).syntax);
     });
     m_literalHighlighter = new LiteralHighlighter(this);
     m_spell->setLiteralEditor(m_split->sourceEditor(), m_literalHighlighter);
@@ -217,7 +218,20 @@ EditorStack::EditorStack(FindReplaceBar *findBar, OutlinePanel *outline,
     layout->setSpacing(0);
     layout->addWidget(m_tableBar);
 
-    // Vista previa de las páginas web, a la derecha de su código.
+    // El JSON y el XML se comprueban en cada pausa al escribir.
+    m_checkTimer = new QTimer(this);
+    m_checkTimer->setSingleShot(true);
+    m_checkTimer->setInterval(400);
+    connect(m_checkTimer, &QTimer::timeout, this, &EditorStack::checkSyntax);
+    // Con m_documentIo de contexto: al cerrar la pestaña, el resaltador que se suelta emite
+    // un último textChanged cuando ese objeto ya no existe.
+    connect(m_split->sourceEditor(), &QTextEdit::textChanged, m_documentIo, [this] {
+        if (m_documentIo->format().check != mdformat::Check::None)
+            m_checkTimer->start();
+    });
+    connect(m_documentIo, &DocumentIo::documentLoaded, this, &EditorStack::checkSyntax);
+
+    // Vista previa de las páginas web y los dibujos, a la derecha de su código.
     m_preview = new HtmlPreview(this);
     m_previewSplitter = new QSplitter(Qt::Horizontal, this);
     m_previewSplitter->addWidget(m_split->splitView());
@@ -234,7 +248,10 @@ EditorStack::EditorStack(FindReplaceBar *findBar, OutlinePanel *outline,
         if (!m_preview->isHidden())
             m_previewTimer->start();
     });
-    connect(m_documentIo, &DocumentIo::documentLoaded, this, &EditorStack::refreshPreview);
+    connect(m_documentIo, &DocumentIo::documentLoaded, this, [this] {
+        m_preview->clear();  // que no quede el dibujo del documento anterior
+        refreshPreview();
+    });
     connect(m_split, &SplitViewController::previewShownChanged, this,
             &EditorStack::setPreviewShown);
     connect(m_preview, &HtmlPreview::linkActivated, this, &EditorStack::previewLinkActivated);
@@ -356,7 +373,7 @@ void EditorStack::setPreviewShown(bool shown)
         refreshPreview();
     } else {
         m_previewTimer->stop();
-        m_preview->setContent(QString(), QUrl());  // no retener la página ni sus imágenes
+        m_preview->clear();  // no retener la página ni sus imágenes
     }
 }
 
@@ -369,13 +386,81 @@ void EditorStack::refreshPreview()
     spent.start();
     const QString file = m_documentIo->currentFile();
     m_preview->setFont(m_editor->font());  // sigue al zoom
-    m_preview->setContent(m_documentIo->literalText(),
-                          file.isEmpty() ? QUrl()
-                                         : QUrl::fromLocalFile(QFileInfo(file).absolutePath()
-                                                               + QLatin1Char('/')));
+    if (m_documentIo->format().preview == mdformat::Preview::Image)
+        m_preview->setSvg(m_documentIo->literalText());
+    else
+        m_preview->setContent(m_documentIo->literalText(),
+                              file.isEmpty()
+                                  ? QUrl()
+                                  : QUrl::fromLocalFile(QFileInfo(file).absolutePath()
+                                                        + QLatin1Char('/')));
     // Una página grande tarda en dibujarse: se espera a una pausa más larga, para no
     // frenar a quien escribe.
     m_previewTimer->setInterval(int(qBound(qint64(300), spent.elapsed() * 4, qint64(3000))));
+}
+
+void EditorStack::checkSyntax()
+{
+    m_checkTimer->stop();
+    QElapsedTimer spent;
+    spent.start();
+    const mdformat::Format &format = m_documentIo->format();
+    const auto problem = format.literal ? mdcheck::check(m_documentIo->literalText(), format.check)
+                                        : std::nullopt;
+    // Como la vista previa: con un archivo enorme se espera a una pausa más larga.
+    m_checkTimer->setInterval(int(qBound(qint64(400), spent.elapsed() * 4, qint64(3000))));
+    if (!problem && m_problem.isEmpty())
+        return;
+
+    m_problem = problem ? problem->message : QString();
+    m_problemAt = QTextCursor();
+    if (problem) {
+        QTextDocument *doc = m_split->sourceEditor()->document();
+        const int last = doc->characterCount() - 1;
+        // Un salto de línea no se puede subrayar: se retrocede hasta lo último escrito.
+        int at = qBound(0, problem->position, qMax(0, last - 1));
+        while (at > 0 && doc->characterAt(at).isSpace())
+            --at;
+        m_problemAt = QTextCursor(doc);
+        m_problemAt.setPosition(at);
+        m_problemAt.setPosition(qMin(at + 1, last), QTextCursor::KeepAnchor);
+    }
+    rebuildExtraSelections(m_split->sourceEditor());
+    emit problemChanged();
+}
+
+QString EditorStack::problemText() const
+{
+    if (m_problem.isEmpty())
+        return QString();
+    const QTextBlock block =
+        m_split->sourceEditor()->document()->findBlock(m_problemAt.selectionStart());
+    return tr("Línea %1: %2").arg(QString::number(block.blockNumber() + 1), m_problem);
+}
+
+void EditorStack::goToProblem()
+{
+    if (m_problem.isEmpty())
+        return;
+    FocusEditor *editor = m_split->sourceEditor();
+    QTextCursor cursor = m_problemAt;
+    cursor.setPosition(cursor.selectionStart());
+    editor->setTextCursor(cursor);
+    editor->ensureCursorVisible();
+    editor->setFocus();
+}
+
+QList<QTextEdit::ExtraSelection> EditorStack::problemSelections(QTextEdit *ed) const
+{
+    if (m_problem.isEmpty() || ed != m_split->sourceEditor() || !m_problemAt.hasSelection())
+        return {};
+    QTextEdit::ExtraSelection sel;
+    sel.cursor = m_problemAt;
+    sel.format.setUnderlineStyle(QTextCharFormat::WaveUnderline);
+    sel.format.setUnderlineColor(QColor(0xe0, 0x40, 0x40));
+    // El subrayado de un solo signo (una coma) casi no se ve.
+    sel.format.setBackground(QColor(0xe0, 0x40, 0x40, 0x50));
+    return {sel};
 }
 
 void EditorStack::openInBrowser()
@@ -384,7 +469,8 @@ void EditorStack::openInBrowser()
         && !m_file->maybeSave())
         return;
     // Pudo guardarse como otra cosa (.txt), que no es para el navegador.
-    const QString file = m_documentIo->format().webPage ? m_documentIo->currentFile() : QString();
+    const QString file = m_documentIo->format().preview != mdformat::Preview::None
+                             ? m_documentIo->currentFile() : QString();
     if (!file.isEmpty() && !mdbrowser::open(file))
         emit statusMessage(tr("No se pudo abrir el navegador."), 5000);
 }
@@ -722,6 +808,7 @@ void EditorStack::rebuildExtraSelections(QTextEdit *ed)
     selections += currentLineSelections(ed);
     selections += matchSelections(ed);
     selections += focusDimSelections(ed);
+    selections += problemSelections(ed);
     ed->setExtraSelections(selections);
 }
 

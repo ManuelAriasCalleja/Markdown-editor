@@ -66,6 +66,14 @@ serialized back to plain Markdown.
   simplified: basic HTML and CSS, without JavaScript or Internet content. **Open in
   browser** shows the real page, as it is saved. Exporting or printing outputs the page, not
   its code.
+- **Data and configuration**: `.json`, `.xml` (also `.xsd` and `.xsl`), `.dtd`, `.css`,
+  `.yaml`, `.toml`, `.ini` and `.conf` files are edited as code, with colours, and saved as
+  they are. In JSON and XML the first error is reported as you type: it is marked in the text
+  and the status bar gives the line and the reason; click it to go there. In YAML, indent
+  with spaces: tabs are not allowed.
+- **SVG drawings**: `.svg` files are edited as XML, next to the drawing. The preview is
+  simplified (no animations or images from other files); **Open in browser** shows it as it
+  really is.
 - You can also **drag and drop** a file onto the window to open it.
 
 ### Tabs (multiple documents)

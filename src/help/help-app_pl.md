@@ -67,6 +67,14 @@ serializowany do czystego Markdown.
   Podgląd jest uproszczony: podstawowy HTML i CSS, bez JavaScriptu i treści z Internetu.
   **Otwórz w przeglądarce** pokazuje prawdziwą, zapisaną stronę. Eksport i druk dają stronę,
   a nie jej kod.
+- **Dane i konfiguracja**: pliki `.json`, `.xml` (także `.xsd` i `.xsl`), `.dtd`, `.css`,
+  `.yaml`, `.toml`, `.ini` i `.conf` edytuje się jako kolorowany kod i zapisuje bez zmian. W
+  JSON i XML podczas pisania zgłaszany jest pierwszy błąd: jest zaznaczony w tekście, a pasek
+  stanu podaje wiersz i przyczynę; kliknij, aby tam przejść. W YAML używaj spacji do wcięć:
+  tabulatory są niedozwolone.
+- **Rysunki SVG**: pliki `.svg` edytuje się jako XML, obok rysunku. Podgląd jest uproszczony
+  (bez animacji i obrazów z innych plików); **Otwórz w przeglądarce** pokazuje rysunek taki,
+  jaki jest.
 - Plik możesz też **przeciągnąć i upuścić** na okno, aby go otworzyć.
 
 ### Karty (wiele dokumentów)

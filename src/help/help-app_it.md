@@ -68,6 +68,14 @@ il documento viene serializzato di nuovo in Markdown puro.
   mostra). L'anteprima è semplificata: HTML e CSS di base, senza JavaScript né contenuti da
   Internet. **Apri nel browser** mostra la pagina vera, così com'è salvata. Esportando o
   stampando si ottiene la pagina, non il suo codice.
+- **Dati e configurazione**: i file `.json`, `.xml` (anche `.xsd` e `.xsl`), `.dtd`, `.css`,
+  `.yaml`, `.toml`, `.ini` e `.conf` si modificano come codice colorato e si salvano così come
+  sono. In JSON e XML il primo errore viene segnalato mentre scrivi: è evidenziato nel testo e
+  la barra di stato indica la riga e il motivo; fai clic per andarci. In YAML usa spazi per il
+  rientro: le tabulazioni non sono ammesse.
+- **Disegni SVG**: i file `.svg` si modificano come XML, accanto al disegno. L'anteprima è
+  semplificata (senza animazioni né immagini di altri file); **Apri nel browser** lo mostra
+  com'è davvero.
 - Puoi anche **trascinare e rilasciare** un file sulla finestra per aprirlo.
 
 ### Schede (più documenti)

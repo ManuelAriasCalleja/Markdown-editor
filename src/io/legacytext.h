@@ -10,6 +10,8 @@
 
 #include <utility>
 
+#include "docformat.h"
+
 /// \brief Qué codificaciones antiguas podría tener un archivo que no es UTF-8, y su
 /// conversión (lógica pura). Ninguna se puede saber con certeza mirando los bytes: los
 /// mismos valen para varias. Por eso se proponen candidatas y decide el usuario viendo
@@ -35,15 +37,19 @@ QString decode(const QByteArray &bytes, const QString &encoding, bool *ok = null
 /// codificación equivocada.
 QString sample(const QString &text);
 
-/// \brief Codificación que declara una página HTML (`<meta charset>`), o "".
-QString declaredCharset(const QByteArray &html);
-/// \brief La página con esa declaración cambiada a UTF-8: si se dejara la antigua, el
-/// navegador leería mal el archivo ya convertido.
-QString withUtf8Charset(const QString &html);
+/// \brief Codificación que declara el propio archivo en el sitio que dice `where`
+/// (`<meta charset>`, `<?xml encoding>`, `@charset`), o "".
+QString declaredCharset(const QByteArray &bytes,
+                        mdformat::Charset where = mdformat::Charset::Html);
+/// \brief El texto con esa declaración cambiada a UTF-8: si se dejara la antigua, el
+/// navegador (o cualquier lector de XML) leería mal el archivo ya convertido.
+QString withUtf8Charset(const QString &text,
+                        mdformat::Charset where = mdformat::Charset::Html);
 
-/// \brief Dónde declara la página una codificación que no es UTF-8 (posición y longitud
+/// \brief Dónde declara el texto una codificación que no es UTF-8 (posición y longitud
 /// del nombre), de atrás adelante para poder sustituirlas en ese orden.
-QList<std::pair<qsizetype, qsizetype>> foreignCharsets(const QString &html);
+QList<std::pair<qsizetype, qsizetype>> foreignCharsets(
+    const QString &text, mdformat::Charset where = mdformat::Charset::Html);
 
 }  // namespace mdlegacy
 

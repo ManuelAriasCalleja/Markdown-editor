@@ -27,6 +27,7 @@ class QMenu;
 class QMimeData;
 class QObject;
 class QLabel;
+class QPushButton;
 class QToolBar;
 class QTimer;
 class EditorStack;
@@ -254,6 +255,7 @@ private slots:
 
     // Actualiza el indicador de línea y columna del cursor (barra de estado).
     void updateLineColumn();
+    void updateProblem();
 
     // Muestra un mensaje en la barra de estado y, además, lo anuncia a los lectores
     // de pantalla (que no leen la barra de estado por sí sola). Punto único por el
@@ -484,6 +486,7 @@ private:
     FindReplaceBar *m_findBar = nullptr;        // barra de buscar/reemplazar (abajo)
     RecentFilesManager *m_recentFiles = nullptr;  // gestor de "Abrir recientes"
     QLabel *m_countLabel = nullptr;             // contador en la barra de estado
+    QPushButton *m_problemButton = nullptr;     // error de JSON o XML, con enlace a él
     QLabel *m_lineColLabel = nullptr;           // indicador Ln/Col en la barra de estado
 };
 

@@ -68,6 +68,14 @@ documento é serializado de volta para Markdown puro.
   visualização é simplificada: HTML e CSS básicos, sem JavaScript nem conteúdo da Internet.
   **Abrir no navegador** mostra a página real, tal como está salva. Ao exportar ou imprimir
   sai a página, não o seu código.
+- **Dados e configuração**: os `.json`, `.xml` (também `.xsd` e `.xsl`), `.dtd`, `.css`,
+  `.yaml`, `.toml`, `.ini` e `.conf` são editados como código colorido e salvos tal como
+  estão. Em JSON e XML, o primeiro erro é avisado enquanto você escreve: fica marcado no texto
+  e a barra de status diz a linha e o motivo; clique para ir até lá. Em YAML, recue com
+  espaços: não são aceitas tabulações.
+- **Desenhos SVG**: os `.svg` são editados como XML, ao lado do desenho. A visualização é
+  simplificada (sem animações nem imagens de outros arquivos); **Abrir no navegador** mostra-o
+  tal como é.
 - Também pode **arrastar e largar** um arquivo sobre a janela para o abrir.
 
 ### Abas (vários documentos)

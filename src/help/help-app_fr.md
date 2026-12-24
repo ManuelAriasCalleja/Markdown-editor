@@ -71,6 +71,14 @@ document est sérialisé de nouveau en Markdown pur.
   L'aperçu est simplifié : HTML et CSS de base, sans JavaScript ni contenu d'Internet.
   **Ouvrir dans le navigateur** montre la vraie page, telle qu'elle est enregistrée.
   L'exportation et l'impression produisent la page, pas son code.
+- **Données et configuration** : les `.json`, `.xml` (ainsi que `.xsd` et `.xsl`), `.dtd`,
+  `.css`, `.yaml`, `.toml`, `.ini` et `.conf` se modifient sous forme de code coloré et sont
+  enregistrés tels quels. En JSON et XML, la première erreur est signalée pendant la saisie :
+  elle est marquée dans le texte et la barre d'état indique la ligne et la raison ; cliquez
+  dessus pour y aller. En YAML, indentez avec des espaces : les tabulations sont interdites.
+- **Dessins SVG** : les `.svg` se modifient comme du XML, à côté du dessin. L'aperçu est
+  simplifié (sans animations ni images d'autres fichiers) ; **Ouvrir dans le navigateur** le
+  montre tel qu'il est.
 - Vous pouvez aussi **glisser-déposer** un fichier sur la fenêtre pour l'ouvrir.
 
 ### Onglets (plusieurs documents)

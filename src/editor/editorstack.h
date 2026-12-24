@@ -4,6 +4,7 @@
 /// \file
 /// \brief Conjunto completo de un documento abierto (editor y sus colaboradores): la unidad por pestaña.
 
+#include <QTextCursor>
 #include <QWidget>
 #include <QColor>
 #include <QString>
@@ -18,7 +19,7 @@ class FocusEditor;
 class ImageObject;
 class CodeBlockHighlighter;
 class LiteralHighlighter;
-class HtmlHighlighter;
+class SourceHighlighter;
 class HtmlPreview;
 class QSplitter;
 class QTimer;
@@ -120,6 +121,11 @@ public:
     /// activarlo, centra ya el editor activo.
     void setTypewriterMode(bool on);
 
+    /// \brief Error del JSON o XML con su línea, para la barra de estado; vacío si no hay.
+    QString problemText() const;
+    /// \brief Lleva el cursor a ese error.
+    void goToProblem();
+
     /// Resaltado de la línea actual: pinta un fondo sutil a todo el ancho de la
     /// línea del cursor (presentación pura, capa del compositor de extraSelections).
     /// Lo activa/desactiva la ventana por ajuste.
@@ -169,6 +175,8 @@ public:
     void joinLines();
 
 signals:
+    /// \brief Apareció, cambió o se corrigió el error de JSON o XML (problemText()).
+    void problemChanged();
     /// Mensaje para la barra de estado de la ventana (texto, ms).
     void statusMessage(const QString &text, int timeout);
     /// El contenido difiere (o no) del guardado: la ventana marca el título.
@@ -216,6 +224,10 @@ private:
     // setExtraSelections que se pisaría con este. Capas actuales: atenuación del modo
     // foco. Recalcúlalo cuando cambie cualquier entrada de una capa (cursor, tema…).
     void rebuildExtraSelections(QTextEdit *ed);
+    // Capa del error de JSON o XML: un subrayado ondulado donde está.
+    QList<QTextEdit::ExtraSelection> problemSelections(QTextEdit *ed) const;
+    // Comprueba el texto (mdcheck) si su formato lo pide, y avisa si cambia el resultado.
+    void checkSyntax();
     // Capa del modo foco: atenúa todo `ed` salvo el párrafo del cursor (tramos de
     // `mdtypewriter`). Vacía si el modo está apagado.
     QList<QTextEdit::ExtraSelection> focusDimSelections(QTextEdit *ed) const;
@@ -252,8 +264,11 @@ private:
     ImageObject *m_imageObject = nullptr;  // handler que escala las imágenes al zoom (registrado en el doc)
     CodeBlockHighlighter *m_highlighter = nullptr;
     LiteralHighlighter *m_literalHighlighter = nullptr;  // documentos literales de prosa
-    HtmlHighlighter *m_htmlHighlighter = nullptr;        // páginas web
-    HtmlPreview *m_preview = nullptr;                    // ídem (oculta en lo demás)
+    SourceHighlighter *m_sourceHighlighter = nullptr;    // código: HTML, XML, JSON…
+    HtmlPreview *m_preview = nullptr;                    // páginas y dibujos
+    QTimer *m_checkTimer = nullptr;                      // debounce de la comprobación
+    QString m_problem;                                   // error del JSON o XML, o vacío
+    QTextCursor m_problemAt;                             // dónde; se mueve con las ediciones
     QSplitter *m_previewSplitter = nullptr;              // código | vista previa
     bool m_previewSized = false;                         // ya se repartió el ancho
     QTimer *m_previewTimer = nullptr;                    // debounce de la vista previa

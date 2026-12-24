@@ -85,7 +85,8 @@ final de este documento).
 - **RF-ARC-01 — Nuevo / Abrir / Guardar / Guardar como.** `Ctrl+N`, `Ctrl+O`,
   `Ctrl+S`, `Ctrl+Shift+S`. Se guarda en UTF-8.
 - **RF-ARC-02 — Filtros de apertura.** `*.md`, `*.markdown`, `*.mdown`, `*.mkd`, `*.txt`,
-  `*.html`, `*.htm`.
+  `*.html`, `*.htm`, `*.xhtml`, `*.svg`, `*.xml`, `*.xsd`, `*.xsl`, `*.xslt`, `*.dtd`,
+  `*.json`, `*.css`, `*.yaml`, `*.yml`, `*.toml`, `*.ini`, `*.conf`, `*.cfg`.
 - **RF-ARC-02b — Texto plano.** Un `.txt` en UTF-8 o ASCII se edita como texto literal y
   se guarda idéntico salvo lo editado (espacios, saltos, BOM y tipo de final de línea);
   si mezcla finales de línea, se avisa y se unifican al guardar. Las vistas y órdenes de Markdown no están disponibles.
@@ -99,6 +100,12 @@ final de este documento).
   resaltado y vista previa de solo lectura (visor de Qt, sin JavaScript ni red), que se
   oculta con *Vista dividida*. *Ver → Abrir en el navegador* abre el archivo guardado. Se
   exporta e imprime la página renderizada; *Exportar a HTML* no está disponible.
+- **RF-ARC-02e — Datos y configuración.** JSON, XML, DTD, CSS, YAML, TOML e INI se editan
+  como texto literal con resaltado. En JSON, XML, SVG y XHTML se señala el primer error
+  mientras se escribe, con su línea y motivo en la barra de estado; al pulsarlo se va a él.
+  Al convertir a UTF-8 se actualiza la codificación que declara el propio archivo (XML, DTD, CSS).
+- **RF-ARC-02f — Dibujos SVG.** Como XML, con vista previa del dibujo que no lee otros
+  archivos ni sale a la red, y que rechaza los dibujos desmesurados en vez de bloquearse.
 - **RF-ARC-03 — Confirmación de cambios sin guardar** antes de cerrar o descartar un
   documento.
 - **RF-ARC-04 — Abrir arrastrando y soltando** un archivo sobre la ventana. Si ya
@@ -646,12 +653,14 @@ final de este documento).
 
 - [ ] Nuevo / Abrir / Guardar / Guardar como (atajos) funcionan; se guarda en UTF-8. _(RF-ARC-01)_
 - [ ] El diálogo de apertura filtra `*.md`, `*.markdown`, `*.mdown`, `*.mkd`, `*.txt`,
-      `*.html`, `*.htm`. _(RF-ARC-02)_
+      `*.html`, `*.svg`, `*.xml`, `*.json`, `*.yaml`… _(RF-ARC-02)_
 - [ ] Abrir un `.txt` y guardarlo sin editar lo deja idéntico byte a byte. _(RF-ARC-02b)_
 - [ ] Un `.txt` en Windows-1252 o MS-DOS ofrece convertirse y, al guardar, queda en UTF-8
       con sus acentos; cancelar no lo toca. _(RF-ARC-02c)_
 - [ ] Un `.html` muestra su vista previa, que sigue a lo que se escribe, y se abre en el
       navegador. _(RF-ARC-02d)_
+- [ ] Un `.json` con una coma de más la señala, y la barra de estado lleva a ella. _(RF-ARC-02e)_
+- [ ] Un `.svg` muestra su dibujo, que sigue a lo que se escribe. _(RF-ARC-02f)_
 - [ ] Cerrar/descartar con cambios sin guardar **pide confirmación**. _(RF-ARC-03)_
 - [ ] Arrastrar y soltar un `.md` sobre la ventana lo abre; si ya estaba abierto,
       salta a su pestaña. _(RF-ARC-04)_

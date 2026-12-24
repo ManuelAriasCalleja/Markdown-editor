@@ -68,6 +68,14 @@ serializa de vuelta a Markdown puro.
   muestra). Es una vista simplificada: HTML y CSS básicos, sin JavaScript ni contenido de
   Internet. **Abrir en el navegador** muestra la página de verdad, tal como está guardada.
   Al exportar o imprimir sale la página, no su código.
+- **Datos y configuración**: los `.json`, `.xml` (también `.xsd` y `.xsl`), `.dtd`, `.css`,
+  `.yaml`, `.toml`, `.ini` y `.conf` se editan como código, con colores, y se guardan tal
+  cual. En JSON y XML se avisa mientras escribes del primer error que haya: queda señalado
+  en el texto y la barra de estado dice la línea y el motivo; púlsalo para ir ahí. En YAML,
+  sangra con espacios: no admite tabuladores.
+- **Dibujos SVG**: los `.svg` se editan como XML, con el dibujo al lado. La vista previa es
+  simplificada (sin animaciones ni imágenes de otros archivos); **Abrir en el navegador** lo
+  muestra tal como es.
 - También puedes **arrastrar y soltar** un archivo sobre la ventana para
   abrirlo.
 

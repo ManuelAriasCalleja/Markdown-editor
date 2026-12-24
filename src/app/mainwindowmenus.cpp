@@ -105,7 +105,7 @@ void MainWindow::configureStack(EditorStack *stack)
     stack->split()->setModeActions(m_sourceModeAction, m_splitAction);
     stack->split()->setWysiwygActions(m_wysiwygActions);
     stack->split()->setMarkdownActions(m_markdownActions);
-    stack->split()->setWebPageActions({m_browserAction}, {m_exportHtmlAction});
+    stack->split()->setPreviewActions({m_browserAction}, {m_exportHtmlAction});
     stack->format()->setActions(m_formatActions);
     stack->table()->setActions(m_tableActions);
     stack->table()->updateActions();  // estado inicial (sin tabla bajo el cursor)
@@ -791,7 +791,7 @@ void MainWindow::createViewMenu()
     connect(m_splitAction, &QAction::toggled, this, [this](bool on) { m_stack->split()->toggleSplitView(on); });
 
     m_browserAction = viewMenu->addAction(tr("Abrir en el navegador"));
-    m_browserAction->setToolTip(tr("Abre la página HTML en tu navegador, tal como es"));
+    m_browserAction->setToolTip(tr("Abre la página o el dibujo en tu navegador, tal como es"));
     connect(m_browserAction, &QAction::triggered, this, [this] { m_stack->openInBrowser(); });
 
     m_distractionAction = viewMenu->addAction(tr("Sin distracciones"));

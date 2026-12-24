@@ -56,7 +56,9 @@ void TestDocFormat::extensionsBelongToOneFormat()
 
 void TestDocFormat::patternsCoverEveryFormat()
 {
-    QCOMPARE(mdformat::allPatterns(), QStringLiteral("*.md *.markdown *.mdown *.mkd *.txt *.html *.htm"));
+    const QStringList globs = mdformat::allPatterns().split(QLatin1Char(' '));
+    for (const char *glob : {"*.md", "*.txt", "*.htm", "*.svg", "*.xsl", "*.dtd", "*.json", "*.yml", "*.ini"})
+        QVERIFY2(globs.contains(QLatin1String(glob)), glob);
     QVERIFY(mdformat::isKnown(QStringLiteral("a.TXT")));
     QVERIFY(!mdformat::isKnown(QStringLiteral("a.java")));
     QVERIFY(!mdformat::isKnown(QStringLiteral("README")));

@@ -7,6 +7,19 @@ y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### Añadido
+- **Edición de JSON, XML (`.xml`, `.xsd`, `.xsl`), DTD, CSS, YAML, TOML e INI**, con colores
+  y guardados tal cual.
+- **Aviso de errores en JSON y XML** mientras se escribe: el sitio queda señalado y la barra
+  de estado dice la línea y el motivo; al pulsarla se va a él.
+- **Edición de dibujos SVG** con vista previa. No lee otros archivos ni sale a la red.
+- **XHTML**, como las páginas HTML y con aviso de errores.
+
+### Corregido
+- **Al convertir a UTF-8 un XML, una DTD o un CSS antiguos** se actualiza la codificación que
+  declaran; si no, otros programas los leerían mal.
+- **Abrir un HTML comprimido en una sola línea** ya no se atasca al colorearlo.
+
 ## [2.11.0] — 2026-12-24
 
 El editor abre más que Markdown: texto plano, páginas HTML con vista previa y archivos

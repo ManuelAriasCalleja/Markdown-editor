@@ -122,14 +122,26 @@ QString preferredFor(const QString &language)
     return kWestern;
 }
 
-// `<meta charset="x">`, `<meta … content="text/html; charset=x">` y `<?xml encoding="x"?>`.
-const QRegularExpression &charsetPattern()
+// El nombre es siempre el segundo grupo. HTML: `<meta charset="x">`, `<meta …
+// content="text/html; charset=x">` y `<?xml encoding="x"?>`. En XML solo vale esta última:
+// un `<meta>` ahí es contenido (la página que genera una hoja XSLT).
+const QRegularExpression &charsetPattern(mdformat::Charset where)
 {
-    static const QRegularExpression re(
+    static const QRegularExpression html(
         QStringLiteral("(<meta\\b[^>]*?\\bcharset\\s*=\\s*[\"']?\\s*"
                        "|\\A\\s*<\\?xml\\b[^>]*?\\bencoding\\s*=\\s*[\"'])([\\w.:-]+)"),
         QRegularExpression::CaseInsensitiveOption);
-    return re;
+    static const QRegularExpression xml(QStringLiteral(
+        "(\\A\\s*<\\?xml\\b[^>]*?\\bencoding\\s*=\\s*[\"'])([\\w.:-]+)"));
+    static const QRegularExpression css(QStringLiteral("(\\A@charset \")([\\w.:-]+)(?=\";)"));
+    static const QRegularExpression none(QStringLiteral("(?!)"));
+    switch (where) {
+    case mdformat::Charset::Html: return html;
+    case mdformat::Charset::Xml: return xml;
+    case mdformat::Charset::Css: return css;
+    case mdformat::Charset::None: break;
+    }
+    return none;
 }
 
 // Hasta dónde puede estar la declaración: la cabecera, que a veces empieza por un script
@@ -235,18 +247,19 @@ QString sample(const QString &text)
     return lines.join(QLatin1Char('\n'));
 }
 
-QString declaredCharset(const QByteArray &html)
+QString declaredCharset(const QByteArray &bytes, mdformat::Charset where)
 {
-    const QString text = QString::fromLatin1(html);
-    const QRegularExpressionMatch m = charsetPattern().match(text.left(headLength(text)));
+    const QString text = QString::fromLatin1(bytes);
+    const QRegularExpressionMatch m = charsetPattern(where).match(text.left(headLength(text)));
     return m.hasMatch() ? m.captured(2) : QString();
 }
 
-QList<std::pair<qsizetype, qsizetype>> foreignCharsets(const QString &html)
+QList<std::pair<qsizetype, qsizetype>> foreignCharsets(const QString &text,
+                                                       mdformat::Charset where)
 {
     QList<std::pair<qsizetype, qsizetype>> spans;
     QRegularExpressionMatchIterator it =
-        charsetPattern().globalMatch(html.left(headLength(html)));
+        charsetPattern(where).globalMatch(text.left(headLength(text)));
     while (it.hasNext()) {
         const QRegularExpressionMatch m = it.next();
         const QString name = m.captured(2).toLower();
@@ -256,10 +269,10 @@ QList<std::pair<qsizetype, qsizetype>> foreignCharsets(const QString &html)
     return spans;
 }
 
-QString withUtf8Charset(const QString &html)
+QString withUtf8Charset(const QString &text, mdformat::Charset where)
 {
-    QString out = html;
-    const auto spans = foreignCharsets(html);
+    QString out = text;
+    const auto spans = foreignCharsets(text, where);
     for (const auto &[start, length] : spans)
         out.replace(start, length, QStringLiteral("utf-8"));
     return out;

@@ -116,6 +116,9 @@ Privacy & Security* and click **Open anyway**.
   they are opened.
 - **HTML pages** (`.html`): highlighted source with a live, simplified preview next to it
   (no JavaScript, no network), and a button to open the real page in your browser.
+- **JSON, XML, DTD, CSS, YAML, TOML and INI files**: highlighted source, saved as is. JSON and
+  XML errors are pointed out as you type, with the line and the reason.
+- **SVG drawings** (`.svg`): highlighted source with a live preview of the drawing.
 - **Clean round-trip**: what you open is what you save. Aligned tables, quotes,
   nested lists, task lists, footnotes, code blocks with syntax highlighting,
   `==highlight==` and `^super^` / `~sub~` script.

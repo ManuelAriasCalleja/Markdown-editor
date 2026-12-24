@@ -124,8 +124,8 @@ bool FileController::loadFromDisk(const QString &path, const QString &title,
         QString language = AppSettings::language();
         if (language.isEmpty())
             language = QLocale::system().name();
-        const QString declared = mdformat::forPath(path).webPage
-                                     ? mdlegacy::declaredCharset(bytes) : QString();
+        const QString declared =
+            mdlegacy::declaredCharset(bytes, mdformat::forPath(path).charset);
         const QList<mdlegacy::Encoding> encodings =
             mdlegacy::candidates(bytes, language, declared);
         if (!encodings.isEmpty()) {
@@ -177,11 +177,11 @@ bool FileController::saveAs()
     QStringList filters;
     if (!current.extensions.isEmpty())
         filters << filterFor(current);
-    // Un texto (no una página web, que son etiquetas) se puede convertir en Markdown
+    // Un texto (no una página web ni un JSON, que no son prosa) se puede convertir en Markdown
     // con solo cambiarle la extensión. Al
     // revés no se ofrece: quien quiere el texto SIN las marcas tiene Exportar.
     const mdformat::Format &markdown = mdformat::byId(mdformat::Id::Markdown);
-    if (current.literal && !current.webPage)
+    if (current.literal && current.syntax == mdformat::Syntax::None)
         filters << filterFor(markdown);
     // Un archivo de otra extensión (.java) no se vería con ninguno de los filtros.
     const QString everything =

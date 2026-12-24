@@ -64,11 +64,11 @@ public:
     /// \brief Fija las acciones que solo tienen sentido en un documento Markdown (valen
     /// en WYSIWYG y en fuente, pero no en un documento literal).
     void setMarkdownActions(const QList<QAction *> &actions) { m_markdownActions = actions; }
-    /// \brief Fija las acciones propias de una página web y las que no valen para ella.
-    void setWebPageActions(const QList<QAction *> &only, const QList<QAction *> &never)
+    /// \brief Fija las acciones que piden vista previa y las que no valen en una página web.
+    void setPreviewActions(const QList<QAction *> &previewOnly, const QList<QAction *> &webNever)
     {
-        m_webOnlyActions = only;
-        m_webNeverActions = never;
+        m_previewOnlyActions = previewOnly;
+        m_webNeverActions = webNever;
     }
     /// Renderiza un cuerpo Markdown en el documento WYSIWYG dejándolo plenamente al
     /// día (MainWindow::setBodyMarkdown). Es el único punto de re-render.
@@ -82,9 +82,10 @@ public:
     /// demás cuenta como modo fuente (sourceMode() es cierto), pero no se puede salir
     /// de él con los conmutadores de vista: lo decide el formato del archivo.
     void setLiteral(bool on);
-    /// \brief El documento literal es (o deja de ser) una página web: «Vista dividida»
-    /// pasa a mostrar su vista previa, que aparece abierta. Va después de setLiteral().
-    void setWebPage(bool on);
+    /// \brief El documento literal tiene (o deja de tener) vista previa: «Vista dividida»
+    /// pasa a mostrarla, y aparece abierta. Va después de setLiteral().
+    /// \param webPage además es una página web.
+    void setPreviewable(bool on, bool webPage);
     /// \brief ¿Hay un segundo panel a la vista (la vista dividida o la vista previa)?
     bool hasSidePanel() const { return m_splitMode || m_previewShown; }
     /// \brief ¿El documento es literal (texto plano)?
@@ -133,7 +134,7 @@ signals:
     void formatActionsShouldUpdate();
     /// \brief El documento se modificó (escritura en el panel de fuente).
     void documentModified();
-    /// \brief Hay que mostrar u ocultar la vista previa de la página web.
+    /// \brief Hay que mostrar u ocultar la vista previa.
     void previewShownChanged(bool shown);
 
 private:
@@ -158,12 +159,13 @@ private:
     QAction *m_splitAction = nullptr;
     QList<QAction *> m_wysiwygActions;
     QList<QAction *> m_markdownActions;
-    QList<QAction *> m_webOnlyActions;
+    QList<QAction *> m_previewOnlyActions;
     QList<QAction *> m_webNeverActions;
     std::function<void(const QString &)> m_renderBody;
 
     bool m_literal = false;                 // documento de texto plano (implica m_sourceMode)
-    bool m_webPage = false;                 // literal con vista previa
+    bool m_previewable = false;             // literal con vista previa
+    bool m_webPage = false;
     bool m_previewShown = false;
     bool m_sourceMode = false;              // fuente a pantalla completa
     bool m_splitMode = false;               // WYSIWYG + fuente lado a lado

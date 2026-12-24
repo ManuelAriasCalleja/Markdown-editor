@@ -71,6 +71,14 @@ document weer naar pure Markdown geserialiseerd.
   of toont het). Het voorbeeld is vereenvoudigd: eenvoudige HTML en CSS, zonder JavaScript of
   inhoud van internet. **Openen in browser** toont de echte pagina, zoals ze is opgeslagen.
   Bij exporteren of afdrukken krijg je de pagina, niet de code.
+- **Gegevens en configuratie**: `.json`-, `.xml`- (ook `.xsd` en `.xsl`), `.dtd`-, `.css`-,
+  `.yaml`-, `.toml`-, `.ini`- en `.conf`-bestanden bewerk je als gekleurde code en worden
+  ongewijzigd opgeslagen. In JSON en XML wordt de eerste fout tijdens het typen gemeld: ze is
+  in de tekst gemarkeerd en de statusbalk geeft de regel en de reden; klik erop om erheen te
+  gaan. Laat in YAML inspringen met spaties: tabs zijn niet toegestaan.
+- **SVG-tekeningen**: `.svg`-bestanden bewerk je als XML, naast de tekening. Het voorbeeld is
+  vereenvoudigd (zonder animaties of afbeeldingen uit andere bestanden); **Openen in browser**
+  toont de tekening zoals ze echt is.
 - Je kunt ook een bestand op het venster **slepen en neerzetten** om het te
   openen.
 

@@ -72,6 +72,14 @@ Speichern wird das Dokument wieder als reines Markdown serialisiert.
   und CSS, ohne JavaScript und ohne Inhalte aus dem Internet. **Im Browser öffnen** zeigt die
   echte, gespeicherte Seite. Beim Exportieren oder Drucken wird die Seite ausgegeben, nicht
   ihr Quelltext.
+- **Daten und Konfiguration**: `.json`, `.xml` (auch `.xsd` und `.xsl`), `.dtd`, `.css`,
+  `.yaml`, `.toml`, `.ini` und `.conf` werden als farbig hervorgehobener Quelltext bearbeitet
+  und unverändert gespeichert. Bei JSON und XML wird beim Tippen der erste Fehler gemeldet:
+  Er ist im Text markiert, und die Statusleiste nennt Zeile und Grund; ein Klick darauf führt
+  dorthin. In YAML mit Leerzeichen einrücken: Tabulatoren sind nicht erlaubt.
+- **SVG-Zeichnungen**: `.svg`-Dateien werden als XML bearbeitet, mit der Zeichnung daneben.
+  Die Vorschau ist vereinfacht (ohne Animationen und ohne Bilder aus anderen Dateien); **Im
+  Browser öffnen** zeigt die Zeichnung, wie sie wirklich ist.
 - Sie können eine Datei auch per **Ziehen und Ablegen** auf das Fenster öffnen.
 
 ### Tabs (mehrere Dokumente)

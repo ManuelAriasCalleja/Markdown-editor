@@ -70,6 +70,14 @@ serializat înapoi în Markdown pur.
   divizată** o ascunde sau o arată). Previzualizarea este simplificată: HTML și CSS de bază,
   fără JavaScript și fără conținut de pe internet. **Deschide în browser** arată pagina
   reală, așa cum este salvată. La export sau tipărire iese pagina, nu codul ei.
+- **Date și configurare**: fișierele `.json`, `.xml` (și `.xsd`, `.xsl`), `.dtd`, `.css`,
+  `.yaml`, `.toml`, `.ini` și `.conf` se editează ca un cod colorat și se salvează așa cum
+  sunt. În JSON și XML, prima eroare este semnalată în timp ce scrii: este marcată în text, iar
+  bara de stare arată linia și motivul; dă clic pentru a merge acolo. În YAML, indentează cu
+  spații: tabulatorii nu sunt permiși.
+- **Desene SVG**: fișierele `.svg` se editează ca XML, lângă desen. Previzualizarea este
+  simplificată (fără animații și fără imagini din alte fișiere); **Deschide în browser** îl
+  arată așa cum este.
 - Poți de asemenea **trage și plasa** un fișier pe fereastră pentru a-l deschide.
 
 ### File (mai multe documente)

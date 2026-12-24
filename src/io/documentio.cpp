@@ -148,8 +148,7 @@ bool DocumentIo::loadLiteral(const QString &path, const mdformat::Format &fmt,
     QByteArray bytes = file.readAll();
     if (!legacyEncoding.isEmpty()) {
         QString text = mdlegacy::decode(bytes, legacyEncoding);
-        if (fmt.webPage)
-            text = mdlegacy::withUtf8Charset(text);
+        text = mdlegacy::withUtf8Charset(text, fmt.charset);
         bytes = text.toUtf8();
     }
     const mdliteral::Decoded decoded = mdliteral::decode(bytes);
@@ -231,12 +230,12 @@ bool DocumentIo::load(const QString &path, QString *errorString,
 
 void DocumentIo::declareUtf8()
 {
-    if (!format().webPage)
+    if (format().charset == mdformat::Charset::None)
         return;
     const QString text = literalText();
     if (std::all_of(text.cbegin(), text.cend(), [](QChar c) { return c.unicode() < 0x80; }))
         return;
-    const auto spans = mdlegacy::foreignCharsets(text);
+    const auto spans = mdlegacy::foreignCharsets(text, format().charset);
     QTextCursor cursor(m_literalEditor->document());
     cursor.beginEditBlock();
     for (const auto &[start, length] : spans) {

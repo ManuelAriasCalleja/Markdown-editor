@@ -307,9 +307,9 @@ añadir lógica nueva: hay un `tst_*` por módulo.
     **modificado** (línea base vacía) y el disco intacto hasta guardar. Windows-1252 e
     ISO-8859-15 van con tabla propia; las demás dependen de que Qt traiga ICU y, si no, no se ofrecen. En HTML
     se cambia también el `charset` declarado, o el navegador leería mal lo convertido.
-  - **Páginas web** (capacidad `webPage`): `HtmlHighlighter` + `htmlsyntax` (léxico puro) en
+  - **Páginas web** (capacidad `webPage`): `SourceHighlighter` + `htmlsyntax` (léxico puro) en
     el editor de fuente y `HtmlPreview` al lado, que posee `EditorStack`. Su visibilidad la
-    lleva `SplitViewController::setWebPage`: en estos documentos «Vista dividida» es la
+    lleva `SplitViewController::setPreviewable`: en estos documentos «Vista dividida» es la
     vista previa (`hasSidePanel()`), y no `splitMode()`, que implica sincronizar con el
     WYSIWYG. La página puede ser de cualquiera, así que ni la vista previa ni la exportación
     **salen a la red** ni leen otra cosa que archivos corrientes, y un clic en ella no abre
@@ -321,6 +321,22 @@ añadir lógica nueva: hay un `tst_*` por módulo.
     (`mdhtmlpage::Document`). Al guardar, si hay algo no ASCII, `DocumentIo::declareUtf8`
     corrige el `charset` declarado. «Abrir en el navegador» va por `mdbrowser::open`, que en
     Linux evita abrirse a sí mismo si el programa es el predeterminado para HTML.
+  - **Datos y código** (JSON, XML, DTD, CSS, YAML, TOML/INI, SVG): cada fila del catálogo dice
+    con qué se colorea (`syntax`), qué se comprueba (`check`), qué vista previa tiene
+    (`preview`) y dónde declara su codificación (`charset`). `SourceHighlighter` es único y
+    reparte entre los analizadores puros, todos con el mismo contrato (`scanLine(línea,
+    estado, tokens)`): `htmlsyntax` (HTML/XML/DTD) y `datasyntax` (el resto). Para un lenguaje
+    nuevo: una fila, un valor de `Syntax` y su analizador. Las expresiones regulares van por
+    `mdsyntax::matchAt`, que mira un trozo corto: con `QRegularExpression::match(línea, i)`
+    Qt valida la línea entera cada vez, y un JSON de una línea y un mega tardaba 45 s.
+  - **Errores de JSON y XML** (`io/datacheck`, `mdcheck`): `EditorStack::checkSyntax` con
+    debounce, una capa más de `rebuildExtraSelections` y el botón de la barra de estado. El
+    JSON tiene analizador propio porque `QJsonDocument` señala mal el sitio;
+    `agreesWithQt` vigila que ambos acepten lo mismo.
+  - **Vista previa de SVG** (`view/svgimage`, `mdsvg`): Qt abriría los archivos que cite el
+    dibujo y tarda sin límite con `<use>` encadenados. Por eso se **reescribe** desde el XML
+    ya leído (filtrar el texto no vale: una entidad disfraza cualquier etiqueta), quitando las
+    referencias externas y contando antes lo que se va a dibujar.
   - Un texto sin título no tiene extensión de la que deducir el formato: su borrador lo
     marca en el `.path` (`RecoveryManager::saveDraft(…, untitledText)`).
   - Guardar con la extensión de otro formato reabre el archivo como lo que ahora es

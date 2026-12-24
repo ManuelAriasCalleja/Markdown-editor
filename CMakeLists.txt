@@ -136,6 +136,8 @@ add_library(md-editor-core STATIC
     src/view/htmlpage.h
     src/view/htmlpreview.cpp
     src/view/htmlpreview.h
+    src/view/svgimage.cpp
+    src/view/svgimage.h
     src/view/themecontroller.cpp
     src/view/themecontroller.h
     src/view/themespec.cpp
@@ -145,6 +147,8 @@ add_library(md-editor-core STATIC
     src/io/diskwatcher.h
     src/io/docformat.cpp
     src/io/docformat.h
+    src/io/datacheck.cpp
+    src/io/datacheck.h
     src/io/documentio.cpp
     src/io/documentio.h
     src/io/filecontroller.cpp
@@ -233,8 +237,11 @@ add_library(md-editor-core STATIC
     src/highlight/languageregistry.h
     src/highlight/htmlsyntax.cpp
     src/highlight/htmlsyntax.h
-    src/highlight/htmlhighlighter.cpp
-    src/highlight/htmlhighlighter.h
+    src/highlight/datasyntax.cpp
+    src/highlight/datasyntax.h
+    src/highlight/syntaxtoken.h
+    src/highlight/sourcehighlighter.cpp
+    src/highlight/sourcehighlighter.h
     src/highlight/literalhighlighter.cpp
     src/highlight/literalhighlighter.h
     # --- math ---
@@ -651,6 +658,10 @@ if(Qt6Test_FOUND)
         tst_legacytext
         tst_htmlsyntax
         tst_htmldocument
+        tst_datasyntax
+        tst_datacheck
+        tst_svgimage
+        tst_dataformats
         tst_plaintext
         tst_documentio
         tst_themecontroller

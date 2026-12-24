@@ -122,9 +122,9 @@ void SplitViewController::syncActionsToMode()
     if (m_sourceModeAction)
         m_sourceModeAction->setEnabled(!m_literal);
     if (m_splitAction)
-        m_splitAction->setEnabled(!m_literal || m_webPage);
-    for (QAction *a : m_webOnlyActions)
-        a->setEnabled(m_webPage);
+        m_splitAction->setEnabled(!m_literal || m_previewable);
+    for (QAction *a : m_previewOnlyActions)
+        a->setEnabled(m_previewable);
     for (QAction *a : m_webNeverActions)
         a->setEnabled(!m_webPage);
     m_outline->setEnabled(!m_sourceMode);
@@ -163,12 +163,15 @@ void SplitViewController::setLiteral(bool on)
     emit wordCountShouldUpdate();
 }
 
-void SplitViewController::setWebPage(bool on)
+void SplitViewController::setPreviewable(bool on, bool webPage)
 {
-    if (on == m_webPage)
+    if (on == m_previewable && webPage == m_webPage)
         return;
-    m_webPage = on;
-    setPreviewShown(on);
+    const bool changed = on != m_previewable;
+    m_previewable = on;
+    m_webPage = webPage;
+    if (changed)
+        setPreviewShown(on);
     syncActionsToMode();
 }
 
@@ -311,7 +314,7 @@ void SplitViewController::toggleSourceMode(bool on)
 
 void SplitViewController::toggleSplitView(bool on)
 {
-    if (m_webPage) {
+    if (m_previewable) {
         setPreviewShown(on);
         return;
     }

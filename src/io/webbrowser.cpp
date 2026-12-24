@@ -4,6 +4,7 @@
 #include "webbrowser.h"
 
 #include <QDesktopServices>
+#include <QFileInfo>
 #include <QProcess>
 #include <QSysInfo>
 #include <QUrl>
@@ -32,10 +33,13 @@ bool open(const QString &file)
 {
     const QUrl url = QUrl::fromLocalFile(file);
     const QLatin1String self("md-editor");
+    // Un SVG se abriría con el visor de imágenes, o con este mismo programa.
+    const bool page = QFileInfo(file).suffix().toLower() != QLatin1String("svg");
     if (QSysInfo::kernelType() == QLatin1String("linux")
-        && answerOf(QStringLiteral("xdg-mime"),
-                    {QStringLiteral("query"), QStringLiteral("default"),
-                     QStringLiteral("text/html")}).contains(self)) {
+        && (!page
+            || answerOf(QStringLiteral("xdg-mime"),
+                        {QStringLiteral("query"), QStringLiteral("default"),
+                         QStringLiteral("text/html")}).contains(self))) {
         const QString browser =
             answerOf(QStringLiteral("xdg-settings"),
                      {QStringLiteral("get"), QStringLiteral("default-web-browser")});

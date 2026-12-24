@@ -11,7 +11,7 @@
 /// \brief Qué formato tiene cada archivo y qué se puede hacer con él.
 ///
 /// Es el ÚNICO sitio que relaciona extensiones con formatos. El resto del programa
-/// pregunta por la capacidad (`literal`, `webPage`…), nunca por un formato concreto: así añadir
+/// pregunta por la capacidad (`literal`, `preview`…), nunca por un formato concreto: así añadir
 /// otro (un lenguaje de programación) es añadir una fila, no repartir `if`.
 namespace mdformat {
 
@@ -19,8 +19,26 @@ enum class Id {
     Markdown,   ///< se renderiza y se edita en el WYSIWYG
     PlainText,  ///< .txt
     Html,       ///< página web: código con vista previa
+    Xhtml,      ///< ídem, y además tiene que ser XML correcto
+    Svg,        ///< dibujo: XML con vista previa
+    Xml,
+    Dtd,
+    Json,
+    Css,
+    Yaml,
+    Config,     ///< TOML, INI y otros de `clave = valor`
     OtherText,  ///< cualquier otra extensión (código, configuración…), sin nada propio
 };
+
+/// \brief Con qué analizador se colorea el texto.
+enum class Syntax { None, Html, Xml, Dtd, Json, Css, Yaml, Ini };
+/// \brief Qué se comprueba mientras se escribe (`mdcheck`).
+enum class Check { None, Xml, Json };
+/// \brief Qué enseña el panel de vista previa.
+enum class Preview { None, Page, Image };
+/// \brief Dónde declara el propio archivo su codificación, que hay que corregir al pasarlo
+/// a UTF-8.
+enum class Charset { None, Html, Xml, Css };
 
 struct Format {
     Id id;
@@ -34,9 +52,12 @@ struct Format {
     bool literal;
     /// El contenido es prosa: se le pasa el corrector ortográfico.
     bool prose;
-    /// Es una página web: se resalta como HTML, tiene vista previa y se abre en el
-    /// navegador; al exportar o imprimir sale la página, no su código.
-    bool webPage;
+    Syntax syntax = Syntax::None;
+    Check check = Check::None;
+    Preview preview = Preview::None;  ///< con vista previa, también se abre en el navegador
+    Charset charset = Charset::None;
+    /// Es una página web: al exportar o imprimir sale la página, no su código.
+    bool webPage = false;
 };
 
 /// \brief Todos los formatos; el primero (Markdown) es el de un documento nuevo.
