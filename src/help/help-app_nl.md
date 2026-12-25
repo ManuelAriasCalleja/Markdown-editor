@@ -418,6 +418,11 @@ altijd met spaties); haakjes en aanhalingstekens sluiten vanzelf en als de curso
 raakt, wordt het bijbehorende gemarkeerd. **Bewerken → Regels wel of niet als commentaar**
 (Ctrl+/) werkt in al deze formaten behalve JSON, dat geen commentaar kent.
 
+**Bewerken → JSON of XML opmaken** (Ctrl+Shift+I) zet elk element op een eigen regel en **JSON of
+XML comprimeren** verwijdert overbodige spaties. De inhoud verandert niet: in XML blijft alles
+wat tekst en tags mengt zoals het is, omdat spaties daar meetellen. Bevat het bestand een fout,
+dan gaat de cursor daarheen en wordt er niets gewijzigd. Beide werken ook voor SVG.
+
 ## Exporteren en afdrukken
 
 **Bestand → Exporteren** biedt **PDF**, **HTML**, **ODF (.odt)**, **DOCX
@@ -504,6 +509,7 @@ openen aan om te herstellen wat je aan het schrijven was.
 | Regel verplaatsen ↑ / ↓ (bron) | Alt+↑ / Alt+↓ |
 | Regel dupliceren / verwijderen / samenvoegen (bron) | Ctrl+D / Ctrl+Shift+K / Ctrl+J |
 | Regels als commentaar (code) | Ctrl+/ |
+| JSON of XML opmaken | Ctrl+Shift+I |
 | Overzicht                 | F9               |
 | Afleidingsvrij            | F11              |
 | Focusmodus                | F12              |

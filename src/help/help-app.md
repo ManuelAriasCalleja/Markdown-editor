@@ -412,6 +412,11 @@ paréntesis, corchetes, llaves y comillas se cierran solos y, cuando el cursor t
 signos (salvo las comillas), se marca su pareja. **Editar → Comentar o descomentar líneas**
 (Ctrl+/) vale en todos estos formatos menos en JSON, que no tiene comentarios.
 
+**Editar → Dar formato a JSON o XML** (Ctrl+Shift+I) pone cada elemento en su línea, y
+**Compactar JSON o XML** quita los espacios que sobran. El contenido no cambia: en XML se deja
+como está lo que mezcla texto y etiquetas, porque ahí un espacio cuenta. Si el archivo tiene un
+error, el cursor va a él y no se toca nada. Valen también para los SVG.
+
 ## Exportar e imprimir
 
 **Archivo → Exportar** ofrece **PDF**, **HTML**, **ODF (.odt)**, **DOCX (.docx)**,
@@ -497,6 +502,7 @@ ofrece recuperar lo que estabas escribiendo.
 | Mover línea ↑ / ↓ (código) | Alt+↑ / Alt+↓   |
 | Duplicar / borrar / unir línea (código) | Ctrl+D / Ctrl+Shift+K / Ctrl+J |
 | Comentar líneas (código) | Ctrl+/ |
+| Dar formato a JSON o XML | Ctrl+Shift+I |
 | Esquema                   | F9               |
 | Sin distracciones         | F11              |
 | Modo foco                 | F12              |

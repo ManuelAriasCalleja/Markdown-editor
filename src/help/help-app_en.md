@@ -398,6 +398,11 @@ quotes close by themselves, and when the cursor touches a bracket, its partner i
 highlighted. **Edit → Comment or uncomment lines** (Ctrl+/) works in all these formats
 except JSON, which has no comments.
 
+**Edit → Format JSON or XML** (Ctrl+Shift+I) puts each item on its own line, and **Minify JSON
+or XML** removes unnecessary spaces. The content does not change: in XML, anything that mixes
+text and tags is left as it is, because spaces matter there. If the file has an error, the
+cursor goes to it and nothing is changed. Both also work with SVG files.
+
 ## Export and print
 
 **File → Export** offers **PDF**, **HTML**, **ODF (.odt)**, **DOCX (.docx)**,
@@ -481,6 +486,7 @@ were writing.
 | Move line ↑ / ↓ (source)  | Alt+↑ / Alt+↓    |
 | Duplicate / delete / join line (source) | Ctrl+D / Ctrl+Shift+K / Ctrl+J |
 | Comment lines (code) | Ctrl+/ |
+| Format JSON or XML | Ctrl+Shift+I |
 | Outline                   | F9               |
 | Distraction-free          | F11              |
 | Focus Mode                | F12              |

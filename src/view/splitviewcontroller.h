@@ -74,6 +74,10 @@ public:
     void setCommentAction(QAction *action) { m_commentAction = action; }
     /// \brief ¿El formato del documento tiene comentarios?
     void setCommentable(bool on);
+    /// \brief Fija las acciones de dar formato y compactar, que solo valen en datos.
+    void setLayoutActions(const QList<QAction *> &actions) { m_layoutActions = actions; }
+    /// \brief ¿Se puede dar formato al documento (`mdlayout`)?
+    void setLayoutable(bool on);
     /// \brief Fija la acción «Números de línea», cuyo estado depende del documento.
     void setLineNumbersAction(QAction *action) { m_lineNumbersAction = action; }
     /// \brief Si el contenido es prosa o código: cada uno recuerda aparte si lleva
@@ -173,6 +177,7 @@ private:
     QAction *m_splitAction = nullptr;
     QAction *m_lineNumbersAction = nullptr;
     QAction *m_commentAction = nullptr;
+    QList<QAction *> m_layoutActions;
     QList<QAction *> m_wysiwygActions;
     QList<QAction *> m_markdownActions;
     QList<QAction *> m_previewOnlyActions;
@@ -182,6 +187,7 @@ private:
     bool m_literal = false;                 // documento de texto plano (implica m_sourceMode)
     bool m_prose = true;                    // Markdown o texto plano, no código
     bool m_commentable = false;
+    bool m_layoutable = false;
     bool m_previewable = false;             // literal con vista previa
     bool m_webPage = false;
     bool m_previewShown = false;

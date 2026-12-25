@@ -398,6 +398,11 @@ same, a gdy kursor dotyka nawiasu, podświetlany jest jego odpowiednik. **Edycja
 odkomentuj wiersze** (Ctrl+/) działa we wszystkich tych formatach oprócz JSON, który nie ma
 komentarzy.
 
+**Edycja → Sformatuj JSON lub XML** (Ctrl+Shift+I) umieszcza każdy element w osobnym wierszu, a
+**Zminimalizuj JSON lub XML** usuwa zbędne spacje. Treść się nie zmienia: w XML to, co miesza
+tekst ze znacznikami, pozostaje bez zmian, bo tam spacje mają znaczenie. Jeśli plik zawiera
+błąd, kursor przechodzi do niego i nic nie jest zmieniane. Oba polecenia działają też dla SVG.
+
 ## Eksport i drukowanie
 
 **Plik → Eksportuj** oferuje **PDF**, **HTML**, **ODF (.odt)**, **DOCX (.docx)**,
@@ -481,6 +486,7 @@ proponuje odzyskanie tego, co pisałeś.
 | Przenieś wiersz ↑ / ↓ (kod) | Alt+↑ / Alt+↓  |
 | Duplikuj / usuń / połącz wiersz (kod) | Ctrl+D / Ctrl+Shift+K / Ctrl+J |
 | Zakomentuj wiersze (kod) | Ctrl+/ |
+| Sformatuj JSON lub XML | Ctrl+Shift+I |
 | Struktura                 | F9               |
 | Bez rozpraszania          | F11              |
 | Tryb skupienia            | F12              |

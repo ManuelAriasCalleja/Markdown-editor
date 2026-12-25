@@ -411,6 +411,11 @@ ghilimelele se închid singure, iar când cursorul atinge o paranteză, perechea
 evidențiată. **Editare → Comentează sau decomentează liniile** (Ctrl+/) funcționează în toate
 aceste formate, cu excepția JSON, care nu are comentarii.
 
+**Editare → Formatează JSON sau XML** (Ctrl+Shift+I) pune fiecare element pe linia lui, iar
+**Compactează JSON sau XML** elimină spațiile inutile. Conținutul nu se schimbă: în XML, ce
+amestecă text și etichete rămâne așa cum este, pentru că acolo spațiile contează. Dacă fișierul
+are o eroare, cursorul merge la ea și nu se modifică nimic. Ambele merg și pentru SVG.
+
 ## Export și tipărire
 
 **Fișier → Exportă** oferă **PDF**, **HTML**, **ODF (.odt)**, **DOCX (.docx)**,
@@ -497,6 +502,7 @@ ce scriai.
 | Mută linia ↑ / ↓ (sursă)  | Alt+↑ / Alt+↓    |
 | Duplică / șterge / unește linia (sursă) | Ctrl+D / Ctrl+Shift+K / Ctrl+J |
 | Comentează liniile (cod) | Ctrl+/ |
+| Formatează JSON sau XML | Ctrl+Shift+I |
 | Structură                 | F9               |
 | Fără distrageri           | F11              |
 | Mod focalizare            | F12              |

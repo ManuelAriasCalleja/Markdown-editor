@@ -108,6 +108,7 @@ void MainWindow::configureStack(EditorStack *stack)
     stack->split()->setPreviewActions({m_browserAction}, {m_exportHtmlAction});
     stack->split()->setLineNumbersAction(m_lineNumbersAction);
     stack->split()->setCommentAction(m_commentAction);
+    stack->split()->setLayoutActions({m_prettyAction, m_compactAction});
     stack->format()->setActions(m_formatActions);
     stack->table()->setActions(m_tableActions);
     stack->table()->updateActions();  // estado inicial (sin tabla bajo el cursor)
@@ -384,6 +385,17 @@ void MainWindow::createEditMenu()
            "de hacerlo"),
         m_commentAction->shortcut()));
     connect(m_commentAction, &QAction::triggered, this, [this] { m_stack->toggleComment(); });
+
+    m_prettyAction = editMenu->addAction(tr("Dar formato a JSON o XML"));
+    m_prettyAction->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_I));
+    m_prettyAction->setToolTip(withShortcut(
+        tr("Pone cada elemento en su línea, con su sangría, sin cambiar el contenido"),
+        m_prettyAction->shortcut()));
+    connect(m_prettyAction, &QAction::triggered, this, [this] { m_stack->layOutData(false); });
+    m_compactAction = editMenu->addAction(tr("Compactar JSON o XML"));
+    m_compactAction->setToolTip(
+        tr("Quita los espacios y saltos de línea que no hacen falta, para que ocupe menos"));
+    connect(m_compactAction, &QAction::triggered, this, [this] { m_stack->layOutData(true); });
 
     editMenu->addSeparator();
 

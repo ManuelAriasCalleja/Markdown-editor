@@ -418,6 +418,11 @@ quand le curseur touche l'un de ces signes (sauf les guillemets), son pendant es
 **Édition → Commenter ou décommenter les lignes** (Ctrl+/) fonctionne dans tous ces formats
 sauf JSON, qui n'a pas de commentaires.
 
+**Édition → Mettre en forme JSON ou XML** (Ctrl+Maj+I) place chaque élément sur sa propre ligne,
+et **Compacter JSON ou XML** supprime les espaces inutiles. Le contenu ne change pas : en XML,
+ce qui mélange texte et balises reste tel quel, car les espaces y comptent. Si le fichier
+contient une erreur, le curseur y va et rien n'est modifié. Les deux valent aussi pour les SVG.
+
 ## Exporter et imprimer
 
 **Fichier → Exporter** propose **PDF**, **HTML**, **ODF (.odt)**, **DOCX (.docx)**,
@@ -503,6 +508,7 @@ elle propose à la réouverture de récupérer ce que vous étiez en train d'éc
 | Déplacer la ligne ↑ / ↓ (source) | Alt+↑ / Alt+↓ |
 | Dupliquer / supprimer / fusionner la ligne (source) | Ctrl+D / Ctrl+Maj+K / Ctrl+J |
 | Commenter les lignes (code) | Ctrl+/ |
+| Mettre en forme JSON ou XML | Ctrl+Maj+I |
 | Plan                      | F9               |
 | Sans distraction          | F11              |
 | Mode focus                | F12              |

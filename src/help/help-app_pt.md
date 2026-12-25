@@ -403,6 +403,11 @@ e aspas fecham-se sozinhos e, quando o cursor toca num desses sinais (exceto as 
 par é realçado. **Editar → Comentar ou descomentar linhas** (Ctrl+/) funciona em todos estes
 formatos, exceto JSON, que não tem comentários.
 
+**Editar → Formatar JSON ou XML** (Ctrl+Shift+I) coloca cada elemento na sua linha e **Compactar
+JSON ou XML** remove os espaços desnecessários. O conteúdo não muda: em XML, o que mistura texto
+e etiquetas fica como está, porque aí os espaços contam. Se o arquivo tiver um erro, o cursor
+vai até ele e nada é alterado. Ambos funcionam também com SVG.
+
 ## Exportar e imprimir
 
 **Arquivo → Exportar** oferece **PDF**, **HTML**, **ODF (.odt)**, **DOCX
@@ -488,6 +493,7 @@ recuperar o que estava escrevendo.
 | Mover linha ↑ / ↓ (código) | Alt+↑ / Alt+↓   |
 | Duplicar / eliminar / unir linha (código) | Ctrl+D / Ctrl+Shift+K / Ctrl+J |
 | Comentar linhas (código) | Ctrl+/ |
+| Formatar JSON ou XML | Ctrl+Shift+I |
 | Estrutura                 | F9               |
 | Sem distrações            | F11              |
 | Modo de foco              | F12              |

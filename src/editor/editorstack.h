@@ -180,6 +180,9 @@ public:
     bool handleCodeKey(const QKeyEvent *event);
     /// \brief Comenta o descomenta las líneas seleccionadas, si el formato lo permite.
     void toggleComment();
+    /// \brief Da formato al JSON o al XML, o lo compacta. Si tiene un error va a él, sin
+    /// tocar nada.
+    void layOutData(bool compact);
 
 signals:
     /// \brief Apareció, cambió o se corrigió el error de JSON o XML (problemText()).

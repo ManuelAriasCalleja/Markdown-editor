@@ -151,6 +151,8 @@ add_library(md-editor-core STATIC
     src/io/docformat.h
     src/io/datacheck.cpp
     src/io/datacheck.h
+    src/io/datalayout.cpp
+    src/io/datalayout.h
     src/io/documentio.cpp
     src/io/documentio.h
     src/io/filecontroller.cpp
@@ -662,6 +664,7 @@ if(Qt6Test_FOUND)
         tst_htmldocument
         tst_datasyntax
         tst_datacheck
+        tst_datalayout
         tst_svgimage
         tst_dataformats
         tst_linenumbers
@@ -720,6 +723,9 @@ if(Qt6Test_FOUND)
     # Los golden tests necesitan la ruta a las referencias en el árbol fuente.
     target_compile_definitions(tst_goldenexport PRIVATE
         GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/golden")
+    # Los SVG y los XML del propio repositorio sirven de muestra.
+    target_compile_definitions(tst_datalayout PRIVATE
+        SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
 
     # La mitad de importación de tst_docx lee los .docx de prueba del árbol fuente
     # (se regeneran con scripts/make-docx-fixtures.py).

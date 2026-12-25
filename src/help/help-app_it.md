@@ -411,6 +411,11 @@ chiudono da sole e, quando il cursore tocca una parentesi, viene evidenziata la 
 **Modifica → Commenta o decommenta le righe** (Ctrl+/) vale per tutti questi formati tranne
 JSON, che non ha commenti.
 
+**Modifica → Formatta JSON o XML** (Ctrl+Maiusc+I) mette ogni elemento su una riga propria e
+**Compatta JSON o XML** toglie gli spazi superflui. Il contenuto non cambia: in XML ciò che
+mescola testo e tag resta com'è, perché lì gli spazi contano. Se il file contiene un errore, il
+cursore ci va e non viene modificato nulla. Valgono anche per gli SVG.
+
 ## Esportare e stampare
 
 **File → Esporta** offre **PDF**, **HTML**, **ODF (.odt)**, **DOCX (.docx)**,
@@ -496,6 +501,7 @@ propone di recuperare ciò che stavi scrivendo.
 | Sposta riga ↑ / ↓ (sorgente) | Alt+↑ / Alt+↓ |
 | Duplica / elimina / unisci riga (sorgente) | Ctrl+D / Ctrl+Maiusc+K / Ctrl+J |
 | Commenta le righe (codice) | Ctrl+/ |
+| Formatta JSON o XML | Ctrl+Maiusc+I |
 | Struttura                 | F9               |
 | Senza distrazioni         | F11              |
 | Modalità focus            | F12              |

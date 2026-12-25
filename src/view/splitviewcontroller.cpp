@@ -130,6 +130,8 @@ void SplitViewController::syncActionsToMode()
         a->setEnabled(!m_webPage);
     if (m_commentAction)
         m_commentAction->setEnabled(m_commentable);
+    for (QAction *a : m_layoutActions)
+        a->setEnabled(m_layoutable);
     m_outline->setEnabled(!m_sourceMode);
     syncLineNumbersAction();
 }
@@ -139,6 +141,14 @@ void SplitViewController::setCommentable(bool on)
     if (on == m_commentable)
         return;
     m_commentable = on;
+    syncActionsToMode();
+}
+
+void SplitViewController::setLayoutable(bool on)
+{
+    if (on == m_layoutable)
+        return;
+    m_layoutable = on;
     syncActionsToMode();
 }
 

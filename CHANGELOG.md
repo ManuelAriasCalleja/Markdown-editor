@@ -15,6 +15,8 @@ y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
   y Mayús+Tab sangran las líneas seleccionadas (en YAML, con espacios), los signos y las
   comillas se cierran solos y se marca la pareja del que toca el cursor.
 - **Comentar o descomentar líneas** (Ctrl+/) en los formatos que tienen comentarios.
+- **Dar formato a JSON y XML** (Ctrl+Shift+I) **y compactarlos**, también los SVG. Solo cambian
+  los espacios entre elementos; en XML, donde se mezclan texto y etiquetas no se toca nada.
 
 ## [2.12.0] — 2026-12-25
 

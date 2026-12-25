@@ -108,6 +108,10 @@ final de este documento).
   aumenta tras `{`, `[` o lo que abre un bloque de YAML; Tab y Mayús+Tab sangran con lo que ya
   use el archivo (YAML, siempre espacios); se cierran solos `( [ { "` y se marca la pareja del
   signo que toca el cursor, sin contar cadenas ni comentarios. `Ctrl+/` comenta y descomenta.
+- **RF-ARC-02h — Dar formato y compactar.** En JSON, XML y SVG, *Editar → Dar formato a JSON o
+  XML* pone un elemento por línea y *Compactar* quita los espacios que sobran. Solo cambia el
+  espacio entre signos (números, claves y entidades, tal cual); en XML no se toca donde puede
+  ser contenido. Con un error no se cambia nada y se va a él. Es un paso de deshacer.
 - **RF-ARC-02f — Dibujos SVG.** Como XML, con vista previa del dibujo que no lee otros
   archivos ni sale a la red, y que rechaza los dibujos desmesurados en vez de bloquearse.
 - **RF-ARC-03 — Confirmación de cambios sin guardar** antes de cerrar o descartar un
@@ -952,6 +956,7 @@ final de este documento).
 | `F11` | Modo sin distracciones (ESC para salir) |
 | `F12` | Modo foco |
 | `Ctrl+/` | Comentar o descomentar líneas (código y datos) |
+| `Ctrl+Shift+I` | Dar formato a JSON o XML |
 | `F9` / `F6` | Esquema (mostrar/ocultar) / Foco al esquema |
 | `Ctrl+G` | Ir a encabezado |
 | `Ctrl++` / `Ctrl+-` / `Ctrl+0` | Zoom (también `Ctrl + rueda`) |

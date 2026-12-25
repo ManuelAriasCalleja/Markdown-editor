@@ -337,6 +337,10 @@ añadir lógica nueva: hay un `tst_*` por módulo.
     debounce, una capa más de `rebuildExtraSelections` y el botón de la barra de estado. El
     JSON tiene analizador propio porque `QJsonDocument` señala mal el sitio;
     `agreesWithQt` vigila que ambos acepten lo mismo.
+  - **Dar formato y compactar** (`io/datalayout`, `mdlayout`): sobre el texto, copiando cada signo
+    tal cual, y nunca reescribiendo desde los datos leídos (cambiarían números, orden y entidades).
+    En XML el espacio puede ser contenido: `XmlToken::asIs` marca los elementos cuyo interior no se
+    toca. Exige haber pasado antes `mdcheck::check`.
   - **Vista previa de SVG** (`view/svgimage`, `mdsvg`): Qt abriría los archivos que cite el
     dibujo y tarda sin límite con `<use>` encadenados. Por eso se **reescribe** desde el XML
     ya leído (filtrar el texto no vale: una entidad disfraza cualquier etiqueta), quitando las

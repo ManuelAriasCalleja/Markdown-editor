@@ -8,6 +8,7 @@
 #include <QColor>
 #include <QElapsedTimer>
 #include <QFileInfo>
+#include <QGuiApplication>
 #include <QKeyEvent>
 #include <QMimeData>
 #include <QPalette>
@@ -36,6 +37,7 @@
 #include "formatcontroller.h"
 #include "formulacontroller.h"
 #include "datacheck.h"
+#include "datalayout.h"
 #include "sourcehighlighter.h"
 #include "htmlpreview.h"
 #include "insertcontroller.h"
@@ -204,6 +206,7 @@ EditorStack::EditorStack(FindReplaceBar *findBar, OutlinePanel *outline,
         m_split->setPreviewable(format.preview != mdformat::Preview::None, format.webPage);
         m_split->setCommentable(
             !mdcode::commentFor(format.syntax, QString()).open.isEmpty());
+        m_split->setLayoutable(mdlayout::supports(format));
         checkSyntax();  // retira el error del documento anterior
     });
     m_sourceHighlighter = new SourceHighlighter(this);
@@ -557,6 +560,47 @@ void EditorStack::toggleComment()
     }
     ed->setTextCursor(cursor);
     ed->ensureCursorVisible();
+}
+
+void EditorStack::layOutData(bool compact)
+{
+    const mdformat::Format &format = m_documentIo->format();
+    if (!mdlayout::supports(format))
+        return;
+    checkSyntax();  // puede haber una pausa pendiente
+    if (!m_problem.isEmpty()) {
+        goToProblem();
+        emit statusMessage(tr("Antes hay que corregir el error. %1").arg(problemText()), 5000);
+        return;
+    }
+    QTextEdit *ed = m_split->sourceEditor();
+    const QString text = m_documentIo->literalText();
+    if (text.trimmed().isEmpty())
+        return;
+    const std::optional<QString> result =
+        compact ? mdlayout::compact(text, format.check)
+                : mdlayout::pretty(text, format.check,
+                                   mdcode::indentUnit(ed->document(), format.syntax));
+    if (!result) {
+        emit statusMessage(tr("No se le puede dar formato: tiene demasiados niveles"), 5000);
+        return;
+    }
+    if (*result == text) {
+        emit statusMessage(tr("No hay nada que cambiar"), 3000);
+        return;
+    }
+    // Con cientos de miles de líneas, Qt tarda segundos en colocarlas.
+    QGuiApplication::setOverrideCursor(Qt::WaitCursor);
+    QTextCursor cursor = ed->textCursor();
+    const int place = mdlayout::samePlace(text, cursor.position(), *result);
+    cursor.beginEditBlock();
+    cursor.select(QTextCursor::Document);
+    cursor.insertText(*result);
+    cursor.endEditBlock();
+    cursor.setPosition(place);
+    ed->setTextCursor(cursor);
+    ed->ensureCursorVisible();
+    QGuiApplication::restoreOverrideCursor();
 }
 
 void EditorStack::openInBrowser()

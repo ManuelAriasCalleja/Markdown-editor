@@ -428,6 +428,12 @@ steht der Cursor an einer Klammer, wird ihr Gegenstück markiert. **Bearbeiten �
 kommentieren oder Kommentar aufheben** (Strg+/) gilt für alle diese Formate außer JSON, das
 keine Kommentare kennt.
 
+**Bearbeiten → JSON oder XML formatieren** (Strg+Umschalt+I) setzt jedes Element in eine eigene
+Zeile, und **JSON oder XML komprimieren** entfernt überflüssige Leerzeichen. Der Inhalt ändert
+sich nicht: In XML bleibt alles, was Text und Tags mischt, wie es ist, weil dort Leerzeichen
+zählen. Enthält die Datei einen Fehler, springt der Cursor dorthin und nichts wird geändert.
+Beides geht auch mit SVG-Dateien.
+
 ## Exportieren und Drucken
 
 **Datei → Exportieren** bietet **PDF**, **HTML**, **ODF (.odt)**, **DOCX (.docx)**,
@@ -513,6 +519,7 @@ automatisch gespeichert. Schließt die Anwendung unerwartet, bietet sie beim ern
 | Zeile verschieben ↑ / ↓ (Quelltext) | Alt+↑ / Alt+↓ |
 | Zeile duplizieren / löschen / verbinden (Quelltext) | Strg+D / Strg+Umschalt+K / Strg+J |
 | Zeilen kommentieren (Quelltext) | Strg+/ |
+| JSON oder XML formatieren | Strg+Umschalt+I |
 | Gliederung                | F9               |
 | Ablenkungsfrei            | F11              |
 | Fokusmodus                | F12              |
