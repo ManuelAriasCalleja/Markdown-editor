@@ -7,6 +7,7 @@
 #include <QSyntaxHighlighter>
 
 #include "docformat.h"
+#include "syntaxtoken.h"
 #include "themespec.h"
 
 /// \brief Colorea el editor de fuente con la paleta del tema y el analizador del formato.
@@ -20,6 +21,10 @@ public:
 
     /// \brief Colorea `document` según `syntax`; con Syntax::None, lo suelta.
     void attach(QTextDocument *document, mdformat::Syntax syntax);
+    /// \brief Analiza una línea con el léxico de `syntax`; `state` es el userState() de la
+    /// anterior. \return El de esta.
+    static int scan(mdformat::Syntax syntax, const QString &text, int state,
+                    QList<mdsyntax::Token> *tokens);
     /// \brief Fija los colores del tema y rehace el resaltado.
     void setSyntaxColors(const mdtheme::SyntaxColors &colors);
 

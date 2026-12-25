@@ -104,6 +104,10 @@ final de este documento).
   como texto literal con resaltado. En JSON, XML, SVG y XHTML se señala el primer error
   mientras se escribe, con su línea y motivo en la barra de estado; al pulsarlo se va a él.
   Al convertir a UTF-8 se actualiza la codificación que declara el propio archivo (XML, DTD, CSS).
+- **RF-ARC-02g — Escribir código y datos.** Fuera de la prosa: Intro conserva la sangría y la
+  aumenta tras `{`, `[` o lo que abre un bloque de YAML; Tab y Mayús+Tab sangran con lo que ya
+  use el archivo (YAML, siempre espacios); se cierran solos `( [ { "` y se marca la pareja del
+  signo que toca el cursor, sin contar cadenas ni comentarios. `Ctrl+/` comenta y descomenta.
 - **RF-ARC-02f — Dibujos SVG.** Como XML, con vista previa del dibujo que no lee otros
   archivos ni sale a la red, y que rechaza los dibujos desmesurados en vez de bloquearse.
 - **RF-ARC-03 — Confirmación de cambios sin guardar** antes de cerrar o descartar un
@@ -947,6 +951,7 @@ final de este documento).
 | `Ctrl+Shift+M` / `Ctrl+Shift+D` | Vista de código fuente / dividida |
 | `F11` | Modo sin distracciones (ESC para salir) |
 | `F12` | Modo foco |
+| `Ctrl+/` | Comentar o descomentar líneas (código y datos) |
 | `F9` / `F6` | Esquema (mostrar/ocultar) / Foco al esquema |
 | `Ctrl+G` | Ir a encabezado |
 | `Ctrl++` / `Ctrl+-` / `Ctrl+0` | Zoom (también `Ctrl + rueda`) |

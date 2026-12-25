@@ -103,6 +103,8 @@ add_library(md-editor-core STATIC
     src/app/tabmenu.cpp
     src/app/tabmenu.h
     # --- editor ---
+    src/editor/codeedit.cpp
+    src/editor/codeedit.h
     src/editor/autopair.cpp
     src/editor/autopair.h
     src/editor/blockconstructs.cpp
@@ -663,6 +665,7 @@ if(Qt6Test_FOUND)
         tst_svgimage
         tst_dataformats
         tst_linenumbers
+        tst_codeedit
         tst_plaintext
         tst_documentio
         tst_themecontroller

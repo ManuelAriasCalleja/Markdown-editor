@@ -70,8 +70,7 @@ serializowany do czystego Markdown.
 - **Dane i konfiguracja**: pliki `.json`, `.xml` (także `.xsd` i `.xsl`), `.dtd`, `.css`,
   `.yaml`, `.toml`, `.ini` i `.conf` edytuje się jako kolorowany kod i zapisuje bez zmian. W
   JSON i XML podczas pisania zgłaszany jest pierwszy błąd: jest zaznaczony w tekście, a pasek
-  stanu podaje wiersz i przyczynę; kliknij, aby tam przejść. W YAML używaj spacji do wcięć:
-  tabulatory są niedozwolone.
+  stanu podaje wiersz i przyczynę; kliknij, aby tam przejść.
 - **Rysunki SVG**: pliki `.svg` edytuje się jako XML, obok rysunku. Podgląd jest uproszczony
   (bez animacji i obrazów z innych plików); **Otwórz w przeglądarce** pokazuje rysunek taki,
   jaki jest.
@@ -392,6 +391,13 @@ dla danych, kodu i HTML, a wyłączona dla Markdown i zwykłego tekstu; wybór j
 zapamiętywany osobno dla każdej z tych grup. Numery nie pojawiają się w widoku wizualnym
 ani w trybie bez rozpraszania.
 
+Podczas pisania danych i kodu edytor pomaga: **Enter** zachowuje wcięcie i zwiększa je po `{`,
+`[` lub kluczu YAML; **Tab** i **Shift+Tab** zwiększają lub zmniejszają wcięcie zaznaczonych
+wierszy tak, jak robi to już plik (w YAML zawsze spacjami); nawiasy i cudzysłowy zamykają się
+same, a gdy kursor dotyka nawiasu, podświetlany jest jego odpowiednik. **Edycja → Zakomentuj lub
+odkomentuj wiersze** (Ctrl+/) działa we wszystkich tych formatach oprócz JSON, który nie ma
+komentarzy.
+
 ## Eksport i drukowanie
 
 **Plik → Eksportuj** oferuje **PDF**, **HTML**, **ODF (.odt)**, **DOCX (.docx)**,
@@ -474,6 +480,7 @@ proponuje odzyskanie tego, co pisałeś.
 | Widok podzielony          | Ctrl+Shift+D     |
 | Przenieś wiersz ↑ / ↓ (kod) | Alt+↑ / Alt+↓  |
 | Duplikuj / usuń / połącz wiersz (kod) | Ctrl+D / Ctrl+Shift+K / Ctrl+J |
+| Zakomentuj wiersze (kod) | Ctrl+/ |
 | Struktura                 | F9               |
 | Bez rozpraszania          | F11              |
 | Tryb skupienia            | F12              |

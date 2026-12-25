@@ -71,8 +71,7 @@ serializa de vuelta a Markdown puro.
 - **Datos y configuración**: los `.json`, `.xml` (también `.xsd` y `.xsl`), `.dtd`, `.css`,
   `.yaml`, `.toml`, `.ini` y `.conf` se editan como código, con colores, y se guardan tal
   cual. En JSON y XML se avisa mientras escribes del primer error que haya: queda señalado
-  en el texto y la barra de estado dice la línea y el motivo; púlsalo para ir ahí. En YAML,
-  sangra con espacios: no admite tabuladores.
+  en el texto y la barra de estado dice la línea y el motivo; púlsalo para ir ahí.
 - **Dibujos SVG**: los `.svg` se editan como XML, con el dibujo al lado. La vista previa es
   simplificada (sin animaciones ni imágenes de otros archivos); **Abrir en el navegador** lo
   muestra tal como es.
@@ -406,6 +405,13 @@ activado en datos, código y HTML, y desactivado en Markdown y texto plano; tu e
 recuerda por separado para cada grupo. En la vista renderizada y en el modo sin
 distracciones no se muestran.
 
+Al escribir datos o código, el editor echa una mano: **Intro** conserva la sangría y la
+aumenta tras `{`, `[` o una clave de YAML; **Tab** y **Mayús+Tab** sangran o quitan sangría a
+las líneas seleccionadas como ya lo haga el archivo (en YAML, siempre con espacios); los
+paréntesis, corchetes, llaves y comillas se cierran solos y, cuando el cursor toca uno de esos
+signos (salvo las comillas), se marca su pareja. **Editar → Comentar o descomentar líneas**
+(Ctrl+/) vale en todos estos formatos menos en JSON, que no tiene comentarios.
+
 ## Exportar e imprimir
 
 **Archivo → Exportar** ofrece **PDF**, **HTML**, **ODF (.odt)**, **DOCX (.docx)**,
@@ -490,6 +496,7 @@ ofrece recuperar lo que estabas escribiendo.
 | Vista dividida            | Ctrl+Shift+D     |
 | Mover línea ↑ / ↓ (código) | Alt+↑ / Alt+↓   |
 | Duplicar / borrar / unir línea (código) | Ctrl+D / Ctrl+Shift+K / Ctrl+J |
+| Comentar líneas (código) | Ctrl+/ |
 | Esquema                   | F9               |
 | Sin distracciones         | F11              |
 | Modo foco                 | F12              |

@@ -107,6 +107,7 @@ void MainWindow::configureStack(EditorStack *stack)
     stack->split()->setMarkdownActions(m_markdownActions);
     stack->split()->setPreviewActions({m_browserAction}, {m_exportHtmlAction});
     stack->split()->setLineNumbersAction(m_lineNumbersAction);
+    stack->split()->setCommentAction(m_commentAction);
     stack->format()->setActions(m_formatActions);
     stack->table()->setActions(m_tableActions);
     stack->table()->updateActions();  // estado inicial (sin tabla bajo el cursor)
@@ -375,6 +376,14 @@ void MainWindow::createEditMenu()
         tr("Normaliza viñetas, espacios y líneas en blanco (sin tocar el código)"));
     connect(cleanAction, &QAction::triggered, this, [this] { m_stack->cleanMarkdown(); });
     m_markdownActions << cleanAction;
+
+    m_commentAction = editMenu->addAction(tr("Comentar o descomentar líneas"));
+    m_commentAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_Slash));
+    m_commentAction->setToolTip(withShortcut(
+        tr("Convierte en comentario las líneas seleccionadas de un archivo de código, o deja "
+           "de hacerlo"),
+        m_commentAction->shortcut()));
+    connect(m_commentAction, &QAction::triggered, this, [this] { m_stack->toggleComment(); });
 
     editMenu->addSeparator();
 

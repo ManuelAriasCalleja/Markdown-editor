@@ -11,7 +11,16 @@
 
 namespace {
 
-int scan(mdformat::Syntax syntax, const QString &text, int state, QList<mdsyntax::Token> *tokens)
+bool isMarkup(mdformat::Syntax syntax)
+{
+    return syntax == mdformat::Syntax::Html || syntax == mdformat::Syntax::Xml
+           || syntax == mdformat::Syntax::Dtd;
+}
+
+}  // namespace
+
+int SourceHighlighter::scan(mdformat::Syntax syntax, const QString &text, int state,
+                            QList<mdsyntax::Token> *tokens)
 {
     using mdformat::Syntax;
     using mdhtmlsyntax::Dialect;
@@ -27,14 +36,6 @@ int scan(mdformat::Syntax syntax, const QString &text, int state, QList<mdsyntax
     }
     return 0;
 }
-
-bool isMarkup(mdformat::Syntax syntax)
-{
-    return syntax == mdformat::Syntax::Html || syntax == mdformat::Syntax::Xml
-           || syntax == mdformat::Syntax::Dtd;
-}
-
-}  // namespace
 
 void SourceHighlighter::attach(QTextDocument *document, mdformat::Syntax syntax)
 {

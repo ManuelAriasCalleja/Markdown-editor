@@ -469,6 +469,8 @@ bool MainWindow::handleSourceKeyPress(QKeyEvent *ke)
     }
 
     if (m_stack->split()->isLiteral()) {
+        if (m_stack->handleCodeKey(ke))
+            return true;
         // Texto plano: ni listas ni pares automáticos, se escribe lo que se teclea. Y
         // Mayús+Intro es un salto normal: QTextEdit insertaría un U+2028, que acabaría
         // en el archivo y casi ningún otro programa trata como salto de línea.

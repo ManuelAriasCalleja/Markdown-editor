@@ -8,6 +8,7 @@
 #include <QColor>
 #include <QElapsedTimer>
 #include <QFileInfo>
+#include <QKeyEvent>
 #include <QMimeData>
 #include <QPalette>
 #include <QSplitter>
@@ -45,6 +46,7 @@
 #include "markdowntidy.h"
 #include "mathblocks.h"
 #include "codeblock.h"
+#include "codeedit.h"
 #include "codeblockoverlay.h"
 #include "tabletoolbar.h"
 #include "tableedit.h"
@@ -200,6 +202,8 @@ EditorStack::EditorStack(FindReplaceBar *findBar, OutlinePanel *outline,
             format.literal && format.prose ? m_split->sourceEditor()->document() : nullptr);
         m_sourceHighlighter->attach(m_split->sourceEditor()->document(), format.syntax);
         m_split->setPreviewable(format.preview != mdformat::Preview::None, format.webPage);
+        m_split->setCommentable(
+            !mdcode::commentFor(format.syntax, QString()).open.isEmpty());
         checkSyntax();  // retira el error del documento anterior
     });
     m_sourceHighlighter = new SourceHighlighter(this);
@@ -462,6 +466,97 @@ QList<QTextEdit::ExtraSelection> EditorStack::problemSelections(QTextEdit *ed) c
     // El subrayado de un solo signo (una coma) casi no se ve.
     sel.format.setBackground(QColor(0xe0, 0x40, 0x40, 0x50));
     return {sel};
+}
+
+bool EditorStack::isCode() const
+{
+    return m_documentIo->format().literal && !m_documentIo->format().prose;
+}
+
+QList<QTextEdit::ExtraSelection> EditorStack::bracketSelections(QTextEdit *ed) const
+{
+    if (ed != m_split->sourceEditor() || !isCode() || ed->textCursor().hasSelection())
+        return {};
+    const auto pair = mdcode::matchingBrackets(ed->document(), ed->textCursor().position(),
+                                               m_documentIo->format().syntax);
+    if (!pair)
+        return {};
+    QList<QTextEdit::ExtraSelection> selections;
+    for (const int at : {pair->first, pair->second}) {
+        QTextEdit::ExtraSelection sel;
+        sel.cursor = QTextCursor(ed->document());
+        sel.cursor.setPosition(at);
+        sel.cursor.setPosition(at + 1, QTextCursor::KeepAnchor);
+        // Translúcido: se distingue sobre el fondo de cualquier tema.
+        sel.format.setBackground(QColor(0x40, 0x90, 0xe0, 0x70));
+        selections << sel;
+    }
+    return selections;
+}
+
+bool EditorStack::handleCodeKey(const QKeyEvent *event)
+{
+    if (!isCode())
+        return false;
+    QTextEdit *ed = m_split->sourceEditor();
+    const mdformat::Syntax syntax = m_documentIo->format().syntax;
+    const auto mods = event->modifiers() & ~Qt::KeypadModifier;
+    const bool plain = mods == Qt::NoModifier || mods == Qt::ShiftModifier;
+    QTextCursor cursor = ed->textCursor();
+    if (!plain) {
+        // AltGr llega como Ctrl+Alt en Windows, y con él se escriben `[` y `{`.
+        const bool altGr = mods.testFlag(Qt::GroupSwitchModifier)
+                           || (mods & (Qt::ControlModifier | Qt::AltModifier))
+                                  == (Qt::ControlModifier | Qt::AltModifier);
+        if (!altGr)
+            return false;
+    }
+    switch (event->key()) {
+    case Qt::Key_Return:
+    case Qt::Key_Enter:
+        if (!plain)
+            return false;
+        mdcode::newLine(cursor, syntax, mdcode::indentUnit(ed->document(), syntax));
+        break;
+    case Qt::Key_Tab:
+        if (mods != Qt::NoModifier)
+            return false;
+        mdcode::indent(cursor, mdcode::indentUnit(ed->document(), syntax));
+        break;
+    case Qt::Key_Backtab:
+        if (!plain)
+            return false;
+        mdcode::unindent(cursor, mdcode::indentUnit(ed->document(), syntax));
+        break;
+    default:
+        // Sin saber qué lenguaje es, se escribe lo que se teclea.
+        if (syntax == mdformat::Syntax::None || event->text().size() != 1
+            || !mdcode::typePair(cursor, event->text().at(0)))
+            return false;
+    }
+    ed->setTextCursor(cursor);
+    ed->ensureCursorVisible();
+    return true;
+}
+
+void EditorStack::toggleComment()
+{
+    if (!isCode())
+        return;
+    QTextEdit *ed = m_split->sourceEditor();
+    const mdcode::Comment comment =
+        mdcode::commentFor(m_documentIo->format().syntax,
+                           QFileInfo(m_documentIo->currentFile()).suffix());
+    if (comment.open.isEmpty())
+        return;
+    QTextCursor cursor = ed->textCursor();
+    if (!mdcode::toggleComment(cursor, comment)) {
+        emit statusMessage(tr("No se puede comentar: dentro ya hay un comentario o «%1»")
+                               .arg(comment.forbidden), 5000);
+        return;
+    }
+    ed->setTextCursor(cursor);
+    ed->ensureCursorVisible();
 }
 
 void EditorStack::openInBrowser()
@@ -809,6 +904,7 @@ void EditorStack::rebuildExtraSelections(QTextEdit *ed)
     selections += currentLineSelections(ed);
     selections += matchSelections(ed);
     selections += focusDimSelections(ed);
+    selections += bracketSelections(ed);
     selections += problemSelections(ed);
     ed->setExtraSelections(selections);
 }

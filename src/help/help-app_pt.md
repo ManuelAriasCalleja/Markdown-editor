@@ -71,8 +71,7 @@ documento é serializado de volta para Markdown puro.
 - **Dados e configuração**: os `.json`, `.xml` (também `.xsd` e `.xsl`), `.dtd`, `.css`,
   `.yaml`, `.toml`, `.ini` e `.conf` são editados como código colorido e salvos tal como
   estão. Em JSON e XML, o primeiro erro é avisado enquanto você escreve: fica marcado no texto
-  e a barra de status diz a linha e o motivo; clique para ir até lá. Em YAML, recue com
-  espaços: não são aceitas tabulações.
+  e a barra de status diz a linha e o motivo; clique para ir até lá.
 - **Desenhos SVG**: os `.svg` são editados como XML, ao lado do desenho. A visualização é
   simplificada (sem animações nem imagens de outros arquivos); **Abrir no navegador** mostra-o
   tal como é.
@@ -397,6 +396,13 @@ para dados, código e HTML, e desativado para Markdown e texto simples; a sua es
 lembrada separadamente para cada grupo. Os números não aparecem na vista visual nem no
 modo sem distrações.
 
+Ao escrever dados ou código, o editor ajuda: **Enter** mantém o recuo e aumenta-o depois de
+`{`, `[` ou de uma chave YAML; **Tab** e **Shift+Tab** aumentam ou reduzem o recuo das linhas
+selecionadas como o arquivo já faz (em YAML, sempre com espaços); parênteses, colchetes, chaves
+e aspas fecham-se sozinhos e, quando o cursor toca num desses sinais (exceto as aspas), o seu
+par é realçado. **Editar → Comentar ou descomentar linhas** (Ctrl+/) funciona em todos estes
+formatos, exceto JSON, que não tem comentários.
+
 ## Exportar e imprimir
 
 **Arquivo → Exportar** oferece **PDF**, **HTML**, **ODF (.odt)**, **DOCX
@@ -481,6 +487,7 @@ recuperar o que estava escrevendo.
 | Vista dividida            | Ctrl+Shift+D     |
 | Mover linha ↑ / ↓ (código) | Alt+↑ / Alt+↓   |
 | Duplicar / eliminar / unir linha (código) | Ctrl+D / Ctrl+Shift+K / Ctrl+J |
+| Comentar linhas (código) | Ctrl+/ |
 | Estrutura                 | F9               |
 | Sem distrações            | F11              |
 | Modo de foco              | F12              |

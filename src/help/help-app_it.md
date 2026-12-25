@@ -71,8 +71,7 @@ il documento viene serializzato di nuovo in Markdown puro.
 - **Dati e configurazione**: i file `.json`, `.xml` (anche `.xsd` e `.xsl`), `.dtd`, `.css`,
   `.yaml`, `.toml`, `.ini` e `.conf` si modificano come codice colorato e si salvano così come
   sono. In JSON e XML il primo errore viene segnalato mentre scrivi: è evidenziato nel testo e
-  la barra di stato indica la riga e il motivo; fai clic per andarci. In YAML usa spazi per il
-  rientro: le tabulazioni non sono ammesse.
+  la barra di stato indica la riga e il motivo; fai clic per andarci.
 - **Disegni SVG**: i file `.svg` si modificano come XML, accanto al disegno. L'anteprima è
   semplificata (senza animazioni né immagini di altri file); **Apri nel browser** lo mostra
   com'è davvero.
@@ -405,6 +404,13 @@ per dati, codice e HTML e disattivato per Markdown e testo semplice; la tua scel
 ricordata separatamente per ciascun gruppo. I numeri non compaiono nella vista visuale né
 nella modalità senza distrazioni.
 
+Quando scrivi dati o codice, l'editor ti aiuta: **Invio** mantiene il rientro e lo aumenta
+dopo `{`, `[` o una chiave YAML; **Tab** e **Maiusc+Tab** aumentano o riducono il rientro delle
+righe selezionate come fa già il file (sempre con spazi in YAML); parentesi e virgolette si
+chiudono da sole e, quando il cursore tocca una parentesi, viene evidenziata la sua compagna.
+**Modifica → Commenta o decommenta le righe** (Ctrl+/) vale per tutti questi formati tranne
+JSON, che non ha commenti.
+
 ## Esportare e stampare
 
 **File → Esporta** offre **PDF**, **HTML**, **ODF (.odt)**, **DOCX (.docx)**,
@@ -489,6 +495,7 @@ propone di recuperare ciò che stavi scrivendo.
 | Vista divisa              | Ctrl+Maiusc+D    |
 | Sposta riga ↑ / ↓ (sorgente) | Alt+↑ / Alt+↓ |
 | Duplica / elimina / unisci riga (sorgente) | Ctrl+D / Ctrl+Maiusc+K / Ctrl+J |
+| Commenta le righe (codice) | Ctrl+/ |
 | Struttura                 | F9               |
 | Senza distrazioni         | F11              |
 | Modalità focus            | F12              |

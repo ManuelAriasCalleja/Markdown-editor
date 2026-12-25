@@ -70,6 +70,10 @@ public:
         m_previewOnlyActions = previewOnly;
         m_webNeverActions = webNever;
     }
+    /// \brief Fija la acción de comentar, que solo vale en los formatos con comentarios.
+    void setCommentAction(QAction *action) { m_commentAction = action; }
+    /// \brief ¿El formato del documento tiene comentarios?
+    void setCommentable(bool on);
     /// \brief Fija la acción «Números de línea», cuyo estado depende del documento.
     void setLineNumbersAction(QAction *action) { m_lineNumbersAction = action; }
     /// \brief Si el contenido es prosa o código: cada uno recuerda aparte si lleva
@@ -168,6 +172,7 @@ private:
     QAction *m_sourceModeAction = nullptr;
     QAction *m_splitAction = nullptr;
     QAction *m_lineNumbersAction = nullptr;
+    QAction *m_commentAction = nullptr;
     QList<QAction *> m_wysiwygActions;
     QList<QAction *> m_markdownActions;
     QList<QAction *> m_previewOnlyActions;
@@ -176,6 +181,7 @@ private:
 
     bool m_literal = false;                 // documento de texto plano (implica m_sourceMode)
     bool m_prose = true;                    // Markdown o texto plano, no código
+    bool m_commentable = false;
     bool m_previewable = false;             // literal con vista previa
     bool m_webPage = false;
     bool m_previewShown = false;

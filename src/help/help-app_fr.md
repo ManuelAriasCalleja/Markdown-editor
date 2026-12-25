@@ -75,7 +75,7 @@ document est sérialisé de nouveau en Markdown pur.
   `.css`, `.yaml`, `.toml`, `.ini` et `.conf` se modifient sous forme de code coloré et sont
   enregistrés tels quels. En JSON et XML, la première erreur est signalée pendant la saisie :
   elle est marquée dans le texte et la barre d'état indique la ligne et la raison ; cliquez
-  dessus pour y aller. En YAML, indentez avec des espaces : les tabulations sont interdites.
+  dessus pour y aller.
 - **Dessins SVG** : les `.svg` se modifient comme du XML, à côté du dessin. L'aperçu est
   simplifié (sans animations ni images d'autres fichiers) ; **Ouvrir dans le navigateur** le
   montre tel qu'il est.
@@ -410,6 +410,14 @@ activée au départ pour les données, le code et le HTML, et désactivée pour 
 le texte brut ; votre choix est mémorisé séparément pour chaque groupe. Les numéros
 n'apparaissent ni dans la vue visuelle ni en mode sans distraction.
 
+Quand vous écrivez des données ou du code, l'éditeur vous aide : **Entrée** conserve
+l'indentation et l'augmente après `{`, `[` ou une clé YAML ; **Tab** et **Maj+Tab** indentent
+ou désindentent les lignes sélectionnées comme le fait déjà le fichier (toujours avec des
+espaces en YAML) ; les parenthèses, crochets, accolades et guillemets se ferment tout seuls et,
+quand le curseur touche l'un de ces signes (sauf les guillemets), son pendant est surligné.
+**Édition → Commenter ou décommenter les lignes** (Ctrl+/) fonctionne dans tous ces formats
+sauf JSON, qui n'a pas de commentaires.
+
 ## Exporter et imprimer
 
 **Fichier → Exporter** propose **PDF**, **HTML**, **ODF (.odt)**, **DOCX (.docx)**,
@@ -494,6 +502,7 @@ elle propose à la réouverture de récupérer ce que vous étiez en train d'éc
 | Vue partagée              | Ctrl+Maj+D       |
 | Déplacer la ligne ↑ / ↓ (source) | Alt+↑ / Alt+↓ |
 | Dupliquer / supprimer / fusionner la ligne (source) | Ctrl+D / Ctrl+Maj+K / Ctrl+J |
+| Commenter les lignes (code) | Ctrl+/ |
 | Plan                      | F9               |
 | Sans distraction          | F11              |
 | Mode focus                | F12              |

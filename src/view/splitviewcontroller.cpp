@@ -128,8 +128,18 @@ void SplitViewController::syncActionsToMode()
         a->setEnabled(m_previewable);
     for (QAction *a : m_webNeverActions)
         a->setEnabled(!m_webPage);
+    if (m_commentAction)
+        m_commentAction->setEnabled(m_commentable);
     m_outline->setEnabled(!m_sourceMode);
     syncLineNumbersAction();
+}
+
+void SplitViewController::setCommentable(bool on)
+{
+    if (on == m_commentable)
+        return;
+    m_commentable = on;
+    syncActionsToMode();
 }
 
 void SplitViewController::setProse(bool on)

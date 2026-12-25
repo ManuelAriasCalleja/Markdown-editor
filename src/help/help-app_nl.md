@@ -75,7 +75,7 @@ document weer naar pure Markdown geserialiseerd.
   `.yaml`-, `.toml`-, `.ini`- en `.conf`-bestanden bewerk je als gekleurde code en worden
   ongewijzigd opgeslagen. In JSON en XML wordt de eerste fout tijdens het typen gemeld: ze is
   in de tekst gemarkeerd en de statusbalk geeft de regel en de reden; klik erop om erheen te
-  gaan. Laat in YAML inspringen met spaties: tabs zijn niet toegestaan.
+  gaan.
 - **SVG-tekeningen**: `.svg`-bestanden bewerk je als XML, naast de tekening. Het voorbeeld is
   vereenvoudigd (zonder animaties of afbeeldingen uit andere bestanden); **Openen in browser**
   toont de tekening zoals ze echt is.
@@ -411,6 +411,13 @@ staat dit aanvankelijk aan, voor Markdown en platte tekst uit; je keuze wordt vo
 groep apart onthouden. In de visuele weergave en de afleidingsvrije modus verschijnen
 geen nummers.
 
+Bij het schrijven van gegevens of code helpt de editor mee: **Enter** behoudt de inspringing
+en vergroot die na `{`, `[` of een YAML-sleutel; **Tab** en **Shift+Tab** laten de
+geselecteerde regels verder of minder ver inspringen, zoals het bestand dat al doet (in YAML
+altijd met spaties); haakjes en aanhalingstekens sluiten vanzelf en als de cursor een haakje
+raakt, wordt het bijbehorende gemarkeerd. **Bewerken → Regels wel of niet als commentaar**
+(Ctrl+/) werkt in al deze formaten behalve JSON, dat geen commentaar kent.
+
 ## Exporteren en afdrukken
 
 **Bestand → Exporteren** biedt **PDF**, **HTML**, **ODF (.odt)**, **DOCX
@@ -496,6 +503,7 @@ openen aan om te herstellen wat je aan het schrijven was.
 | Gesplitste weergave       | Ctrl+Shift+D     |
 | Regel verplaatsen ↑ / ↓ (bron) | Alt+↑ / Alt+↓ |
 | Regel dupliceren / verwijderen / samenvoegen (bron) | Ctrl+D / Ctrl+Shift+K / Ctrl+J |
+| Regels als commentaar (code) | Ctrl+/ |
 | Overzicht                 | F9               |
 | Afleidingsvrij            | F11              |
 | Focusmodus                | F12              |

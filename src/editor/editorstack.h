@@ -15,6 +15,7 @@
 #include "moveline.h"  // mdmoveline::Result (comandos de línea)
 
 class QByteArray;
+class QKeyEvent;
 class FocusEditor;
 class ImageObject;
 class CodeBlockHighlighter;
@@ -173,6 +174,12 @@ public:
     void duplicateLine();
     void deleteLine();
     void joinLines();
+    /// \brief Ayudas al teclear código (`mdcode`): Intro, Tab, Mayús+Tab y signos que se
+    /// cierran solos. En prosa y en Markdown no hace nada.
+    /// \return true si se ha ocupado de la tecla.
+    bool handleCodeKey(const QKeyEvent *event);
+    /// \brief Comenta o descomenta las líneas seleccionadas, si el formato lo permite.
+    void toggleComment();
 
 signals:
     /// \brief Apareció, cambió o se corrigió el error de JSON o XML (problemText()).
@@ -226,6 +233,9 @@ private:
     void rebuildExtraSelections(QTextEdit *ed);
     // Capa del error de JSON o XML: un subrayado ondulado donde está.
     QList<QTextEdit::ExtraSelection> problemSelections(QTextEdit *ed) const;
+    QList<QTextEdit::ExtraSelection> bracketSelections(QTextEdit *ed) const;
+    // ¿Es un documento de código o datos (literal y sin ser prosa)?
+    bool isCode() const;
     // Comprueba el texto (mdcheck) si su formato lo pide, y avisa si cambia el resultado.
     void checkSyntax();
     // Capa del modo foco: atenúa todo `ed` salvo el párrafo del cursor (tramos de

@@ -112,33 +112,38 @@
 <context>
     <name>EditorStack</name>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="74"/>
-        <location filename="../src/view/splitviewcontroller.cpp" line="176"/>
+        <location filename="../src/editor/editorstack.cpp" line="76"/>
+        <location filename="../src/view/splitviewcontroller.cpp" line="186"/>
         <source>Editor del documento</source>
         <translation>文档编辑器</translation>
     </message>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="77"/>
+        <location filename="../src/editor/editorstack.cpp" line="79"/>
         <source>Editor visual: el formato se aplica sobre el texto renderizado, sin ver la sintaxis Markdown.</source>
         <translation>可视化编辑器：直接在渲染后的文本上设置格式，无需查看 Markdown 语法。</translation>
     </message>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="81"/>
+        <location filename="../src/editor/editorstack.cpp" line="83"/>
         <source>Empieza a escribir. Da formato con la barra o tecleando Markdown.</source>
         <translation>开始输入吧。可以使用工具栏设置格式，也可以直接键入 Markdown。</translation>
     </message>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="439"/>
+        <location filename="../src/editor/editorstack.cpp" line="443"/>
         <source>Línea %1: %2</source>
         <translation>第 %1 行：%2</translation>
     </message>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="476"/>
+        <location filename="../src/editor/editorstack.cpp" line="554"/>
+        <source>No se puede comentar: dentro ya hay un comentario o «%1»</source>
+        <translation>无法注释：所选内容中已有注释或“%1”</translation>
+    </message>
+    <message>
+        <location filename="../src/editor/editorstack.cpp" line="571"/>
         <source>No se pudo abrir el navegador.</source>
         <translation>无法打开浏览器。</translation>
     </message>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="945"/>
+        <location filename="../src/editor/editorstack.cpp" line="1041"/>
         <source>Fórmula: %1</source>
         <translation>公式：%1</translation>
     </message>
@@ -740,535 +745,545 @@ o descárgalo de https://pandoc.org/installing.html. No hace falta reiniciar md-
         <translation>Ctrl+单击可打开链接：%1</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowinput.cpp" line="568"/>
+        <location filename="../src/app/mainwindowinput.cpp" line="570"/>
         <source>No se abre desde la vista previa: %1</source>
         <translation>不从预览中打开：%1</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowinput.cpp" line="589"/>
+        <location filename="../src/app/mainwindowinput.cpp" line="591"/>
         <location filename="../src/editor/insertcontroller.cpp" line="333"/>
         <source>El documento no tiene encabezados.</source>
         <translation>本文档没有标题。</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowinput.cpp" line="615"/>
+        <location filename="../src/app/mainwindowinput.cpp" line="617"/>
         <source>Ir a línea</source>
         <translation>跳转到行</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowinput.cpp" line="615"/>
+        <location filename="../src/app/mainwindowinput.cpp" line="617"/>
         <source>Número de línea (1–%1):</source>
         <translation>行号（1–%1）：</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowinput.cpp" line="700"/>
+        <location filename="../src/app/mainwindowinput.cpp" line="702"/>
         <source>La nota [^%1] no tiene definición</source>
         <translation>脚注 [^%1] 没有定义</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="120"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="121"/>
         <source>&amp;Archivo</source>
         <translation>文件(&amp;A)</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="122"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="123"/>
         <source>&amp;Nuevo</source>
         <translation>新建(&amp;N)</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="126"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="127"/>
         <source>Nuevo texto plano</source>
         <translation>新建纯文本</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="127"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="128"/>
         <source>Crea un documento de texto sin formato (.txt)</source>
         <translation>创建一个无格式的文本文档（.txt）</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="130"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="131"/>
         <source>Nuevo desde &amp;plantilla</source>
         <translation>从模板新建(&amp;P)</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="133"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="134"/>
         <source>&amp;Abrir...</source>
         <translation>打开(&amp;A)...</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="137"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="138"/>
         <source>Abrir &amp;recientes</source>
         <translation>打开最近的文件(&amp;R)</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="142"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="143"/>
         <source>&amp;Importar</source>
         <translation>导入(&amp;I)</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="143"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="144"/>
         <source>Desde &amp;HTML...</source>
         <translation>从 HTML 导入(&amp;H)...</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="145"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="146"/>
         <source>Convierte una página HTML a Markdown y la abre como documento nuevo</source>
         <translation>将 HTML 网页转换为 Markdown，并作为新文档打开</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="147"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="148"/>
         <source>Desde &amp;EPUB...</source>
         <translation>从 EPUB 导入(&amp;E)...</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="149"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="150"/>
         <source>Convierte un libro EPUB a Markdown y lo abre como documento nuevo</source>
         <translation>将 EPUB 电子书转换为 Markdown，并作为新文档打开</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="151"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="152"/>
         <source>Otros formatos (&amp;Pandoc)...</source>
         <translation>其他格式（Pandoc）(&amp;P)...</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="153"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="154"/>
         <source>Importa DOCX, ODT, RTF, LaTeX, reStructuredText… mediante Pandoc (si está instalado)</source>
         <translation>通过 Pandoc 导入 DOCX、ODT、RTF、LaTeX、reStructuredText…（需已安装 Pandoc）</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="156"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="157"/>
         <source>&amp;Guardar</source>
         <translation>保存(&amp;G)</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="160"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="161"/>
         <source>Guardar &amp;como...</source>
         <translation>另存为(&amp;C)...</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="164"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="165"/>
         <source>Guardar como &amp;plantilla...</source>
         <translation>保存为模板(&amp;P)...</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="166"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="167"/>
         <source>Guarda el documento actual como una plantilla reutilizable</source>
         <translation>将当前文档保存为可重复使用的模板</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="170"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="171"/>
         <source>&amp;Revertir a lo guardado</source>
         <translation>还原为已保存的版本(&amp;R)</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="171"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="172"/>
         <source>Descarta los cambios y recarga el archivo del disco</source>
         <translation>放弃更改，并从磁盘重新加载文件</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="181"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="182"/>
         <source>Abrir &amp;carpeta contenedora</source>
         <translation>打开所在文件夹(&amp;C)</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="184"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="185"/>
         <source>&amp;Cerrar pestaña</source>
         <translation>关闭标签页(&amp;C)</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="191"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="192"/>
         <source>Reabrir pestaña cerrada</source>
         <translation>重新打开已关闭的标签页</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="195"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="196"/>
         <source>Vuelve a abrir la última pestaña cerrada</source>
         <translation>重新打开最近关闭的标签页</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="200"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="201"/>
         <source>&amp;Exportar</source>
         <translation>导出(&amp;E)</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="201"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="202"/>
         <source>A PDF...</source>
         <translation>导出为 PDF...</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="204"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="205"/>
         <source>A HTML...</source>
         <translation>导出为 HTML...</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="206"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="207"/>
         <source>A ODF (ODT)...</source>
         <translation>导出为 ODF (ODT)...</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="208"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="209"/>
         <source>A DOCX (Word)...</source>
         <translation>导出为 DOCX (Word)...</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="210"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="211"/>
         <source>A LaTeX...</source>
         <translation>导出为 LaTeX...</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="212"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="213"/>
         <source>A EPUB...</source>
         <translation>导出为 EPUB...</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="214"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="215"/>
         <source>A texto plano (TXT)...</source>
         <translation>导出为纯文本 (TXT)...</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="218"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="219"/>
         <source>Selección a PDF...</source>
         <translation>将所选内容导出为 PDF...</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="219"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="220"/>
         <source>Exporta a PDF solo el texto seleccionado</source>
         <translation>仅将选中的文本导出为 PDF</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="224"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="225"/>
         <source>&amp;Vista previa de impresión...</source>
         <translation>打印预览(&amp;V)...</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="227"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="228"/>
         <source>&amp;Imprimir...</source>
         <translation>打印(&amp;I)...</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="231"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="232"/>
         <source>Imprimir &amp;selección...</source>
         <translation>打印所选内容(&amp;S)...</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="232"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="233"/>
         <source>Imprime solo el texto seleccionado</source>
         <translation>仅打印选中的文本</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="237"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="238"/>
         <source>&amp;Salir</source>
         <translation>退出(&amp;S)</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="271"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="272"/>
         <source>Gestionar plantillas...</source>
         <translation>管理模板...</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="277"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="278"/>
         <source>&amp;Editar</source>
         <translation>编辑(&amp;E)</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="279"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="280"/>
         <source>Deshacer</source>
         <translation>撤销</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="283"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="284"/>
         <source>Rehacer</source>
         <translation>重做</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="289"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="290"/>
         <source>Pegar como texto plano</source>
         <translation>粘贴为纯文本</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="298"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="299"/>
         <source>Pegar como Markdown</source>
         <translation>粘贴为 Markdown</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="323"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="324"/>
         <source>Copiar como HTML</source>
         <translation>复制为 HTML</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="326"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="327"/>
         <source>Copiar como Markdown</source>
         <translation>复制为 Markdown</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="334"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="335"/>
         <source>Transformar texto</source>
         <translation>转换文本</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="343"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="344"/>
         <source>MAYÚSCULAS</source>
         <translation>全部大写</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="346"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="347"/>
         <source>minúsculas</source>
         <translation>全部小写</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="349"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="350"/>
         <source>Capitalizar</source>
         <translation>首字母大写</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="353"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="354"/>
         <source>Tipografía inteligente</source>
         <translation>智能排版</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="354"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="355"/>
         <source>Convierte -- — ... y comillas rectas en sus formas tipográficas</source>
         <translation>将 -- — ... 和直引号转换为对应的排版符号</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="358"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="359"/>
         <source>Ordenar líneas</source>
         <translation>行排序</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="373"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="374"/>
         <source>Limpiar Markdown</source>
         <translation>整理 Markdown</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="375"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="376"/>
         <source>Normaliza viñetas, espacios y líneas en blanco (sin tocar el código)</source>
         <translation>规范项目符号、空格和空行（不改动代码）</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="381"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="380"/>
+        <source>Comentar o descomentar líneas</source>
+        <translation>注释或取消注释行</translation>
+    </message>
+    <message>
+        <location filename="../src/app/mainwindowmenus.cpp" line="383"/>
+        <source>Convierte en comentario las líneas seleccionadas de un archivo de código, o deja de hacerlo</source>
+        <translation>将代码文件中选定的行变为注释，或取消注释</translation>
+    </message>
+    <message>
+        <location filename="../src/app/mainwindowmenus.cpp" line="390"/>
         <source>Buscar...</source>
         <translation>查找...</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="388"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="397"/>
         <source>Buscar siguiente</source>
         <translation>查找下一个</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="393"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="402"/>
         <source>Buscar anterior</source>
         <translation>查找上一个</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="398"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="407"/>
         <source>Reemplazar...</source>
         <translation>替换...</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="403"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="412"/>
         <source>&amp;Preferencias...</source>
         <translation>首选项(&amp;P)...</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="454"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="463"/>
         <source>Negrita</source>
         <translation>粗体</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="458"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="467"/>
         <source>Cursiva</source>
         <translation>斜体</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="462"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="471"/>
         <source>Subrayado</source>
         <translation>下划线</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="468"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="477"/>
         <source>Tachado</source>
         <translation>删除线</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="472"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="481"/>
         <source>Código</source>
         <translation>代码</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="480"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="489"/>
         <source>Código en línea</source>
         <translation>行内代码</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="481"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="490"/>
         <location filename="../src/editor/insertcontroller.cpp" line="119"/>
         <source>Enlace</source>
         <translation>链接</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="482"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="491"/>
         <source>Insertar o editar enlace</source>
         <translation>插入或编辑链接</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="483"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="492"/>
         <source>❝ Cita</source>
         <translation>❝ 引用</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="484"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="493"/>
         <source>Convertir en cita</source>
         <translation>转换为引用</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="485"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="494"/>
         <source>Bloque</source>
         <translation>代码块</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="486"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="495"/>
         <source>Bloque de código</source>
         <translation>代码块</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="487"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="496"/>
         <source>H1</source>
         <translation>H1</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="489"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="498"/>
         <source>H2</source>
         <translation>H2</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="491"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="500"/>
         <source>H3</source>
         <translation>H3</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="493"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="502"/>
         <source>H4</source>
         <translation>H4</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="495"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="504"/>
         <source>H5</source>
         <translation>H5</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="497"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="506"/>
         <source>H6</source>
         <translation>H6</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="499"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="508"/>
         <source>Lista de viñetas</source>
         <translation>项目符号列表</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="501"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="510"/>
         <source>Lista numerada</source>
         <translation>编号列表</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="503"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="512"/>
         <location filename="../src/markdown/doctemplates.cpp" line="143"/>
         <source>Lista de tareas</source>
         <translation>任务列表</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="520"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="529"/>
         <source>&amp;Formato</source>
         <translation>格式(&amp;F)</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="528"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="537"/>
         <source>Resaltar</source>
         <translation>高亮</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="531"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="540"/>
         <source>Resaltar el texto seleccionado (==marca==)</source>
         <translation>高亮选中的文本（==标记==）</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="536"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="545"/>
         <source>Superíndice</source>
         <translation>上标</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="539"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="548"/>
         <source>Superíndice del texto seleccionado (^x^)</source>
         <translation>将选中的文本设为上标（^x^）</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="544"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="553"/>
         <source>Subíndice</source>
         <translation>下标</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="547"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="556"/>
         <source>Subíndice del texto seleccionado (~x~)</source>
         <translation>将选中的文本设为下标（~x~）</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="560"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="569"/>
         <source>Promover encabezado</source>
         <translation>提升标题级别</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="563"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="572"/>
         <source>Sube el encabezado un nivel (hacia H1)</source>
         <translation>将标题提升一级（趋向 H1）</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="568"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="577"/>
         <source>Degradar encabezado</source>
         <translation>降低标题级别</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="571"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="580"/>
         <source>Baja el encabezado un nivel (hacia H6)</source>
         <translation>将标题降低一级（趋向 H6）</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="581"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="590"/>
         <source>Aumentar sangría</source>
         <translation>增加缩进</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="586"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="595"/>
         <source>Disminuir sangría</source>
         <translation>减少缩进</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="595"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="604"/>
         <source>Lenguaje del bloque...</source>
         <translation>代码块语言...</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="596"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="605"/>
         <source>Fija el lenguaje del bloque de código (resaltado)</source>
         <translation>设置代码块的语言（用于语法高亮）</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="612"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="621"/>
         <source>&amp;Insertar</source>
         <translation>插入(&amp;I)</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="614"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="623"/>
         <source>Enlace...</source>
         <translation>链接...</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="617"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="626"/>
         <source>Imagen...</source>
         <translation>图片...</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="620"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="629"/>
         <location filename="../src/editor/insertcontroller.cpp" line="189"/>
         <location filename="../src/editor/insertcontroller.cpp" line="206"/>
         <location filename="../src/editor/insertcontroller.cpp" line="250"/>
@@ -1276,237 +1291,237 @@ o descárgalo de https://pandoc.org/installing.html. No hace falta reiniciar md-
         <translation>粘贴图片</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="621"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="630"/>
         <source>Guarda la imagen del portapapeles y la inserta</source>
         <translation>保存剪贴板中的图片并插入到文档</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="624"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="633"/>
         <source>Tabla...</source>
         <translation>表格...</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="627"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="636"/>
         <source>Tabla desde el portapapeles</source>
         <translation>从剪贴板插入表格</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="628"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="637"/>
         <source>Convierte los datos TSV/CSV del portapapeles en una tabla</source>
         <translation>将剪贴板中的 TSV/CSV 数据转换为表格</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="633"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="642"/>
         <source>El portapapeles no contiene datos de tabla (TSV/CSV).</source>
         <translation>剪贴板中没有表格数据（TSV/CSV）。</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="641"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="650"/>
         <source>Regla horizontal</source>
         <translation>水平分隔线</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="644"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="653"/>
         <source>Índice (TOC)</source>
         <translation>目录 (TOC)</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="645"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="654"/>
         <source>Inserta un índice con los encabezados del documento</source>
         <translation>插入由文档标题组成的目录</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="648"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="657"/>
         <source>Fórmula...</source>
         <translation>公式...</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="653"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="662"/>
         <source>Nota al pie</source>
         <translation>脚注</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="656"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="665"/>
         <source>Inserta una referencia [^n] y su definición al final del documento</source>
         <translation>插入引用标记 [^n]，并在文档末尾添加其定义</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="662"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="671"/>
         <source>Admonición</source>
         <translation>警示块</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="663"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="672"/>
         <source>Inserta un bloque destacado (nota, aviso, etc.)</source>
         <translation>插入醒目的提示块（注意、警告等）</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="665"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="674"/>
         <source>Nota</source>
         <translation>注意</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="666"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="675"/>
         <source>Consejo</source>
         <translation>提示</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="667"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="676"/>
         <source>Importante</source>
         <translation>重要</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="668"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="677"/>
         <source>Advertencia</source>
         <translation>警告</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="669"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="678"/>
         <source>Precaución</source>
         <translation>小心</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="678"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="687"/>
         <source>Símbolos especiales...</source>
         <translation>特殊符号...</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="679"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="688"/>
         <source>Inserta símbolos no habituales, por categorías</source>
         <translation>按类别插入不常用的符号</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="682"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="691"/>
         <source>Fecha</source>
         <translation>日期</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="683"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="692"/>
         <source>Inserta la fecha actual en formato local</source>
         <translation>按本地格式插入当前日期</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="686"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="695"/>
         <source>Fecha y hora</source>
         <translation>日期和时间</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="687"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="696"/>
         <source>Inserta la fecha y la hora actuales en formato local</source>
         <translation>按本地格式插入当前的日期和时间</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="693"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="702"/>
         <source>Snippet</source>
         <translation>代码片段</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="715"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="724"/>
         <source>(sin snippets)</source>
         <translation>（没有代码片段）</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="719"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="728"/>
         <source>Gestionar snippets...</source>
         <translation>管理代码片段...</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="734"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="743"/>
         <source>&amp;Tabla</source>
         <translation>表格(&amp;T)</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="736"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="745"/>
         <source>Insertar fila encima</source>
         <translation>在上方插入行</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="738"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="747"/>
         <source>Insertar fila debajo</source>
         <translation>在下方插入行</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="740"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="749"/>
         <source>Insertar columna a la izquierda</source>
         <translation>在左侧插入列</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="742"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="751"/>
         <source>Insertar columna a la derecha</source>
         <translation>在右侧插入列</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="746"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="755"/>
         <source>Eliminar fila</source>
         <translation>删除行</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="748"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="757"/>
         <source>Eliminar columna</source>
         <translation>删除列</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="752"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="761"/>
         <source>Alinear columna</source>
         <translation>列对齐方式</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="753"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="762"/>
         <source>Izquierda</source>
         <translation>左对齐</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="755"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="764"/>
         <source>Centrar</source>
         <translation>居中</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="757"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="766"/>
         <source>Derecha</source>
         <translation>右对齐</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="761"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="770"/>
         <source>Ordenar filas por columna</source>
         <translation>按列排序各行</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="762"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="771"/>
         <source>Ascendente</source>
         <translation>升序</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="764"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="773"/>
         <source>Descendente</source>
         <translation>降序</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="775"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="784"/>
         <source>&amp;Ver</source>
         <translation>视图(&amp;V)</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="777"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="786"/>
         <source>Código fuente Markdown</source>
         <translation>Markdown 源代码</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="783"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="792"/>
         <source>Vista dividida</source>
         <translation>分屏视图</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="789"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="798"/>
         <source>Editar WYSIWYG y código fuente a la vez, lado a lado; en una página HTML, su código y la vista previa</source>
         <translation>并排同时编辑所见即所得视图和源代码；对于 HTML 页面，则为其代码和预览</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="794"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="803"/>
         <source>Abrir en el navegador</source>
         <translation>在浏览器中打开</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="795"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="804"/>
         <source>Abre la página o el dibujo en tu navegador, tal como es</source>
         <translation>在浏览器中打开页面或图形，显示其真实效果</translation>
     </message>
@@ -1519,239 +1534,239 @@ o descárgalo de https://pandoc.org/installing.html. No hace falta reiniciar md-
         <translation type="vanished">同时并排编辑所见即所得视图和源代码</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="798"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="807"/>
         <source>Sin distracciones</source>
         <translation>无干扰模式</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="802"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="811"/>
         <source>Pantalla completa, sin barras, con el texto centrado (ESC o F11 para salir)</source>
         <translation>全屏显示，隐藏工具栏，文本居中（按 ESC 或 F11 退出）</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="806"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="815"/>
         <source>Modo foco</source>
         <translation>专注模式</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="813"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="822"/>
         <source>Centra la línea del cursor y atenúa todo salvo el párrafo actual</source>
         <translation>将光标所在行居中，并淡化当前段落以外的内容</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="822"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="831"/>
         <source>Resaltar la línea actual</source>
         <translation>高亮当前行</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="825"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="834"/>
         <source>Marca con un fondo sutil la línea del cursor</source>
         <translation>用淡淡的背景色标出光标所在行</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="833"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="842"/>
         <source>Números de línea</source>
         <translation>行号</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="835"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="844"/>
         <source>Numera las líneas en el editor de código</source>
         <translation>在代码编辑器中为各行编号</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="845"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="854"/>
         <source>Números de página al imprimir</source>
         <translation>打印时显示页码</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="848"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="857"/>
         <source>Añade el número de página en el pie al imprimir o exportar a PDF</source>
         <translation>打印或导出为 PDF 时在页脚添加页码</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="856"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="865"/>
         <source>Interlineado</source>
         <translation>行距</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="860"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="869"/>
         <source>Sencillo</source>
         <translation>单倍</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="861"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="870"/>
         <source>1,5 líneas</source>
         <translation>1.5 倍</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="862"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="871"/>
         <source>Doble</source>
         <translation>双倍</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="882"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="891"/>
         <source>Esquema</source>
         <translation>大纲</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="887"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="896"/>
         <source>Ir a encabezado...</source>
         <translation>跳转到标题...</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="890"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="899"/>
         <source>Salta a un encabezado del documento</source>
         <translation>跳转到文档中的某个标题</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="894"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="903"/>
         <source>Ir a línea...</source>
         <translation>跳转到行...</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="897"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="906"/>
         <source>Salta a un número de línea</source>
         <translation>跳转到指定的行号</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="900"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="909"/>
         <source>Paleta de comandos...</source>
         <translation>命令面板...</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="903"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="912"/>
         <source>Busca y ejecuta cualquier acción por su nombre</source>
         <translation>按名称查找并执行任意操作</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="909"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="918"/>
         <source>Aumentar letra</source>
         <translation>增大字号</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="914"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="923"/>
         <source>Reducir letra</source>
         <translation>减小字号</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="918"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="927"/>
         <source>Tamaño normal</source>
         <translation>恢复默认字号</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="924"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="933"/>
         <source>Estadísticas del documento...</source>
         <translation>文档统计...</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="927"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="936"/>
         <source>Mostrar contador de palabras</source>
         <translation>显示字数统计</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="937"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="946"/>
         <source>Mostrar línea y columna</source>
         <translation>显示行号和列号</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="947"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="956"/>
         <source>Previsualizar diagramas</source>
         <translation>预览图表</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="951"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="960"/>
         <source>Renderiza los bloques mermaid/plantuml como imagen bajo el bloque</source>
         <translation>将 mermaid/plantuml 代码块渲染为图片，显示在代码块下方</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="960"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="969"/>
         <location filename="../src/spell/spellcontroller.cpp" line="199"/>
         <location filename="../src/spell/spellcontroller.cpp" line="287"/>
         <source>Corrección ortográfica</source>
         <translation>拼写检查</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="963"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="972"/>
         <source>Subraya las palabras mal escritas según el idioma del documento</source>
         <translation>根据文档语言为拼写错误的单词加下划线</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="974"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="983"/>
         <source>Idioma de corrección</source>
         <translation>拼写检查语言</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="978"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="987"/>
         <source>Automático (según el documento)</source>
         <translation>自动（依据文档）</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="1003"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="1012"/>
         <source>Tema</source>
         <translation>主题</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="1012"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="1021"/>
         <source>Claro</source>
         <translation>浅色</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="1013"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="1022"/>
         <source>Oscuro</source>
         <translation>深色</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="1014"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="1023"/>
         <source>Alto contraste</source>
         <translation>高对比度</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="1044"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="1053"/>
         <source>Seguir el sistema</source>
         <translation>跟随系统</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="1048"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="1057"/>
         <source>Usa el tema claro u oscuro según la configuración del sistema operativo</source>
         <translation>根据操作系统的设置使用浅色或深色主题</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="1062"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="1071"/>
         <source>Luz cálida nocturna</source>
         <translation>夜间暖光</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="1066"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="1075"/>
         <source>Tiñe el fondo del editor de tono ámbar según la hora, más cálido de noche</source>
         <translation>按时间为编辑器背景添加琥珀色调，夜间更暖</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="1076"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="1085"/>
         <source>Automático (sistema)</source>
         <translation>自动（跟随系统）</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="1089"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="1098"/>
         <source>Idioma</source>
         <translation>语言</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="1105"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="1114"/>
         <source>A&amp;yuda</source>
         <translation>帮助(&amp;Y)</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="1106"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="1115"/>
         <source>&amp;Manual</source>
         <translation>手册(&amp;M)</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="1110"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="1119"/>
         <source>&amp;Acerca de</source>
         <translation>关于(&amp;A)</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="1116"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="1125"/>
         <source>Formato</source>
         <translation>格式</translation>
     </message>
@@ -3607,7 +3622,7 @@ Instala una fuente con esas escrituras —por ejemplo «Noto Sans CJK»— y vue
     <name>SplitViewController</name>
     <message>
         <location filename="../src/view/splitviewcontroller.cpp" line="39"/>
-        <location filename="../src/view/splitviewcontroller.cpp" line="178"/>
+        <location filename="../src/view/splitviewcontroller.cpp" line="188"/>
         <source>Código fuente Markdown</source>
         <translation>Markdown 源代码</translation>
     </message>

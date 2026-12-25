@@ -329,6 +329,10 @@ añadir lógica nueva: hay un `tst_*` por módulo.
     nuevo: una fila, un valor de `Syntax` y su analizador. Las expresiones regulares van por
     `mdsyntax::matchAt`, que mira un trozo corto: con `QRegularExpression::match(línea, i)`
     Qt valida la línea entera cada vez, y un JSON de una línea y un mega tardaba 45 s.
+  - **Ayudas al teclear** (`editor/codeedit`, `mdcode`): solo en literales que no son prosa
+    (`EditorStack::isCode`), desde `handleCodeKey`. Con `Syntax::None` se hace lo que vale para
+    cualquier archivo (sangría, pareja) y nada que suponga un lenguaje; el tabulador sigue siendo
+    un tabulador si el documento no enseña otra cosa, porque podría ser un `.tsv`.
   - **Errores de JSON y XML** (`io/datacheck`, `mdcheck`): `EditorStack::checkSyntax` con
     debounce, una capa más de `rebuildExtraSelections` y el botón de la barra de estado. El
     JSON tiene analizador propio porque `QJsonDocument` señala mal el sitio;

@@ -73,8 +73,7 @@ serializat înapoi în Markdown pur.
 - **Date și configurare**: fișierele `.json`, `.xml` (și `.xsd`, `.xsl`), `.dtd`, `.css`,
   `.yaml`, `.toml`, `.ini` și `.conf` se editează ca un cod colorat și se salvează așa cum
   sunt. În JSON și XML, prima eroare este semnalată în timp ce scrii: este marcată în text, iar
-  bara de stare arată linia și motivul; dă clic pentru a merge acolo. În YAML, indentează cu
-  spații: tabulatorii nu sunt permiși.
+  bara de stare arată linia și motivul; dă clic pentru a merge acolo.
 - **Desene SVG**: fișierele `.svg` se editează ca XML, lângă desen. Previzualizarea este
   simplificată (fără animații și fără imagini din alte fișiere); **Deschide în browser** îl
   arată așa cum este.
@@ -405,6 +404,13 @@ activată pentru date, cod și HTML și dezactivată pentru Markdown și text si
 ta este reținută separat pentru fiecare grup. Numerele nu apar în vizualizarea vizuală și
 nici în modul fără distrageri.
 
+Când scrii date sau cod, editorul te ajută: **Enter** păstrează indentarea și o mărește după
+`{`, `[` sau o cheie YAML; **Tab** și **Shift+Tab** măresc sau micșorează indentarea liniilor
+selectate așa cum face deja fișierul (în YAML, întotdeauna cu spații); parantezele și
+ghilimelele se închid singure, iar când cursorul atinge o paranteză, perechea ei este
+evidențiată. **Editare → Comentează sau decomentează liniile** (Ctrl+/) funcționează în toate
+aceste formate, cu excepția JSON, care nu are comentarii.
+
 ## Export și tipărire
 
 **Fișier → Exportă** oferă **PDF**, **HTML**, **ODF (.odt)**, **DOCX (.docx)**,
@@ -490,6 +496,7 @@ ce scriai.
 | Vizualizare divizată      | Ctrl+Shift+D     |
 | Mută linia ↑ / ↓ (sursă)  | Alt+↑ / Alt+↓    |
 | Duplică / șterge / unește linia (sursă) | Ctrl+D / Ctrl+Shift+K / Ctrl+J |
+| Comentează liniile (cod) | Ctrl+/ |
 | Structură                 | F9               |
 | Fără distrageri           | F11              |
 | Mod focalizare            | F12              |

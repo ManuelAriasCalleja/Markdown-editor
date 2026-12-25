@@ -76,7 +76,7 @@ Speichern wird das Dokument wieder als reines Markdown serialisiert.
   `.yaml`, `.toml`, `.ini` und `.conf` werden als farbig hervorgehobener Quelltext bearbeitet
   und unverändert gespeichert. Bei JSON und XML wird beim Tippen der erste Fehler gemeldet:
   Er ist im Text markiert, und die Statusleiste nennt Zeile und Grund; ein Klick darauf führt
-  dorthin. In YAML mit Leerzeichen einrücken: Tabulatoren sind nicht erlaubt.
+  dorthin.
 - **SVG-Zeichnungen**: `.svg`-Dateien werden als XML bearbeitet, mit der Zeichnung daneben.
   Die Vorschau ist vereinfacht (ohne Animationen und ohne Bilder aus anderen Dateien); **Im
   Browser öffnen** zeigt die Zeichnung, wie sie wirklich ist.
@@ -420,6 +420,14 @@ und HTML ist die Option von Anfang an eingeschaltet, bei Markdown und reinem Tex
 ausgeschaltet; für beide Gruppen merkt sich das Programm Ihre Wahl getrennt. In der
 visuellen Ansicht und im ablenkungsfreien Modus erscheinen keine Nummern.
 
+Beim Schreiben von Daten und Code hilft der Editor mit: Die **Eingabetaste** behält die
+Einrückung bei und erhöht sie nach `{`, `[` oder einem YAML-Schlüssel; **Tab** und
+**Umschalt+Tab** rücken die ausgewählten Zeilen ein oder aus, so wie es die Datei bereits tut
+(in YAML immer mit Leerzeichen); Klammern und Anführungszeichen schließen sich von selbst, und
+steht der Cursor an einer Klammer, wird ihr Gegenstück markiert. **Bearbeiten → Zeilen
+kommentieren oder Kommentar aufheben** (Strg+/) gilt für alle diese Formate außer JSON, das
+keine Kommentare kennt.
+
 ## Exportieren und Drucken
 
 **Datei → Exportieren** bietet **PDF**, **HTML**, **ODF (.odt)**, **DOCX (.docx)**,
@@ -504,6 +512,7 @@ automatisch gespeichert. Schließt die Anwendung unerwartet, bietet sie beim ern
 | Geteilte Ansicht          | Strg+Umschalt+D  |
 | Zeile verschieben ↑ / ↓ (Quelltext) | Alt+↑ / Alt+↓ |
 | Zeile duplizieren / löschen / verbinden (Quelltext) | Strg+D / Strg+Umschalt+K / Strg+J |
+| Zeilen kommentieren (Quelltext) | Strg+/ |
 | Gliederung                | F9               |
 | Ablenkungsfrei            | F11              |
 | Fokusmodus                | F12              |

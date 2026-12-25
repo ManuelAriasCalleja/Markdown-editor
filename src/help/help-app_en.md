@@ -69,8 +69,7 @@ serialized back to plain Markdown.
 - **Data and configuration**: `.json`, `.xml` (also `.xsd` and `.xsl`), `.dtd`, `.css`,
   `.yaml`, `.toml`, `.ini` and `.conf` files are edited as code, with colours, and saved as
   they are. In JSON and XML the first error is reported as you type: it is marked in the text
-  and the status bar gives the line and the reason; click it to go there. In YAML, indent
-  with spaces: tabs are not allowed.
+  and the status bar gives the line and the reason; click it to go there.
 - **SVG drawings**: `.svg` files are edited as XML, next to the drawing. The preview is
   simplified (no animations or images from other files); **Open in browser** shows it as it
   really is.
@@ -392,6 +391,13 @@ data, code and HTML, and off for Markdown and plain text; your choice is remembe
 separately for each group. No numbers are shown in the visual view or in
 distraction-free mode.
 
+When you write data or code, the editor lends a hand: **Enter** keeps the indentation and
+increases it after `{`, `[` or a YAML key; **Tab** and **Shift+Tab** indent or unindent the
+selected lines the way the file already does (always with spaces in YAML); brackets and
+quotes close by themselves, and when the cursor touches a bracket, its partner is
+highlighted. **Edit → Comment or uncomment lines** (Ctrl+/) works in all these formats
+except JSON, which has no comments.
+
 ## Export and print
 
 **File → Export** offers **PDF**, **HTML**, **ODF (.odt)**, **DOCX (.docx)**,
@@ -474,6 +480,7 @@ were writing.
 | Split view                | Ctrl+Shift+D     |
 | Move line ↑ / ↓ (source)  | Alt+↑ / Alt+↓    |
 | Duplicate / delete / join line (source) | Ctrl+D / Ctrl+Shift+K / Ctrl+J |
+| Comment lines (code) | Ctrl+/ |
 | Outline                   | F9               |
 | Distraction-free          | F11              |
 | Focus Mode                | F12              |

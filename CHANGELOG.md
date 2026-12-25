@@ -11,6 +11,10 @@ y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 - **Números de línea** (*Ver → Números de línea*) en el editor de código. De entrada, activados
   en datos, código y HTML, y desactivados en Markdown y texto plano; cada grupo recuerda su
   elección.
+- **Ayudas al escribir datos y código:** Intro conserva la sangría y la aumenta donde toca, Tab
+  y Mayús+Tab sangran las líneas seleccionadas (en YAML, con espacios), los signos y las
+  comillas se cierran solos y se marca la pareja del que toca el cursor.
+- **Comentar o descomentar líneas** (Ctrl+/) en los formatos que tienen comentarios.
 
 ## [2.12.0] — 2026-12-25
 
