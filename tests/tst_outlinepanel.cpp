@@ -52,7 +52,7 @@ void TestOutlinePanel::foldStatePersistsAcrossRebuild()
 
     // El usuario pliega «A».
     panel.m_tree->topLevelItem(0)->setExpanded(false);
-    QVERIFY(panel.m_collapsed.contains(QStringLiteral("A")));
+    QVERIFY(panel.m_toggled.contains(QStringLiteral("A")));
 
     // Reconstruir (como al editar) NO debe reexpandir «A», y «B» sigue expandido.
     panel.rebuild(&doc);

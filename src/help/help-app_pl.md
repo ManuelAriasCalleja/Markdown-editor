@@ -335,6 +335,10 @@ do edytora.
 (oraz ich przodków); przyciski **⊞/⊟** rozwijają lub zwijają wszystko. Ustawione
 zwinięcie jest **zachowywane** nawet podczas dalszej edycji.
 
+W plikach **JSON, XML, SVG, YAML, TOML i INI** panel pokazuje klucze, sekcje lub elementy:
+filtruje się je i przechodzi do nich tak samo, ale nie można ich przestawiać przeciąganiem.
+Elementy listy mają podaną pozycję i pierwszą wartość, aby można je było odróżnić.
+
 Pozycję struktury możesz **przeciągnąć**, aby **zmienić kolejność** tej sekcji —jej
 nagłówka, treści i podsekcji— w dokumencie, bez zmiany poziomu. Ponadto **Wstaw →
 Spis treści (TOC)** wstawia do dokumentu zagnieżdżoną listę nagłówków. **Widok →

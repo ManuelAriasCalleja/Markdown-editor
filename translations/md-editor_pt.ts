@@ -112,53 +112,53 @@
 <context>
     <name>EditorStack</name>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="77"/>
-        <location filename="../src/view/splitviewcontroller.cpp" line="196"/>
+        <location filename="../src/editor/editorstack.cpp" line="79"/>
+        <location filename="../src/view/splitviewcontroller.cpp" line="204"/>
         <source>Editor del documento</source>
         <translation>Editor do documento</translation>
     </message>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="80"/>
+        <location filename="../src/editor/editorstack.cpp" line="82"/>
         <source>Editor visual: el formato se aplica sobre el texto renderizado, sin ver la sintaxis Markdown.</source>
         <translation>Editor visual: a formatação é aplicada sobre o texto renderizado, sem mostrar a sintaxe Markdown.</translation>
     </message>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="84"/>
+        <location filename="../src/editor/editorstack.cpp" line="86"/>
         <source>Empieza a escribir. Da formato con la barra o tecleando Markdown.</source>
         <translation>Comece a escrever. Formate com a barra de ferramentas ou escrevendo Markdown.</translation>
     </message>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="445"/>
+        <location filename="../src/editor/editorstack.cpp" line="448"/>
         <source>Línea %1: %2</source>
         <translation>Linha %1: %2</translation>
     </message>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="556"/>
+        <location filename="../src/editor/editorstack.cpp" line="559"/>
         <source>No se puede comentar: dentro ya hay un comentario o «%1»</source>
         <translation>Não é possível comentar: a seleção já contém um comentário ou «%1»</translation>
     </message>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="572"/>
+        <location filename="../src/editor/editorstack.cpp" line="575"/>
         <source>Antes hay que corregir el error. %1</source>
         <translation>Primeiro é preciso corrigir o erro. %1</translation>
     </message>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="584"/>
+        <location filename="../src/editor/editorstack.cpp" line="587"/>
         <source>No se le puede dar formato: tiene demasiados niveles</source>
         <translation>Não é possível formatar: tem demasiados níveis</translation>
     </message>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="588"/>
+        <location filename="../src/editor/editorstack.cpp" line="591"/>
         <source>No hay nada que cambiar</source>
         <translation>Não há nada para alterar</translation>
     </message>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="611"/>
+        <location filename="../src/editor/editorstack.cpp" line="617"/>
         <source>No se pudo abrir el navegador.</source>
         <translation>Não foi possível abrir o navegador.</translation>
     </message>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="1081"/>
+        <location filename="../src/editor/editorstack.cpp" line="1087"/>
         <source>Fórmula: %1</source>
         <translation>Fórmula: %1</translation>
     </message>
@@ -415,7 +415,7 @@
 <context>
     <name>MainWindow</name>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="322"/>
+        <location filename="../src/app/mainwindow.cpp" line="325"/>
         <source>Editor Markdown WYSIWYG — escribe y da formato con la barra superior</source>
         <translation>Editor Markdown WYSIWYG — escreva e formate com a barra superior</translation>
     </message>
@@ -1380,17 +1380,17 @@
         <translation>&amp;Sobre</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="454"/>
+        <location filename="../src/app/mainwindow.cpp" line="457"/>
         <source>Acerca de</source>
         <translation>Sobre</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="446"/>
+        <location filename="../src/app/mainwindow.cpp" line="449"/>
         <source>Desarrollado por Manuel Arias Calleja</source>
         <translation>Desenvolvido por Manuel Arias Calleja</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="447"/>
+        <location filename="../src/app/mainwindow.cpp" line="450"/>
         <source>Editor WYSIWYG de Markdown en Qt6 + C++17.</source>
         <translation>Editor WYSIWYG de Markdown em Qt6 + C++17.</translation>
     </message>
@@ -1400,7 +1400,7 @@
         <translation>Formato</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="526"/>
+        <location filename="../src/app/mainwindow.cpp" line="529"/>
         <source>Selección: </source>
         <translation>Seleção: </translation>
     </message>
@@ -1756,27 +1756,27 @@ Instale um tipo de letra com essas escritas — por exemplo «Noto Sans CJK» �
         </translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="290"/>
+        <location filename="../src/app/mainwindow.cpp" line="293"/>
         <source>Contador de palabras</source>
         <translation>Contagem de palavras</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="296"/>
+        <location filename="../src/app/mainwindow.cpp" line="299"/>
         <source>Línea y columna</source>
         <translation>Linha e coluna</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="375"/>
+        <location filename="../src/app/mainwindow.cpp" line="378"/>
         <source>El archivo se eliminó o movió en disco.</source>
         <translation>O arquivo foi eliminado ou movido no disco.</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="445"/>
+        <location filename="../src/app/mainwindow.cpp" line="448"/>
         <source>Versión %1</source>
         <translation>Versão %1</translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/app/mainwindow.cpp" line="591"/>
+        <location filename="../src/app/mainwindow.cpp" line="594"/>
         <source>~%n min</source>
         <translation>
             <numerusform>~%n min</numerusform>
@@ -1784,12 +1784,12 @@ Instale um tipo de letra com essas escritas — por exemplo «Noto Sans CJK» �
         </translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="536"/>
+        <location filename="../src/app/mainwindow.cpp" line="539"/>
         <source>Ln %1, Col %2</source>
         <translation>Lin %1, Col %2</translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/app/mainwindow.cpp" line="517"/>
+        <location filename="../src/app/mainwindow.cpp" line="520"/>
         <source>%1 palabra(s)</source>
         <translation>
             <numerusform>%1 palavra</numerusform>
@@ -1797,7 +1797,7 @@ Instale um tipo de letra com essas escritas — por exemplo «Noto Sans CJK» �
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/app/mainwindow.cpp" line="519"/>
+        <location filename="../src/app/mainwindow.cpp" line="522"/>
         <source>%1 carácter(es)</source>
         <translation>
             <numerusform>%1 caractere</numerusform>
@@ -1805,77 +1805,77 @@ Instale um tipo de letra com essas escritas — por exemplo «Noto Sans CJK» �
         </translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="556"/>
+        <location filename="../src/app/mainwindow.cpp" line="559"/>
         <source>%1. Pulsa para ir ahí.</source>
         <translation>%1. Clique para ir até lá.</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="568"/>
+        <location filename="../src/app/mainwindow.cpp" line="571"/>
         <source>Estadísticas del documento</source>
         <translation>Estatísticas do documento</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="570"/>
+        <location filename="../src/app/mainwindow.cpp" line="573"/>
         <source>Palabras:</source>
         <translation>Palavras:</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="571"/>
+        <location filename="../src/app/mainwindow.cpp" line="574"/>
         <source>Caracteres:</source>
         <translation>Caracteres:</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="572"/>
+        <location filename="../src/app/mainwindow.cpp" line="575"/>
         <source>Caracteres (sin espacios):</source>
         <translation>Caracteres (sem espaços):</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="574"/>
+        <location filename="../src/app/mainwindow.cpp" line="577"/>
         <source>Párrafos:</source>
         <translation>Parágrafos:</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="575"/>
+        <location filename="../src/app/mainwindow.cpp" line="578"/>
         <source>Frases:</source>
         <translation>Frases:</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="576"/>
+        <location filename="../src/app/mainwindow.cpp" line="579"/>
         <source>Tiempo de lectura:</source>
         <translation>Tempo de leitura:</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="600"/>
+        <location filename="../src/app/mainwindow.cpp" line="603"/>
         <source>~%1 h</source>
         <translation>~%1 h</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="601"/>
+        <location filename="../src/app/mainwindow.cpp" line="604"/>
         <source>~%1 h %2 min</source>
         <translation>~%1 h %2 min</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="798"/>
+        <location filename="../src/app/mainwindow.cpp" line="803"/>
         <source>Copiar nombre del archivo</source>
         <translation>Copiar nome do arquivo</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="799"/>
+        <location filename="../src/app/mainwindow.cpp" line="804"/>
         <source>Copiar ruta completa</source>
         <translation>Copiar caminho completo</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="807"/>
+        <location filename="../src/app/mainwindow.cpp" line="812"/>
         <source>Abrir en una nueva ventana</source>
         <translation>Abrir numa nova janela</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="851"/>
+        <location filename="../src/app/mainwindow.cpp" line="856"/>
         <source>No se pudo abrir una nueva ventana.</source>
         <translation>Não foi possível abrir uma nova janela.</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="885"/>
+        <location filename="../src/app/mainwindow.cpp" line="912"/>
         <source>Abrir</source>
         <translation>Abrir</translation>
     </message>
@@ -1884,52 +1884,52 @@ Instale um tipo de letra com essas escritas — por exemplo «Noto Sans CJK» �
         <translation type="vanished">Arquivos Markdown (*.md *.markdown *.txt);;Todos os arquivos (*)</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="894"/>
+        <location filename="../src/app/mainwindow.cpp" line="921"/>
         <source>Importar HTML</source>
         <translation>Importar HTML</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="895"/>
+        <location filename="../src/app/mainwindow.cpp" line="922"/>
         <source>Páginas HTML (*.html *.htm);;Todos los archivos (*)</source>
         <translation>Páginas HTML (*.html *.htm);;Todos os arquivos (*)</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="901"/>
-        <location filename="../src/app/mainwindow.cpp" line="925"/>
-        <location filename="../src/app/mainwindow.cpp" line="932"/>
-        <location filename="../src/app/mainwindow.cpp" line="992"/>
-        <location filename="../src/app/mainwindow.cpp" line="1017"/>
+        <location filename="../src/app/mainwindow.cpp" line="928"/>
+        <location filename="../src/app/mainwindow.cpp" line="952"/>
+        <location filename="../src/app/mainwindow.cpp" line="959"/>
+        <location filename="../src/app/mainwindow.cpp" line="1019"/>
+        <location filename="../src/app/mainwindow.cpp" line="1044"/>
         <source>No se pudo importar</source>
         <translation>Falha ao importar</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="902"/>
-        <location filename="../src/app/mainwindow.cpp" line="926"/>
+        <location filename="../src/app/mainwindow.cpp" line="929"/>
+        <location filename="../src/app/mainwindow.cpp" line="953"/>
         <source>No se pudo leer «%1».</source>
         <translation>Não foi possível ler «%1».</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="933"/>
+        <location filename="../src/app/mainwindow.cpp" line="960"/>
         <source>No se pudo sacar texto de «%1».</source>
         <translation>Não foi possível extrair texto de «%1».</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="938"/>
+        <location filename="../src/app/mainwindow.cpp" line="965"/>
         <source>Puede que el libro esté protegido con DRM (los comprados en tiendas suelen estarlo), que esté dañado o que no sea realmente un EPUB. Prueba con una copia sin DRM o ábrelo y vuelve a exportarlo desde un programa como Calibre.</source>
         <translation>O livro pode estar protegido por DRM (os comprados em lojas geralmente estão), danificado ou não ser realmente um EPUB. Tente uma cópia sem DRM ou abra-o e exporte-o novamente a partir de um programa como o Calibre.</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="953"/>
+        <location filename="../src/app/mainwindow.cpp" line="980"/>
         <source>Falta Pandoc</source>
         <translation>Pandoc não encontrado</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="954"/>
+        <location filename="../src/app/mainwindow.cpp" line="981"/>
         <source>Para importar DOCX, ODT, RTF, LaTeX y otros formatos hace falta Pandoc, un programa aparte que no está instalado.</source>
         <translation>Para importar DOCX, ODT, RTF, LaTeX e outros formatos é preciso o Pandoc, um programa à parte que não está instalado.</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="958"/>
+        <location filename="../src/app/mainwindow.cpp" line="985"/>
         <source>Instálalo con:
 
     %1
@@ -1942,12 +1942,12 @@ o descárgalo de https://pandoc.org/installing.html. No hace falta reiniciar md-
 ou baixe-o em https://pandoc.org/installing.html. Não é preciso reiniciar o md-editor: basta importar de novo.</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="993"/>
+        <location filename="../src/app/mainwindow.cpp" line="1020"/>
         <source>Pandoc no pudo convertir «%1».</source>
         <translation>O Pandoc não conseguiu converter «%1».</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="996"/>
+        <location filename="../src/app/mainwindow.cpp" line="1023"/>
         <source>La conversión tardó más de 30 segundos y se canceló. Si el documento es muy grande, conviértelo desde una terminal, sin límite de tiempo:
 
     pandoc &quot;%1&quot; -t gfm -o documento.md</source>
@@ -1956,22 +1956,22 @@ ou baixe-o em https://pandoc.org/installing.html. Não é preciso reiniciar o md
     pandoc &quot;%1&quot; -t gfm -o documento.md</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="1000"/>
+        <location filename="../src/app/mainwindow.cpp" line="1027"/>
         <source>Puede que el archivo esté dañado, protegido con contraseña, o que su extensión no corresponda a su formato real. Prueba a abrirlo con su programa original y guardarlo de nuevo.</source>
         <translation>O arquivo pode estar danificado ou protegido por senha, ou a sua extensão pode não corresponder ao formato real. Tente abri-lo no programa original e guardá-lo de novo.</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="1004"/>
+        <location filename="../src/app/mainwindow.cpp" line="1031"/>
         <source>Motivo que da Pandoc: %1</source>
         <translation>Motivo indicado pelo Pandoc: %1</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="1018"/>
+        <location filename="../src/app/mainwindow.cpp" line="1045"/>
         <source>«%1» no contiene texto que importar.</source>
         <translation>«%1» não contém texto para importar.</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="1021"/>
+        <location filename="../src/app/mainwindow.cpp" line="1048"/>
         <source>Pandoc lo leyó sin errores, pero el resultado está vacío. Suele pasar con documentos que solo tienen imágenes (por ejemplo, páginas escaneadas), cuyo texto no se puede extraer.</source>
         <translation>O Pandoc leu-o sem erros, mas o resultado está vazio. Costuma acontecer com documentos que só têm imagens (por exemplo, páginas digitalizadas), cujo texto não pode ser extraído.</translation>
     </message>
@@ -1982,12 +1982,12 @@ ou baixe-o em https://pandoc.org/installing.html. Não é preciso reiniciar o md
 %1</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="918"/>
+        <location filename="../src/app/mainwindow.cpp" line="945"/>
         <source>Importar EPUB</source>
         <translation>Importar EPUB</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="919"/>
+        <location filename="../src/app/mainwindow.cpp" line="946"/>
         <source>Libros EPUB (*.epub);;Todos los archivos (*)</source>
         <translation>Livros EPUB (*.epub);;Todos os arquivos (*)</translation>
     </message>
@@ -2008,13 +2008,13 @@ ou baixe-o em https://pandoc.org/installing.html. Não é preciso reiniciar o md
 %1</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="968"/>
+        <location filename="../src/app/mainwindow.cpp" line="995"/>
         <source>Importar con Pandoc</source>
         <translation>Importar com Pandoc</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="886"/>
-        <location filename="../src/app/mainwindow.cpp" line="969"/>
+        <location filename="../src/app/mainwindow.cpp" line="913"/>
+        <location filename="../src/app/mainwindow.cpp" line="996"/>
         <source>Documentos compatibles (%1);;Todos los archivos (*)</source>
         <translation>Documentos compatíveis (%1);;Todos os arquivos (*)</translation>
     </message>
@@ -2027,12 +2027,12 @@ ou baixe-o em https://pandoc.org/installing.html. Não é preciso reiniciar o md
         <translation type="vanished">O arquivo não produziu qualquer conteúdo.</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="1034"/>
+        <location filename="../src/app/mainwindow.cpp" line="1061"/>
         <source>Imágenes extraídas a: %1</source>
         <translation>Imagens extraídas para: %1</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="1134"/>
+        <location filename="../src/app/mainwindow.cpp" line="1161"/>
         <source>No hay pestañas cerradas para reabrir.</source>
         <translation>Não há abas fechadas para reabrir.</translation>
     </message>
@@ -2372,7 +2372,7 @@ Deseja recuperá-los?</translation>
 %2</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="797"/>
+        <location filename="../src/app/mainwindow.cpp" line="802"/>
         <location filename="../src/io/filecontroller.cpp" line="155"/>
         <source>Abrir carpeta contenedora</source>
         <translation>Abrir a pasta do documento</translation>
@@ -2490,15 +2490,15 @@ Deseja recuperá-lo?</translation>
         <translation>Descartar</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="673"/>
-        <location filename="../src/app/mainwindow.cpp" line="754"/>
-        <location filename="../src/app/mainwindow.cpp" line="1148"/>
+        <location filename="../src/app/mainwindow.cpp" line="676"/>
+        <location filename="../src/app/mainwindow.cpp" line="759"/>
+        <location filename="../src/app/mainwindow.cpp" line="1175"/>
         <location filename="../src/app/mainwindowsession.cpp" line="226"/>
         <source>Sin título</source>
         <translation>Sem título</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="753"/>
+        <location filename="../src/app/mainwindow.cpp" line="758"/>
         <location filename="../src/app/mainwindowsession.cpp" line="228"/>
         <source>%1[*] — md-editor</source>
         <translation>%1[*] — md-editor</translation>
@@ -3530,35 +3530,57 @@ Apaga este texto e começa a escrever.
 <context>
     <name>OutlinePanel</name>
     <message>
-        <location filename="../src/widgets/outlinepanel.cpp" line="127"/>
         <location filename="../src/widgets/outlinepanel.cpp" line="130"/>
+        <location filename="../src/widgets/outlinepanel.cpp" line="133"/>
         <source>Esquema</source>
         <translation>Estrutura</translation>
     </message>
     <message>
-        <location filename="../src/widgets/outlinepanel.cpp" line="132"/>
+        <location filename="../src/widgets/outlinepanel.cpp" line="135"/>
+        <location filename="../src/widgets/outlinepanel.cpp" line="242"/>
         <source>Encabezados del documento; actívalos para saltar a esa sección.</source>
         <translation>Títulos do documento; ative um para saltar para essa secção.</translation>
     </message>
     <message>
-        <location filename="../src/widgets/outlinepanel.cpp" line="158"/>
+        <location filename="../src/widgets/outlinepanel.cpp" line="161"/>
+        <location filename="../src/widgets/outlinepanel.cpp" line="238"/>
         <source>Filtrar encabezados…</source>
         <translation>Filtrar títulos…</translation>
     </message>
     <message>
-        <location filename="../src/widgets/outlinepanel.cpp" line="163"/>
+        <location filename="../src/widgets/outlinepanel.cpp" line="166"/>
         <source>Expandir todo</source>
         <translation>Expandir tudo</translation>
     </message>
     <message>
-        <location filename="../src/widgets/outlinepanel.cpp" line="166"/>
+        <location filename="../src/widgets/outlinepanel.cpp" line="169"/>
         <source>Plegar todo</source>
         <translation>Recolher tudo</translation>
     </message>
     <message>
-        <location filename="../src/widgets/outlinepanel.cpp" line="228"/>
+        <location filename="../src/widgets/outlinepanel.cpp" line="217"/>
         <source>Sin encabezados</source>
         <translation>Sem títulos</translation>
+    </message>
+    <message>
+        <location filename="../src/widgets/outlinepanel.cpp" line="224"/>
+        <source>Sin elementos</source>
+        <translation>Sem elementos</translation>
+    </message>
+    <message>
+        <location filename="../src/widgets/outlinepanel.cpp" line="226"/>
+        <source>Hay más niveles, que no se muestran</source>
+        <translation>Há mais níveis, que não são mostrados</translation>
+    </message>
+    <message>
+        <location filename="../src/widgets/outlinepanel.cpp" line="238"/>
+        <source>Filtrar…</source>
+        <translation>Filtrar…</translation>
+    </message>
+    <message>
+        <location filename="../src/widgets/outlinepanel.cpp" line="241"/>
+        <source>Claves y elementos del archivo; actívalos para saltar a su sitio.</source>
+        <translation>Chaves e elementos do arquivo; ative-os para saltar para o seu lugar.</translation>
     </message>
 </context>
 <context>
@@ -3677,7 +3699,7 @@ Apaga este texto e começa a escrever.
     <name>SplitViewController</name>
     <message>
         <location filename="../src/view/splitviewcontroller.cpp" line="39"/>
-        <location filename="../src/view/splitviewcontroller.cpp" line="198"/>
+        <location filename="../src/view/splitviewcontroller.cpp" line="206"/>
         <source>Código fuente Markdown</source>
         <translation>Código-fonte Markdown</translation>
     </message>

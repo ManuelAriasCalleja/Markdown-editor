@@ -343,6 +343,10 @@ Apăsând din nou **F6** revii pur și simplu cu focalizarea în editor.
 potrivesc cu ce tastezi (și strămoșii lor); butoanele **⊞/⊟** extind sau restrâng
 tot. Plierea pe care o stabilești se **păstrează** chiar și în timp ce continui să editezi.
 
+În fișierele **JSON, XML, SVG, YAML, TOML și INI**, panoul arată cheile, secțiunile sau
+elementele: se filtrează și se ajunge la ele la fel, dar nu se reordonează prin tragere.
+Elementele unei liste au poziția și prima lor valoare, ca să poată fi deosebite.
+
 Poți **trage** o intrare din structură pentru a **reordona** acea secțiune —titlul,
 conținutul și subsecțiunile ei— în document, fără a schimba nivelul. În plus,
 **Inserare → Cuprins (TOC)** plasează în document o listă imbricată a titlurilor.

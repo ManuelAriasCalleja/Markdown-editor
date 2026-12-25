@@ -305,6 +305,11 @@ final de este documento).
 - **RF-NAV-05 — Foco al esquema** (**F6**): lleva el foco de teclado al esquema (lo
   muestra si estaba oculto); flechas para recorrer, Enter salta y devuelve el foco al
   editor; F6 de nuevo devuelve el foco al editor.
+- **RF-NAV-07 — Esquema de los datos.** En JSON, XML, SVG, YAML, TOML e INI el panel muestra
+  claves, secciones o elementos, también con el archivo a medio escribir. Un elemento de lista
+  lleva su posición y su primer valor; uno de XML, su `id` o su nombre. Sale desplegado solo el
+  primer nivel, se recuerda lo que se abre y no se reordena arrastrando. Tope de 5000 entradas:
+  si hay más, se omiten los niveles más profundos y se avisa.
 - **RF-NAV-06 — Ir a encabezado** (`Ctrl+G`): apertura rápida que filtra los
   encabezados al teclear y salta al elegido.
 

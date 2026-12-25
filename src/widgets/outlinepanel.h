@@ -4,6 +4,7 @@
 /// \file
 /// \brief Panel del índice (TOC). La lógica pura de encabezados está en `outline.h`.
 
+#include "dataoutline.h"
 #include "outline.h"
 
 #include <QDockWidget>
@@ -50,6 +51,9 @@ public:
     /// \brief Reconstruye el árbol a partir del documento. Un documento nulo o sin
     /// encabezados muestra un texto de relleno no navegable.
     void rebuild(const QTextDocument *doc);
+    /// \brief Reconstruye el árbol con el esquema de un archivo de datos: de entrada solo se
+    /// despliega el primer nivel, y no se reordena arrastrando.
+    void rebuild(const mddataoutline::Result &data);
 
     /// \brief Relleno (en píxeles) a la izquierda del árbol, pintado del color de las
     /// franjas del modo sin distracciones. Sirve para centrar el bloque
@@ -67,16 +71,23 @@ public:
     bool treeHasFocus() const;
 
 signals:
-    /// \brief Emite el número de bloque del encabezado activado, para navegar hasta él.
-    void headingActivated(int blockNumber);
+    /// \brief Emite el bloque de la entrada activada y su posición en él, para ir allí.
+    void headingActivated(int blockNumber, int column);
     /// \brief Reenvía la petición del árbol de mover una sección (ver OutlineTree).
     void sectionMoveRequested(int fromOrdinal, int toOrdinal, bool placeAfter);
 
 private:
     friend class TestOutlinePanel;
 
+    void buildTree(const QString &emptyText);
+    // ¿Está desplegada una rama que el usuario no ha tocado?
+    bool openByDefault(const QTreeWidgetItem *item) const;
+    bool isToggled(const QTreeWidgetItem *item) const;
+    void setAllOpen(bool open);
+    void recordToggle(const QTreeWidgetItem *item, bool open);
+
     // Aplica al árbol YA CONSTRUIDO el estado de vista: el plegado recordado
-    // (m_collapsed) y, si hay filtro, oculta lo que no coincide (ni es ancestro).
+    // (m_toggled) y, si hay filtro, oculta lo que no coincide (ni es ancestro).
     // Separa el modelo (rebuild) del estado de vista (R7), para que el plegado
     // sobreviva a las reconstrucciones (antes rebuild hacía expandAll incondicional).
     void applyViewState();
@@ -85,7 +96,10 @@ private:
     QLineEdit *m_filter = nullptr;
     QHBoxLayout *m_layout = nullptr;  // contenedor: [relleno izquierdo][columna]
     QList<OutlineHeading> m_headings;  // encabezados actuales (para filtrar sin reconstruir)
-    QSet<QString> m_collapsed;  // texto de las ramas plegadas (persiste entre reconstrucciones)
+    // Ramas que el usuario dejó al revés de como salen (persiste entre reconstrucciones). Un
+    // encabezado se reconoce por su texto; una clave de datos, por su ruta: se repiten.
+    QSet<QString> m_toggled;
+    bool m_isData = false;
     bool m_applyingState = false;  // guard: no registrar los cambios de plegado programáticos
 };
 

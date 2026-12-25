@@ -351,6 +351,10 @@ Het **filterveld** boven in het paneel toont alleen de koppen die overeenkomen m
 wat je typt (en hun voorouders); de knoppen **⊞/⊟** vouwen alles uit of samen. Het
 samenvouwen dat je instelt **blijft behouden**, ook terwijl je verder typt.
 
+Bij **JSON-, XML-, SVG-, YAML-, TOML- en INI-bestanden** toont het paneel de sleutels, secties of
+elementen: filteren en erheen springen werkt hetzelfde, maar herschikken door te slepen niet.
+Lijstelementen tonen hun positie en hun eerste waarde, om ze te onderscheiden.
+
 Je kunt een overzichtsitem **slepen** om die sectie —de kop, de inhoud en de
 subsecties— in het document te **herordenen**, zonder het niveau te wijzigen.
 Bovendien plaatst **Invoegen → Inhoudsopgave (TOC)** een geneste lijst van de

@@ -38,6 +38,7 @@
 #include "formulacontroller.h"
 #include "datacheck.h"
 #include "datalayout.h"
+#include "dataoutline.h"
 #include "sourcehighlighter.h"
 #include "htmlpreview.h"
 #include "insertcontroller.h"
@@ -207,6 +208,7 @@ EditorStack::EditorStack(FindReplaceBar *findBar, OutlinePanel *outline,
         m_split->setCommentable(
             !mdcode::commentFor(format.syntax, QString()).open.isEmpty());
         m_split->setLayoutable(mdlayout::supports(format));
+        m_split->setOutlined(mddataoutline::supports(format.syntax));
         checkSyntax();  // retira el error del documento anterior
     });
     m_sourceHighlighter = new SourceHighlighter(this);

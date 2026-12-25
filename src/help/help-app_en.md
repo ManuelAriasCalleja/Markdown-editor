@@ -335,6 +335,10 @@ The **filter field** at the top of the panel shows only the headings matching wh
 you type (and their ancestors); the **⊞/⊟** buttons expand or collapse everything.
 The folding you set is **kept** even as you keep editing.
 
+In **JSON, XML, SVG, YAML, TOML and INI** files, the panel shows their keys, sections or
+elements: you can filter them and jump to them in the same way, but not reorder them by
+dragging. List items show their position and their first value, to tell them apart.
+
 You can **drag** an outline entry to **reorder** that section —its heading, its
 content and its subsections— within the document, without changing its level.
 Also, **Insert → Table of contents (TOC)** dumps a nested list of the headings

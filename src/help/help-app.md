@@ -347,6 +347,10 @@ encabezados que coinciden con lo que escribes (y sus ancestros); los botones
 **⊞/⊟** expanden o pliegan todo. El plegado que haces se **conserva** aunque
 sigas editando el documento.
 
+En los archivos **JSON, XML, SVG, YAML, TOML e INI**, el panel muestra sus claves, secciones o
+elementos: se filtran y se salta a ellos igual, pero no se reordenan arrastrando. Los elementos
+de una lista llevan su posición y su primer valor, para distinguirlos.
+
 Puedes **arrastrar** una entrada del esquema para **reordenar** esa sección
 —su encabezado, su contenido y sus subsecciones— dentro del documento, sin
 cambiar el nivel. Además, **Insertar → Índice (TOC)** vuelca en el documento una

@@ -18,6 +18,7 @@ struct OutlineHeading {
     int level;        ///< nivel Markdown (1..6)
     QString text;     ///< texto del encabezado
     int blockNumber;  ///< bloque del documento donde está (para navegar hasta él)
+    int column = 0;   ///< dentro del bloque: un JSON compactado cabe en una sola línea
 };
 
 /// \brief Extracción y reordenación puras (sin GUI) de los encabezados de un documento.

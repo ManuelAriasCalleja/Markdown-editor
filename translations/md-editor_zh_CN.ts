@@ -112,53 +112,53 @@
 <context>
     <name>EditorStack</name>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="77"/>
-        <location filename="../src/view/splitviewcontroller.cpp" line="196"/>
+        <location filename="../src/editor/editorstack.cpp" line="79"/>
+        <location filename="../src/view/splitviewcontroller.cpp" line="204"/>
         <source>Editor del documento</source>
         <translation>文档编辑器</translation>
     </message>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="80"/>
+        <location filename="../src/editor/editorstack.cpp" line="82"/>
         <source>Editor visual: el formato se aplica sobre el texto renderizado, sin ver la sintaxis Markdown.</source>
         <translation>可视化编辑器：直接在渲染后的文本上设置格式，无需查看 Markdown 语法。</translation>
     </message>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="84"/>
+        <location filename="../src/editor/editorstack.cpp" line="86"/>
         <source>Empieza a escribir. Da formato con la barra o tecleando Markdown.</source>
         <translation>开始输入吧。可以使用工具栏设置格式，也可以直接键入 Markdown。</translation>
     </message>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="445"/>
+        <location filename="../src/editor/editorstack.cpp" line="448"/>
         <source>Línea %1: %2</source>
         <translation>第 %1 行：%2</translation>
     </message>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="556"/>
+        <location filename="../src/editor/editorstack.cpp" line="559"/>
         <source>No se puede comentar: dentro ya hay un comentario o «%1»</source>
         <translation>无法注释：所选内容中已有注释或“%1”</translation>
     </message>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="572"/>
+        <location filename="../src/editor/editorstack.cpp" line="575"/>
         <source>Antes hay que corregir el error. %1</source>
         <translation>必须先改正错误。%1</translation>
     </message>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="584"/>
+        <location filename="../src/editor/editorstack.cpp" line="587"/>
         <source>No se le puede dar formato: tiene demasiados niveles</source>
         <translation>无法格式化：层级过多</translation>
     </message>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="588"/>
+        <location filename="../src/editor/editorstack.cpp" line="591"/>
         <source>No hay nada que cambiar</source>
         <translation>没有需要更改的内容</translation>
     </message>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="611"/>
+        <location filename="../src/editor/editorstack.cpp" line="617"/>
         <source>No se pudo abrir el navegador.</source>
         <translation>无法打开浏览器。</translation>
     </message>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="1081"/>
+        <location filename="../src/editor/editorstack.cpp" line="1087"/>
         <source>Fórmula: %1</source>
         <translation>公式：%1</translation>
     </message>
@@ -413,168 +413,168 @@
 <context>
     <name>MainWindow</name>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="290"/>
+        <location filename="../src/app/mainwindow.cpp" line="293"/>
         <source>Contador de palabras</source>
         <translation>字数统计</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="296"/>
+        <location filename="../src/app/mainwindow.cpp" line="299"/>
         <source>Línea y columna</source>
         <translation>行号和列号</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="322"/>
+        <location filename="../src/app/mainwindow.cpp" line="325"/>
         <source>Editor Markdown WYSIWYG — escribe y da formato con la barra superior</source>
         <translation>所见即所得的 Markdown 编辑器 — 使用顶部工具栏输入并设置格式</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="375"/>
+        <location filename="../src/app/mainwindow.cpp" line="378"/>
         <source>El archivo se eliminó o movió en disco.</source>
         <translation>该文件已在磁盘上被删除或移动。</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="445"/>
+        <location filename="../src/app/mainwindow.cpp" line="448"/>
         <source>Versión %1</source>
         <translation>版本 %1</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="446"/>
+        <location filename="../src/app/mainwindow.cpp" line="449"/>
         <source>Desarrollado por Manuel Arias Calleja</source>
         <translation>由 Manuel Arias Calleja 开发</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="447"/>
+        <location filename="../src/app/mainwindow.cpp" line="450"/>
         <source>Editor WYSIWYG de Markdown en Qt6 + C++17.</source>
         <translation>基于 Qt6 + C++17 的所见即所得 Markdown 编辑器。</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="454"/>
+        <location filename="../src/app/mainwindow.cpp" line="457"/>
         <source>Acerca de</source>
         <translation>关于</translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/app/mainwindow.cpp" line="517"/>
+        <location filename="../src/app/mainwindow.cpp" line="520"/>
         <source>%1 palabra(s)</source>
         <translation>
             <numerusform>%1 个词</numerusform>
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/app/mainwindow.cpp" line="519"/>
+        <location filename="../src/app/mainwindow.cpp" line="522"/>
         <source>%1 carácter(es)</source>
         <translation>
             <numerusform>%1 个字符</numerusform>
         </translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="526"/>
+        <location filename="../src/app/mainwindow.cpp" line="529"/>
         <source>Selección: </source>
         <translation>选区： </translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="536"/>
+        <location filename="../src/app/mainwindow.cpp" line="539"/>
         <source>Ln %1, Col %2</source>
         <translation>行 %1，列 %2</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="556"/>
+        <location filename="../src/app/mainwindow.cpp" line="559"/>
         <source>%1. Pulsa para ir ahí.</source>
         <translation>%1。点击可跳转到该处。</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="568"/>
+        <location filename="../src/app/mainwindow.cpp" line="571"/>
         <source>Estadísticas del documento</source>
         <translation>文档统计</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="570"/>
+        <location filename="../src/app/mainwindow.cpp" line="573"/>
         <source>Palabras:</source>
         <translation>词数：</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="571"/>
+        <location filename="../src/app/mainwindow.cpp" line="574"/>
         <source>Caracteres:</source>
         <translation>字符数：</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="572"/>
+        <location filename="../src/app/mainwindow.cpp" line="575"/>
         <source>Caracteres (sin espacios):</source>
         <translation>字符数（不含空格）：</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="574"/>
+        <location filename="../src/app/mainwindow.cpp" line="577"/>
         <source>Párrafos:</source>
         <translation>段落数：</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="575"/>
+        <location filename="../src/app/mainwindow.cpp" line="578"/>
         <source>Frases:</source>
         <translation>句数：</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="576"/>
+        <location filename="../src/app/mainwindow.cpp" line="579"/>
         <source>Tiempo de lectura:</source>
         <translation>阅读时间：</translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/app/mainwindow.cpp" line="591"/>
+        <location filename="../src/app/mainwindow.cpp" line="594"/>
         <source>~%n min</source>
         <translation>
             <numerusform>约 %n 分钟</numerusform>
         </translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="600"/>
+        <location filename="../src/app/mainwindow.cpp" line="603"/>
         <source>~%1 h</source>
         <translation>约 %1 小时</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="601"/>
+        <location filename="../src/app/mainwindow.cpp" line="604"/>
         <source>~%1 h %2 min</source>
         <translation>约 %1 小时 %2 分钟</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="673"/>
-        <location filename="../src/app/mainwindow.cpp" line="754"/>
-        <location filename="../src/app/mainwindow.cpp" line="1148"/>
+        <location filename="../src/app/mainwindow.cpp" line="676"/>
+        <location filename="../src/app/mainwindow.cpp" line="759"/>
+        <location filename="../src/app/mainwindow.cpp" line="1175"/>
         <location filename="../src/app/mainwindowsession.cpp" line="226"/>
         <source>Sin título</source>
         <translation>无标题</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="753"/>
+        <location filename="../src/app/mainwindow.cpp" line="758"/>
         <location filename="../src/app/mainwindowsession.cpp" line="228"/>
         <source>%1[*] — md-editor</source>
         <translation>%1[*] — md-editor</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="797"/>
+        <location filename="../src/app/mainwindow.cpp" line="802"/>
         <location filename="../src/io/filecontroller.cpp" line="155"/>
         <source>Abrir carpeta contenedora</source>
         <translation>打开所在文件夹</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="798"/>
+        <location filename="../src/app/mainwindow.cpp" line="803"/>
         <source>Copiar nombre del archivo</source>
         <translation>复制文件名</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="799"/>
+        <location filename="../src/app/mainwindow.cpp" line="804"/>
         <source>Copiar ruta completa</source>
         <translation>复制完整路径</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="807"/>
+        <location filename="../src/app/mainwindow.cpp" line="812"/>
         <source>Abrir en una nueva ventana</source>
         <translation>在新窗口中打开</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="851"/>
+        <location filename="../src/app/mainwindow.cpp" line="856"/>
         <source>No se pudo abrir una nueva ventana.</source>
         <translation>无法打开新窗口。</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="885"/>
+        <location filename="../src/app/mainwindow.cpp" line="912"/>
         <source>Abrir</source>
         <translation>打开</translation>
     </message>
@@ -583,52 +583,52 @@
         <translation type="vanished">Markdown 文件 (*.md *.markdown *.txt);;所有文件 (*)</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="894"/>
+        <location filename="../src/app/mainwindow.cpp" line="921"/>
         <source>Importar HTML</source>
         <translation>导入 HTML</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="895"/>
+        <location filename="../src/app/mainwindow.cpp" line="922"/>
         <source>Páginas HTML (*.html *.htm);;Todos los archivos (*)</source>
         <translation>HTML 网页 (*.html *.htm);;所有文件 (*)</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="901"/>
-        <location filename="../src/app/mainwindow.cpp" line="925"/>
-        <location filename="../src/app/mainwindow.cpp" line="932"/>
-        <location filename="../src/app/mainwindow.cpp" line="992"/>
-        <location filename="../src/app/mainwindow.cpp" line="1017"/>
+        <location filename="../src/app/mainwindow.cpp" line="928"/>
+        <location filename="../src/app/mainwindow.cpp" line="952"/>
+        <location filename="../src/app/mainwindow.cpp" line="959"/>
+        <location filename="../src/app/mainwindow.cpp" line="1019"/>
+        <location filename="../src/app/mainwindow.cpp" line="1044"/>
         <source>No se pudo importar</source>
         <translation>导入失败</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="902"/>
-        <location filename="../src/app/mainwindow.cpp" line="926"/>
+        <location filename="../src/app/mainwindow.cpp" line="929"/>
+        <location filename="../src/app/mainwindow.cpp" line="953"/>
         <source>No se pudo leer «%1».</source>
         <translation>无法读取「%1」。</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="933"/>
+        <location filename="../src/app/mainwindow.cpp" line="960"/>
         <source>No se pudo sacar texto de «%1».</source>
         <translation>无法从「%1」中提取文本。</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="938"/>
+        <location filename="../src/app/mainwindow.cpp" line="965"/>
         <source>Puede que el libro esté protegido con DRM (los comprados en tiendas suelen estarlo), que esté dañado o que no sea realmente un EPUB. Prueba con una copia sin DRM o ábrelo y vuelve a exportarlo desde un programa como Calibre.</source>
         <translation>该书可能受 DRM 保护（从商店购买的书通常如此）、已损坏，或并非真正的 EPUB。请尝试使用无 DRM 的副本，或在 Calibre 等程序中打开并重新导出。</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="953"/>
+        <location filename="../src/app/mainwindow.cpp" line="980"/>
         <source>Falta Pandoc</source>
         <translation>缺少 Pandoc</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="954"/>
+        <location filename="../src/app/mainwindow.cpp" line="981"/>
         <source>Para importar DOCX, ODT, RTF, LaTeX y otros formatos hace falta Pandoc, un programa aparte que no está instalado.</source>
         <translation>导入 DOCX、ODT、RTF、LaTeX 等格式需要 Pandoc，这是一个未安装的独立程序。</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="958"/>
+        <location filename="../src/app/mainwindow.cpp" line="985"/>
         <source>Instálalo con:
 
     %1
@@ -641,12 +641,12 @@ o descárgalo de https://pandoc.org/installing.html. No hace falta reiniciar md-
 或从 https://pandoc.org/installing.html 下载。无需重启 md-editor，重新导入即可。</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="993"/>
+        <location filename="../src/app/mainwindow.cpp" line="1020"/>
         <source>Pandoc no pudo convertir «%1».</source>
         <translation>Pandoc 无法转换「%1」。</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="996"/>
+        <location filename="../src/app/mainwindow.cpp" line="1023"/>
         <source>La conversión tardó más de 30 segundos y se canceló. Si el documento es muy grande, conviértelo desde una terminal, sin límite de tiempo:
 
     pandoc &quot;%1&quot; -t gfm -o documento.md</source>
@@ -655,22 +655,22 @@ o descárgalo de https://pandoc.org/installing.html. No hace falta reiniciar md-
     pandoc &quot;%1&quot; -t gfm -o document.md</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="1000"/>
+        <location filename="../src/app/mainwindow.cpp" line="1027"/>
         <source>Puede que el archivo esté dañado, protegido con contraseña, o que su extensión no corresponda a su formato real. Prueba a abrirlo con su programa original y guardarlo de nuevo.</source>
         <translation>文件可能已损坏或受密码保护，或者其扩展名与实际格式不符。请尝试用原始程序打开并重新保存。</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="1004"/>
+        <location filename="../src/app/mainwindow.cpp" line="1031"/>
         <source>Motivo que da Pandoc: %1</source>
         <translation>Pandoc 给出的原因：%1</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="1018"/>
+        <location filename="../src/app/mainwindow.cpp" line="1045"/>
         <source>«%1» no contiene texto que importar.</source>
         <translation>「%1」中没有可导入的文本。</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="1021"/>
+        <location filename="../src/app/mainwindow.cpp" line="1048"/>
         <source>Pandoc lo leyó sin errores, pero el resultado está vacío. Suele pasar con documentos que solo tienen imágenes (por ejemplo, páginas escaneadas), cuyo texto no se puede extraer.</source>
         <translation>Pandoc 读取时没有出错，但结果为空。这通常发生在只包含图片的文档（例如扫描页面）上，其中的文字无法提取。</translation>
     </message>
@@ -685,12 +685,12 @@ o descárgalo de https://pandoc.org/installing.html. No hace falta reiniciar md-
 %1</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="918"/>
+        <location filename="../src/app/mainwindow.cpp" line="945"/>
         <source>Importar EPUB</source>
         <translation>导入 EPUB</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="919"/>
+        <location filename="../src/app/mainwindow.cpp" line="946"/>
         <source>Libros EPUB (*.epub);;Todos los archivos (*)</source>
         <translation>EPUB 电子书 (*.epub);;所有文件 (*)</translation>
     </message>
@@ -711,13 +711,13 @@ o descárgalo de https://pandoc.org/installing.html. No hace falta reiniciar md-
 %1</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="968"/>
+        <location filename="../src/app/mainwindow.cpp" line="995"/>
         <source>Importar con Pandoc</source>
         <translation>使用 Pandoc 导入</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="886"/>
-        <location filename="../src/app/mainwindow.cpp" line="969"/>
+        <location filename="../src/app/mainwindow.cpp" line="913"/>
+        <location filename="../src/app/mainwindow.cpp" line="996"/>
         <source>Documentos compatibles (%1);;Todos los archivos (*)</source>
         <translation>支持的文档 (%1);;所有文件 (*)</translation>
     </message>
@@ -730,12 +730,12 @@ o descárgalo de https://pandoc.org/installing.html. No hace falta reiniciar md-
         <translation type="vanished">该文件没有产生任何内容。</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="1034"/>
+        <location filename="../src/app/mainwindow.cpp" line="1061"/>
         <source>Imágenes extraídas a: %1</source>
         <translation>图片已提取到：%1</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="1134"/>
+        <location filename="../src/app/mainwindow.cpp" line="1161"/>
         <source>No hay pestañas cerradas para reabrir.</source>
         <translation>没有可重新打开的已关闭标签页。</translation>
     </message>
@@ -3510,35 +3510,57 @@ Instala una fuente con esas escrituras —por ejemplo «Noto Sans CJK»— y vue
 <context>
     <name>OutlinePanel</name>
     <message>
-        <location filename="../src/widgets/outlinepanel.cpp" line="127"/>
         <location filename="../src/widgets/outlinepanel.cpp" line="130"/>
+        <location filename="../src/widgets/outlinepanel.cpp" line="133"/>
         <source>Esquema</source>
         <translation>大纲</translation>
     </message>
     <message>
-        <location filename="../src/widgets/outlinepanel.cpp" line="132"/>
+        <location filename="../src/widgets/outlinepanel.cpp" line="135"/>
+        <location filename="../src/widgets/outlinepanel.cpp" line="242"/>
         <source>Encabezados del documento; actívalos para saltar a esa sección.</source>
         <translation>文档中的标题；激活其中一项即可跳转到相应章节。</translation>
     </message>
     <message>
-        <location filename="../src/widgets/outlinepanel.cpp" line="158"/>
+        <location filename="../src/widgets/outlinepanel.cpp" line="161"/>
+        <location filename="../src/widgets/outlinepanel.cpp" line="238"/>
         <source>Filtrar encabezados…</source>
         <translation>筛选标题…</translation>
     </message>
     <message>
-        <location filename="../src/widgets/outlinepanel.cpp" line="163"/>
+        <location filename="../src/widgets/outlinepanel.cpp" line="166"/>
         <source>Expandir todo</source>
         <translation>全部展开</translation>
     </message>
     <message>
-        <location filename="../src/widgets/outlinepanel.cpp" line="166"/>
+        <location filename="../src/widgets/outlinepanel.cpp" line="169"/>
         <source>Plegar todo</source>
         <translation>全部折叠</translation>
     </message>
     <message>
-        <location filename="../src/widgets/outlinepanel.cpp" line="228"/>
+        <location filename="../src/widgets/outlinepanel.cpp" line="217"/>
         <source>Sin encabezados</source>
         <translation>没有标题</translation>
+    </message>
+    <message>
+        <location filename="../src/widgets/outlinepanel.cpp" line="224"/>
+        <source>Sin elementos</source>
+        <translation>没有元素</translation>
+    </message>
+    <message>
+        <location filename="../src/widgets/outlinepanel.cpp" line="226"/>
+        <source>Hay más niveles, que no se muestran</source>
+        <translation>还有更多层级未显示</translation>
+    </message>
+    <message>
+        <location filename="../src/widgets/outlinepanel.cpp" line="238"/>
+        <source>Filtrar…</source>
+        <translation>筛选…</translation>
+    </message>
+    <message>
+        <location filename="../src/widgets/outlinepanel.cpp" line="241"/>
+        <source>Claves y elementos del archivo; actívalos para saltar a su sitio.</source>
+        <translation>文件的键和元素；激活即可跳转到相应位置。</translation>
     </message>
 </context>
 <context>
@@ -3657,7 +3679,7 @@ Instala una fuente con esas escrituras —por ejemplo «Noto Sans CJK»— y vue
     <name>SplitViewController</name>
     <message>
         <location filename="../src/view/splitviewcontroller.cpp" line="39"/>
-        <location filename="../src/view/splitviewcontroller.cpp" line="198"/>
+        <location filename="../src/view/splitviewcontroller.cpp" line="206"/>
         <source>Código fuente Markdown</source>
         <translation>Markdown 源代码</translation>
     </message>

@@ -78,6 +78,8 @@ public:
     void setLayoutActions(const QList<QAction *> &actions) { m_layoutActions = actions; }
     /// \brief ¿Se puede dar formato al documento (`mdlayout`)?
     void setLayoutable(bool on);
+    /// \brief ¿Tiene esquema el documento literal (`mddataoutline`)?
+    void setOutlined(bool on);
     /// \brief Fija la acción «Números de línea», cuyo estado depende del documento.
     void setLineNumbersAction(QAction *action) { m_lineNumbersAction = action; }
     /// \brief Si el contenido es prosa o código: cada uno recuerda aparte si lleva
@@ -188,6 +190,7 @@ private:
     bool m_prose = true;                    // Markdown o texto plano, no código
     bool m_commentable = false;
     bool m_layoutable = false;
+    bool m_outlined = false;
     bool m_previewable = false;             // literal con vista previa
     bool m_webPage = false;
     bool m_previewShown = false;

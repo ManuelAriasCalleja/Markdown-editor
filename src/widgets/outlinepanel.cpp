@@ -6,6 +6,7 @@
 #include <algorithm>
 
 #include <QDropEvent>
+#include <QHash>
 #include <QHBoxLayout>
 #include <QLineEdit>
 #include <QPalette>
@@ -25,6 +26,8 @@ namespace {
 // Rol de datos del ítem: ordinal del encabezado en orden de documento (para la
 // reordenación). El número de bloque va en Qt::UserRole (para navegar).
 constexpr int OrdinalRole = Qt::UserRole + 1;
+constexpr int ColumnRole = Qt::UserRole + 2;  // posición dentro del bloque
+constexpr int KeyRole = Qt::UserRole + 3;     // con qué se recuerda si está plegada
 }  // namespace
 
 
@@ -177,18 +180,10 @@ OutlinePanel::OutlinePanel(QWidget *parent)
     // Expandir/plegar todo: fija el conjunto plegado y quita el filtro para que el
     // efecto se vea sobre el árbol completo.
     connect(expandBtn, &QToolButton::clicked, this, [this] {
-        m_collapsed.clear();
-        QSignalBlocker block(m_filter);
-        m_filter->clear();
-        applyViewState();
+        setAllOpen(true);
     });
     connect(collapseBtn, &QToolButton::clicked, this, [this] {
-        m_collapsed.clear();
-        for (const OutlineHeading &h : m_headings)
-            m_collapsed.insert(h.text);
-        QSignalBlocker block(m_filter);
-        m_filter->clear();
-        applyViewState();
+        setAllOpen(false);
     });
 
     // Un clic (o Enter con el teclado) en un encabezado lleva el cursor a su bloque
@@ -196,7 +191,7 @@ OutlinePanel::OutlinePanel(QWidget *parent)
     const auto activate = [this](QTreeWidgetItem *item) {
         const QVariant blockNumber = item->data(0, Qt::UserRole);
         if (blockNumber.isValid())
-            emit headingActivated(blockNumber.toInt());
+            emit headingActivated(blockNumber.toInt(), item->data(0, ColumnRole).toInt());
     };
     connect(m_tree, &QTreeWidget::itemClicked, this, activate);
     connect(m_tree, &QTreeWidget::itemActivated, this, activate);
@@ -208,24 +203,46 @@ OutlinePanel::OutlinePanel(QWidget *parent)
     // reconstrucción (R7). El guard evita registrar los cambios que hace el propio
     // applyViewState al reaplicar el estado.
     connect(m_tree, &QTreeWidget::itemCollapsed, this, [this](QTreeWidgetItem *item) {
-        if (!m_applyingState)
-            m_collapsed.insert(item->text(0));
+        recordToggle(item, false);
     });
     connect(m_tree, &QTreeWidget::itemExpanded, this, [this](QTreeWidgetItem *item) {
-        if (!m_applyingState)
-            m_collapsed.remove(item->text(0));
+        recordToggle(item, true);
     });
 }
 
 void OutlinePanel::rebuild(const QTextDocument *doc)
 {
-    // MODELO: se reconstruye el árbol a partir del documento. El ESTADO DE VISTA
+    m_isData = false;
+    m_headings = mdoutline::headingsOf(doc);
+    buildTree(tr("Sin encabezados"));
+}
+
+void OutlinePanel::rebuild(const mddataoutline::Result &data)
+{
+    m_isData = true;
+    m_headings = data.items;
+    buildTree(tr("Sin elementos"));
+    if (data.partial) {
+        auto *more = new QTreeWidgetItem(m_tree, {tr("Hay más niveles, que no se muestran")});
+        more->setFlags(Qt::NoItemFlags);
+    }
+}
+
+void OutlinePanel::buildTree(const QString &emptyText)
+{
+    // MODELO: se reconstruye el árbol a partir de m_headings. El ESTADO DE VISTA
     // (plegado, filtro) lo reaplica applyViewState al final, no aquí (R7).
     m_tree->clear();
-    m_headings = mdoutline::headingsOf(doc);
+    m_tree->setDragEnabled(!m_isData);  // solo se reordenan las secciones de Markdown
+    m_tree->setAcceptDrops(!m_isData);
+    m_filter->setPlaceholderText(m_isData ? tr("Filtrar…") : tr("Filtrar encabezados…"));
+    m_filter->setAccessibleName(m_filter->placeholderText());
+    m_tree->setAccessibleDescription(
+        m_isData ? tr("Claves y elementos del archivo; actívalos para saltar a su sitio.")
+                 : tr("Encabezados del documento; actívalos para saltar a esa sección."));
     if (m_headings.isEmpty()) {
-        // Relleno cuando no hay encabezados: ítem deshabilitado, no navegable.
-        auto *placeholder = new QTreeWidgetItem(m_tree, {tr("Sin encabezados")});
+        // Relleno cuando no hay nada: ítem deshabilitado, no navegable.
+        auto *placeholder = new QTreeWidgetItem(m_tree, {emptyText});
         placeholder->setFlags(Qt::NoItemFlags);
         return;
     }
@@ -235,6 +252,7 @@ void OutlinePanel::rebuild(const QTextDocument *doc)
     // o mayor y el nuevo se cuelga del que quede (o de la raíz si no queda).
     // Tolera saltos de nivel (p. ej. H1 seguido de H3).
     struct Node { int level; QTreeWidgetItem *item; };
+    QHash<QString, int> repeated;  // ruta -> cuántas van: en XML se repite el nombre
     QVector<Node> stack;
     int ordinal = 0;
     for (const OutlineHeading &h : m_headings) {
@@ -246,6 +264,17 @@ void OutlinePanel::rebuild(const QTextDocument *doc)
             : new QTreeWidgetItem(stack.last().item);
         item->setText(0, h.text);
         item->setData(0, Qt::UserRole, h.blockNumber);
+        item->setData(0, ColumnRole, h.column);
+        QString key = h.text;
+        if (m_isData) {
+            // Sin lo que va tras el nombre, que cambia al escribir.
+            key = h.text.section(QStringLiteral(" · "), 0, 0);
+            if (!stack.isEmpty())
+                key.prepend(stack.last().item->data(0, KeyRole).toString() + QLatin1Char('\n'));
+            if (const int times = repeated[key]++; times > 0)
+                key += QLatin1Char('\t') + QString::number(times);
+        }
+        item->setData(0, KeyRole, key);
         // Ordinal en orden de documento, para la reordenación por arrastre.
         item->setData(0, OrdinalRole, ordinal++);
 
@@ -254,26 +283,59 @@ void OutlinePanel::rebuild(const QTextDocument *doc)
     applyViewState();
 }
 
+bool OutlinePanel::openByDefault(const QTreeWidgetItem *item) const
+{
+    constexpr int kFewItems = 20;
+    return !m_isData || (!item->parent() && m_tree->topLevelItemCount() <= kFewItems);
+}
+
+bool OutlinePanel::isToggled(const QTreeWidgetItem *item) const
+{
+    return m_toggled.contains(item->data(0, KeyRole).toString());
+}
+
+void OutlinePanel::recordToggle(const QTreeWidgetItem *item, bool open)
+{
+    if (m_applyingState)
+        return;
+    const QString key = item->data(0, KeyRole).toString();
+    if (open == openByDefault(item))
+        m_toggled.remove(key);
+    else
+        m_toggled.insert(key);
+}
+
+void OutlinePanel::setAllOpen(bool open)
+{
+    m_toggled.clear();
+    for (QTreeWidgetItemIterator it(m_tree); *it; ++it)
+        recordToggle(*it, open);
+    const QSignalBlocker block(m_filter);
+    m_filter->clear();
+    applyViewState();
+}
+
 void OutlinePanel::applyViewState()
 {
     if (m_headings.isEmpty())
         return;
     // El guard evita que estos cambios programáticos de plegado se registren en
-    // m_collapsed (que solo debe reflejar lo que hace el usuario).
+    // m_toggled (que solo debe reflejar lo que hace el usuario).
     m_applyingState = true;
     const QString filter = m_filter ? m_filter->text().trimmed() : QString();
     if (filter.isEmpty()) {
         // Sin filtro: todo visible, con el plegado recordado por el usuario.
         for (QTreeWidgetItemIterator it(m_tree); *it; ++it) {
             (*it)->setHidden(false);
-            (*it)->setExpanded(!m_collapsed.contains((*it)->text(0)));
+            (*it)->setExpanded(openByDefault(*it) != isToggled(*it));
         }
     } else {
         // Con filtro: solo las coincidencias y sus ancestros, todo expandido para
         // que las coincidencias se vean (se ignora el plegado mientras se filtra).
         const QSet<int> visible = mdoutline::visibleOrdinals(m_headings, filter);
         for (QTreeWidgetItemIterator it(m_tree); *it; ++it) {
-            const bool v = visible.contains((*it)->data(0, OrdinalRole).toInt());
+            const QVariant ordinal = (*it)->data(0, OrdinalRole);
+            const bool v = !ordinal.isValid() || visible.contains(ordinal.toInt());
             (*it)->setHidden(!v);
             if (v)
                 (*it)->setExpanded(true);

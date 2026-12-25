@@ -341,6 +341,10 @@ O **campo de filtro** no topo do painel mostra apenas os títulos que correspond
 ao que escreve (e os seus ascendentes); os botões **⊞/⊟** expandem ou recolhem
 tudo. O recolhimento que define é **mantido** mesmo enquanto continua a editar.
 
+Nos arquivos **JSON, XML, SVG, YAML, TOML e INI**, o painel mostra as suas chaves, secções ou
+elementos: filtram-se e salta-se para eles da mesma forma, mas não se reordenam arrastando. Os
+elementos de uma lista mostram a posição e o primeiro valor, para se distinguirem.
+
 Pode **arrastar** uma entrada da estrutura para **reordenar** essa secção —o seu
 título, o seu conteúdo e as suas subsecções— dentro do documento, sem mudar o
 nível. Além disso, **Inserir → Índice (TOC)** insere no documento uma lista

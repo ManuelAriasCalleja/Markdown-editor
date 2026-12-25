@@ -357,6 +357,10 @@ Eingabe passen (und ihre übergeordneten); die Schaltflächen **⊞/⊟** klappe
 aus oder ein. Das von dir gewählte Ein-/Ausklappen **bleibt erhalten**, auch
 während du weiter schreibst.
 
+Bei **JSON-, XML-, SVG-, YAML-, TOML- und INI-Dateien** zeigt der Bereich Schlüssel, Abschnitte
+oder Elemente: Filtern und Anspringen funktionieren genauso, nur das Umordnen durch Ziehen
+nicht. Listenelemente tragen zur Unterscheidung ihre Position und ihren ersten Wert.
+
 Sie können einen Gliederungseintrag **ziehen**, um diesen Abschnitt —seine
 Überschrift, seinen Inhalt und seine Unterabschnitte— im Dokument **umzuordnen**,
 ohne die Ebene zu ändern. Außerdem schreibt **Einfügen → Inhaltsverzeichnis (TOC)**

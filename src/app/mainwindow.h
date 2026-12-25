@@ -378,6 +378,8 @@ private:
     // Alterna el foco de teclado entre el esquema (TOC) y el editor (F6):
     // muestra el esquema si está oculto, lo enfoca; si ya lo tiene, vuelve al editor.
     void toggleOutlineFocus();
+    /// \brief Reconstruye el esquema con el documento activo.
+    void refreshOutline();
     // Directorio inicial para los diálogos de abrir/importar: la carpeta del
     // documento activo si está guardado en disco; si no, la del último documento
     // abierto; si no, la carpeta personal. Evita que el diálogo caiga en la raíz
@@ -419,6 +421,7 @@ private:
     // Conexión «editar → reconstruir esquema» del documento activo; se rehace al
     // cambiar de pestaña (solo el activo alimenta el esquema compartido).
     QMetaObject::Connection m_outlineEditConn;
+    QMetaObject::Connection m_outlineSourceConn;
     HelpDialog *m_helpDialog = nullptr;  // se crea perezoso al pulsar F1
     qreal m_baseFontPointSize = 0;  // tamaño de fuente base, para "Tamaño normal"
     // Tamaños base de las superficies que siguen al zoom y el desfase (en

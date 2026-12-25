@@ -351,6 +351,11 @@ Le **champ de filtre** en haut du panneau n'affiche que les titres correspondant
 votre saisie (et leurs ancêtres) ; les boutons **⊞/⊟** développent ou réduisent
 tout. Le pliage que vous appliquez est **conservé** même en continuant à éditer.
 
+Dans les fichiers **JSON, XML, SVG, YAML, TOML et INI**, le panneau montre les clés, sections ou
+éléments : on les filtre et on y accède de la même façon, mais on ne les réordonne pas en les
+faisant glisser. Les éléments d'une liste portent leur position et leur première valeur, pour
+les distinguer.
+
 Vous pouvez **glisser** une entrée du plan pour **réordonner** cette section —son
 titre, son contenu et ses sous-sections— dans le document, sans changer le niveau.
 De plus, **Insérer → Table des matières (TOC)** insère dans le document une liste

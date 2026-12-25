@@ -337,6 +337,10 @@ añadir lógica nueva: hay un `tst_*` por módulo.
     debounce, una capa más de `rebuildExtraSelections` y el botón de la barra de estado. El
     JSON tiene analizador propio porque `QJsonDocument` señala mal el sitio;
     `agreesWithQt` vigila que ambos acepten lo mismo.
+  - **Esquema** (`io/dataoutline`, `mddataoutline`): claves, secciones o elementos como
+    `OutlineHeading`, para el mismo `OutlinePanel`. Lee con tolerancia (el archivo está a medias
+    casi siempre), así que no usa `QXmlStreamReader` ni `mdcheck`. Todo refresco del panel pasa por
+    `MainWindow::refreshOutline`. Lo desplegado se recuerda por ruta, no por texto: se repite.
   - **Dar formato y compactar** (`io/datalayout`, `mdlayout`): sobre el texto, copiando cada signo
     tal cual, y nunca reescribiendo desde los datos leídos (cambiarían números, orden y entidades).
     En XML el espacio puede ser contenido: `XmlToken::asIs` marca los elementos cuyo interior no se

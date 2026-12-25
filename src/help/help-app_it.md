@@ -344,6 +344,10 @@ Il **campo di filtro** in alto nel pannello mostra solo i titoli che corrispondo
 a ciò che digiti (e i loro antenati); i pulsanti **⊞/⊟** espandono o comprimono
 tutto. La compressione che imposti si **conserva** anche mentre continui a modificare.
 
+Nei file **JSON, XML, SVG, YAML, TOML e INI** il pannello mostra chiavi, sezioni o elementi: si
+filtrano e si raggiungono allo stesso modo, ma non si riordinano trascinandoli. Gli elementi di
+un elenco riportano la posizione e il primo valore, per distinguerli.
+
 Puoi **trascinare** una voce della struttura per **riordinare** quella sezione —il
 suo titolo, il suo contenuto e le sue sottosezioni— nel documento, senza cambiare
 il livello. Inoltre, **Inserisci → Indice (TOC)** inserisce nel documento un

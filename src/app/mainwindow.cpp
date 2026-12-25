@@ -11,6 +11,7 @@
 #include "tasklist.h"
 #include "diskwatcher.h"
 #include "distractionfreecontroller.h"
+#include "dataoutline.h"
 #include "docformat.h"
 #include "documentio.h"
 #include "editorstack.h"
@@ -55,6 +56,7 @@
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QEvent>
 #include <QFile>
 #include <QFileDialog>
@@ -180,13 +182,17 @@ MainWindow::MainWindow(QWidget *parent)
             m_distraction->updateLayout();
         else if (visible)
             QTimer::singleShot(0, this, &MainWindow::normalizeOutlineWidth);
+        if (visible && m_stack && m_stack->split()->isLiteral())
+            refreshOutline();  // oculto no se ponía al día
     });
-    connect(m_outline, &OutlinePanel::headingActivated, this, [this](int blockNumber) {
-        FocusEditor *ed = m_stack->editor();
+    connect(m_outline, &OutlinePanel::headingActivated, this, [this](int blockNumber, int column) {
+        FocusEditor *ed = m_stack->split()->isLiteral() ? m_stack->split()->sourceEditor()
+                                                        : m_stack->editor();
         const QTextBlock block = ed->document()->findBlockByNumber(blockNumber);
         if (!block.isValid())
             return;
         QTextCursor cursor(block);
+        cursor.setPosition(block.position() + qMin(column, block.length() - 1));
         ed->setTextCursor(cursor);
         ed->ensureCursorVisible();
         ed->setFocus();
@@ -209,10 +215,7 @@ MainWindow::MainWindow(QWidget *parent)
     m_outlineTimer = new QTimer(this);
     m_outlineTimer->setSingleShot(true);
     m_outlineTimer->setInterval(300);
-    connect(m_outlineTimer, &QTimer::timeout, this, [this] {
-        if (!m_stack->split()->sourceMode())
-            m_outline->rebuild(m_stack->editor()->document());
-    });
+    connect(m_outlineTimer, &QTimer::timeout, this, &MainWindow::refreshOutline);
 
     // Control del tema: ÚNICO de la ventana. La paleta y el tinte cálido nocturno son
     // de la aplicación (globales); una sola instancia con un solo temporizador los
@@ -375,8 +378,8 @@ void MainWindow::connectStack(EditorStack *stack)
             showStatusMessage(tr("El archivo se eliminó o movió en disco."), 6000);
     });
     connect(stack, &EditorStack::documentLoaded, this, [this, stack] {
-        if (stack == m_stack && (!stack->split()->sourceMode() || stack->split()->isLiteral()))
-            m_outline->rebuild(stack->editor()->document());
+        if (stack == m_stack)
+            refreshOutline();
     });
 }
 
@@ -694,6 +697,11 @@ void MainWindow::setActiveStack(EditorStack *stack)
         if (!m_stack->split()->sourceMode())
             m_outlineTimer->start();
     });
+    // El temporizador de contexto, y nada de m_stack dentro: al cerrar la ventana llega un
+    // último aviso con la pestaña a medio destruir.
+    disconnect(m_outlineSourceConn);
+    m_outlineSourceConn = connect(stack->split()->sourceEditor(), &QTextEdit::textChanged,
+                                  m_outlineTimer, qOverload<>(&QTimer::start));
 
     // Aplica el zoom actual a los editores de este documento (las otras pestañas
     // mantienen su fuente hasta que se activan).
@@ -718,10 +726,7 @@ void MainWindow::setActiveStack(EditorStack *stack)
             if (EditorStack *s = stackAt(i))
                 s->setSearchMatches({});
     }
-    // En un literal el documento WYSIWYG está vacío: así se vacía el esquema en vez de
-    // dejar a la vista los encabezados de la pestaña anterior.
-    if (!stack->split()->sourceMode() || stack->split()->isLiteral())
-        m_outline->rebuild(stack->editor()->document());
+    refreshOutline();
 
     // Estado de las acciones dependientes del documento (si ya hay menús).
     if (m_sourceModeAction) {
@@ -849,6 +854,28 @@ void MainWindow::launchNewWindow(EditorStack *stack)
     args << QStringLiteral("--") << path;
     if (!QProcess::startDetached(QCoreApplication::applicationFilePath(), args))
         showStatusMessage(tr("No se pudo abrir una nueva ventana."));
+}
+
+void MainWindow::refreshOutline()
+{
+    m_outlineTimer->stop();
+    const SplitViewController *split = m_stack->split();
+    const mdformat::Syntax syntax = m_stack->documentIo()->format().syntax;
+    if (!split->isLiteral() || !mddataoutline::supports(syntax)) {
+        // En un literal sin esquema el documento WYSIWYG está vacío: así se vacía el panel en
+        // vez de dejar a la vista los encabezados de la pestaña anterior.
+        if (!split->sourceMode() || split->isLiteral())
+            m_outline->rebuild(m_stack->editor()->document());
+        m_outlineTimer->setInterval(300);
+        return;
+    }
+    if (!m_outline->isVisible())
+        return;
+    QElapsedTimer spent;
+    spent.start();
+    m_outline->rebuild(mddataoutline::outlineOf(m_stack->documentIo()->literalText(), syntax));
+    // Como la comprobación de errores: con un archivo enorme se espera a una pausa más larga.
+    m_outlineTimer->setInterval(int(qBound(qint64(300), spent.elapsed() * 4, qint64(3000))));
 }
 
 void MainWindow::toggleOutlineFocus()

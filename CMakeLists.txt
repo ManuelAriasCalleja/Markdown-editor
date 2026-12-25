@@ -153,6 +153,10 @@ add_library(md-editor-core STATIC
     src/io/datacheck.h
     src/io/datalayout.cpp
     src/io/datalayout.h
+    src/io/dataoutline.cpp
+    src/io/dataoutline.h
+    src/io/xmlmarkup.cpp
+    src/io/xmlmarkup.h
     src/io/documentio.cpp
     src/io/documentio.h
     src/io/filecontroller.cpp
@@ -665,6 +669,7 @@ if(Qt6Test_FOUND)
         tst_datasyntax
         tst_datacheck
         tst_datalayout
+        tst_dataoutline
         tst_svgimage
         tst_dataformats
         tst_linenumbers

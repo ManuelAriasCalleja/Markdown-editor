@@ -17,6 +17,9 @@ y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 - **Comentar o descomentar líneas** (Ctrl+/) en los formatos que tienen comentarios.
 - **Dar formato a JSON y XML** (Ctrl+Shift+I) **y compactarlos**, también los SVG. Solo cambian
   los espacios entre elementos; en XML, donde se mezclan texto y etiquetas no se toca nada.
+- **Esquema (F9) en JSON, XML, SVG, YAML, TOML e INI**, con sus claves, secciones o elementos:
+  se filtra y al pulsar una entrada se va a ella. Los elementos de una lista se distinguen por
+  su primer valor.
 
 ## [2.12.0] — 2026-12-25
 
