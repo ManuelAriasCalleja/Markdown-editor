@@ -45,7 +45,6 @@ private:
 void TestPlainText::initTestCase()
 {
     QCoreApplication::setOrganizationName(QStringLiteral("md-editor-test"));
-    QCoreApplication::setApplicationName(QStringLiteral("md-editor-test-data"));
     QStandardPaths::setTestModeEnabled(true);
     QVERIFY(m_dir.isValid());
 }

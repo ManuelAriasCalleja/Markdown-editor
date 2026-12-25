@@ -701,6 +701,10 @@ if(Qt6Test_FOUND)
         # del sistema— es una segunda ventana que nadie va a cerrar: bloqueaba dos
         # pruebas en el CI. Vale también para cualquier arranque automatizado (el
         # paso de humo del release lo usa).
+        #
+        # Las pruebas no fijan setApplicationName: vale el nombre del ejecutable, distinto
+        # en cada una. Con uno común compartían los ajustes y, en paralelo (ctest -j), se
+        # los borraban entre sí.
         set_tests_properties(${test} PROPERTIES
             ENVIRONMENT "QT_QPA_PLATFORM=${_qpa};MD_EDITOR_NO_POPUPS=1")
     endforeach()

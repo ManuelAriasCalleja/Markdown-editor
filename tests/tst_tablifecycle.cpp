@@ -56,7 +56,6 @@ void TestTabLifecycle::initTestCase()
 {
     // QSettings aislado (no toca la config real del usuario); se limpia en cleanup.
     QCoreApplication::setOrganizationName(QStringLiteral("md-editor-test"));
-    QCoreApplication::setApplicationName(QStringLiteral("md-editor-test"));
     QVERIFY(m_dir.isValid());
 }
 

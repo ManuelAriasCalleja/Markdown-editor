@@ -69,7 +69,6 @@ private:
 void TestPlainText::initTestCase()
 {
     QCoreApplication::setOrganizationName(QStringLiteral("md-editor-test"));
-    QCoreApplication::setApplicationName(QStringLiteral("md-editor-test-plaintext"));
     QStandardPaths::setTestModeEnabled(true);  // los borradores, fuera de los reales
     QVERIFY(m_dir.isValid());
 }

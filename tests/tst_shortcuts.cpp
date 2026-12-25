@@ -45,7 +45,6 @@ private:
 void TestShortcuts::initTestCase()
 {
     QCoreApplication::setOrganizationName(QStringLiteral("md-editor-test"));
-    QCoreApplication::setApplicationName(QStringLiteral("md-editor-test"));
 }
 
 QList<QAction *> TestShortcuts::allActions(const MainWindow &w)

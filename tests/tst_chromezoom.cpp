@@ -57,7 +57,6 @@ private slots:
 void TestChromeZoom::initTestCase()
 {
     QCoreApplication::setOrganizationName(QStringLiteral("md-editor-test"));
-    QCoreApplication::setApplicationName(QStringLiteral("md-editor-test"));
 }
 
 void TestChromeZoom::cleanup()

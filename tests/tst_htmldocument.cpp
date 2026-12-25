@@ -70,7 +70,6 @@ private:
 void TestPlainText::initTestCase()
 {
     QCoreApplication::setOrganizationName(QStringLiteral("md-editor-test"));
-    QCoreApplication::setApplicationName(QStringLiteral("md-editor-test-html"));
     QStandardPaths::setTestModeEnabled(true);
     QVERIFY(m_dir.isValid());
     for (const char *scheme : {"file", "https"})

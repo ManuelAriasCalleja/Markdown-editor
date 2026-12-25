@@ -83,7 +83,6 @@ void TestTabDrag::ownDragIsNotAccepted()
 void TestTabDrag::initTestCase()
 {
     QCoreApplication::setOrganizationName(QStringLiteral("md-editor-test"));
-    QCoreApplication::setApplicationName(QStringLiteral("md-editor-test"));
 }
 
 // Integración: el arrastre llega al QTextEdit (que por sí solo rechazaría el MIME

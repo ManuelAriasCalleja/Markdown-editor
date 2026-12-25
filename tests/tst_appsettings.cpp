@@ -40,7 +40,6 @@ private slots:
 void TestAppSettings::initTestCase()
 {
     QCoreApplication::setOrganizationName(QStringLiteral("md-editor-test"));
-    QCoreApplication::setApplicationName(QStringLiteral("md-editor-test"));
 }
 
 void TestAppSettings::cleanup()
