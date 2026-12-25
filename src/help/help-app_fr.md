@@ -405,6 +405,11 @@ Dans la vue source, des **commandes de ligne** au clavier agissent sur la ligne 
 curseur : **Alt+↑ / Alt+↓** déplacent la ligne vers le haut/bas, **Ctrl+D** la
 duplique, **Ctrl+Maj+K** la supprime et **Ctrl+J** la fusionne avec la suivante.
 
+**Affichage → Numéros de ligne** numérote les lignes dans l'éditeur de code. L'option est
+activée au départ pour les données, le code et le HTML, et désactivée pour le Markdown et
+le texte brut ; votre choix est mémorisé séparément pour chaque groupe. Les numéros
+n'apparaissent ni dans la vue visuelle ni en mode sans distraction.
+
 ## Exporter et imprimer
 
 **Fichier → Exporter** propose **PDF**, **HTML**, **ODF (.odt)**, **DOCX (.docx)**,

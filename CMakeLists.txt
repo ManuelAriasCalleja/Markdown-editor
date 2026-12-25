@@ -662,6 +662,7 @@ if(Qt6Test_FOUND)
         tst_datacheck
         tst_svgimage
         tst_dataformats
+        tst_linenumbers
         tst_plaintext
         tst_documentio
         tst_themecontroller

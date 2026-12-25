@@ -361,6 +361,12 @@ añadir lógica nueva: hay un `tst_*` por módulo.
   fuente es el panel activo (lista `m_wysiwygActions`); las de tabla, por contexto
   (`updateTableActions`). En split, el panel activo lo decide el **foco**
   (`updateActionsForFocus`, vía `QApplication::focusChanged`).
+- **Números de línea.** Los pinta un widget en el margen izquierdo de `FocusEditor`
+  (`setLineNumbersShown`), que reparte con la columna de lectura los `viewportMargins`:
+  todo cambio de márgenes pasa por `updateColumnMargins`. Son **dos ajustes**
+  (`AppSettings::lineNumbers(prose)`), según la capacidad `prose` del formato, y la acción del
+  menú refleja el del documento activo; por eso se conecta a `triggered` y no a `toggled`: al
+  cambiar de pestaña la marca se mueve sola y eso no debe guardarse.
 - **Sincronización de la vista dividida.** Regla: *solo se actualiza el panel SIN
   foco*, nunca el que el usuario está editando (evita saltos de cursor y que se le
   reescriba el texto). Dos `QTimer` de debounce (~250 ms): `m_syncToSourceTimer`

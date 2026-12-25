@@ -279,6 +279,10 @@ final de este documento).
   foco**, nunca el que se está editando, preservando scroll y cursor.
 - **RF-VIS-06 — Panel activo por foco.** En vista dividida, las acciones/búsqueda
   actúan sobre el panel con foco.
+- **RF-VIS-07 — Números de línea.** *Ver → Números de línea* los muestra en el editor de
+  código, siguiendo el zoom y el tema; una línea partida en varias lleva un solo número.
+  Se guarda por separado para la prosa (Markdown y texto plano; desactivado por defecto) y
+  para lo demás (activado). No se ven en el modo sin distracciones.
 
 ## 9. Navegación y esquema
 
@@ -757,6 +761,8 @@ final de este documento).
 - [ ] Al escribir en un panel, el otro se actualiza tras ~250 ms **sin** mover el
       cursor del panel que editas. _(RF-VIS-05)_
 - [ ] En split, las acciones/búsqueda actúan sobre el panel con foco. _(RF-VIS-06)_
+- [ ] Un `.json` se abre con números de línea y un `.txt` sin ellos; al cambiar la opción en
+      uno, el otro sigue igual. _(RF-VIS-07)_
 
 ## C9. Navegación y esquema · _RF-NAV-\*_
 

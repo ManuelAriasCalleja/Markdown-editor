@@ -33,6 +33,10 @@ public:
     /// que la columna quede pegada al panel de esquema. Por defecto, centrada.
     void setColumnLeftAligned(bool on);
 
+    /// Muestra u oculta el margen con los números de línea. En el modo sin
+    /// distracciones (columna de lectura activa) no se ve, aunque esté puesto.
+    void setLineNumbersShown(bool on);
+
     /// Intercepta lo que se pega o se suelta en el editor. Si el handler está
     /// fijado y devuelve true, el contenido se considera ya gestionado (por
     /// ejemplo, una imagen del portapapeles guardada a disco) y no se inserta tal
@@ -50,7 +54,8 @@ protected:
     void changeEvent(QEvent *event) override;
 
 private:
-    // Recalcula los márgenes laterales para centrar la columna en el viewport.
+    // Recalcula los márgenes laterales: los de la columna centrada o, sin ella, el
+    // de los números de línea.
     void updateColumnMargins();
     // Fija (o quita) la paleta de la columna: parte del tema actual y solo tiñe
     // el rol Window (los márgenes) con un tono derivado del fondo de la página,
@@ -58,6 +63,8 @@ private:
     void applyColumnPalette();
 
     std::function<bool(const QMimeData *)> m_mimeInsertHandler;
+    QWidget *m_lineNumbers = nullptr;  // margen de los números; se crea al pedirlo
+    bool m_showLineNumbers = false;
     int m_columnWidth = 0;
     bool m_columnLeftAligned = false;  // columna pegada a la izquierda
     bool m_applyingPalette = false;    // evita recursión en changeEvent

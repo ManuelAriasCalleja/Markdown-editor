@@ -3,6 +3,7 @@
 
 #include "focuseditor.h"
 
+#include <QAbstractTextDocumentLayout>
 #include <QApplication>
 #include <QEvent>
 #include <QMimeData>
@@ -10,9 +11,11 @@
 #include <QPaintEvent>
 #include <QPalette>
 #include <QResizeEvent>
+#include <QScrollBar>
 #include <QTextBlock>
 #include <QTextCursor>
 #include <QTextDocument>
+#include <QTextLayout>
 
 #include "typography.h"
 
@@ -20,11 +23,98 @@ namespace {
 // Barra lateral de las citas: ancho del trazo y hueco entre la barra y el texto.
 constexpr int kQuoteBarWidth = 3;
 constexpr int kQuoteBarGap = 8;
+
+// Margen con los números de línea, a la izquierda del texto. Una línea del archivo es
+// un bloque del documento: si no cabe y se parte, solo lleva número su primer tramo.
+class LineNumberArea : public QWidget
+{
+public:
+    explicit LineNumberArea(QTextEdit *editor) : QWidget(editor), m_editor(editor)
+    {
+        setObjectName(QStringLiteral("lineNumbers"));
+    }
+
+    // Ancho para el número más largo; dos cifras como poco, para que el texto no se
+    // mueva al llegar a la línea 10.
+    int neededWidth() const
+    {
+        const qsizetype digits =
+            qMax(qsizetype(2), QString::number(m_editor->document()->blockCount()).size());
+        const QFontMetrics fm(m_editor->font());
+        return fm.horizontalAdvance(QString(digits, QLatin1Char('9'))) + 2 * padding();
+    }
+
+protected:
+    void paintEvent(QPaintEvent *event) override
+    {
+        const QPalette pal = m_editor->viewport()->palette();
+        const QColor text = pal.color(QPalette::Text);
+        const QColor base = pal.color(QPalette::Base);
+        constexpr qreal kStrength = 0.6;  // apagados, pero legibles en todos los temas
+        const auto mix = [](int a, int b) { return qRound(a * kStrength + b * (1 - kStrength)); };
+        const QColor muted(mix(text.red(), base.red()), mix(text.green(), base.green()),
+                           mix(text.blue(), base.blue()));
+
+        QPainter painter(this);
+        painter.fillRect(event->rect(), base);
+        painter.setFont(m_editor->font());
+        const QFontMetrics fm(m_editor->font());
+        const int right = width() - padding();
+        const int current = m_editor->textCursor().blockNumber();
+        const int scroll = m_editor->verticalScrollBar()->value();
+        const QAbstractTextDocumentLayout *layout = m_editor->document()->documentLayout();
+
+        // Solo lo visible: el coste no depende del tamaño del documento.
+        for (QTextBlock b = m_editor->cursorForPosition(QPoint(0, event->rect().top())).block();
+             b.isValid(); b = b.next()) {
+            const qreal top = layout->blockBoundingRect(b).top() - scroll;
+            if (top > event->rect().bottom())
+                break;
+            if (b.layout()->lineCount() == 0)
+                continue;
+            // Sobre la misma línea base que el texto, con cualquier interlineado.
+            const QTextLine line = b.layout()->lineAt(0);
+            const QString number = QString::number(b.blockNumber() + 1);
+            painter.setPen(b.blockNumber() == current ? text : muted);
+            painter.drawText(QPointF(right - fm.horizontalAdvance(number),
+                                     top + line.y() + line.ascent()),
+                             number);
+        }
+    }
+
+    // La rueda sobre los números desplaza el texto (y con Ctrl hace zoom), como encima de él.
+    void wheelEvent(QWheelEvent *event) override
+    {
+        QCoreApplication::sendEvent(m_editor->viewport(), event);
+    }
+
+private:
+    int padding() const { return QFontMetrics(m_editor->font()).horizontalAdvance(QLatin1Char('9')); }
+
+    QTextEdit *m_editor;
+};
 }  // namespace
+
+void FocusEditor::setLineNumbersShown(bool on)
+{
+    if (on == m_showLineNumbers)
+        return;
+    m_showLineNumbers = on;
+    if (on && !m_lineNumbers) {
+        m_lineNumbers = new LineNumberArea(this);
+        // Una cifra más (o menos) cambia el ancho del margen.
+        connect(document(), &QTextDocument::blockCountChanged, this,
+                [this] { updateColumnMargins(); });
+    }
+    updateColumnMargins();
+}
 
 void FocusEditor::paintEvent(QPaintEvent *event)
 {
     QTextEdit::paintEvent(event);  // el texto primero; la barra va encima
+    // Todo lo que mueve las líneas o el cursor repinta el texto: los números van detrás.
+    if (m_lineNumbers && m_lineNumbers->isVisible())
+        m_lineNumbers->update();
 
     QTextDocument *doc = document();
     if (!doc)
@@ -128,6 +218,8 @@ void FocusEditor::changeEvent(QEvent *event)
     if (event->type() == QEvent::PaletteChange && m_columnWidth > 0
         && !m_applyingPalette)
         applyColumnPalette();
+    if (event->type() == QEvent::FontChange && m_showLineNumbers)
+        updateColumnMargins();  // el zoom cambia el ancho de las cifras
 }
 
 void FocusEditor::setColumnLeftAligned(bool on)
@@ -146,8 +238,17 @@ void FocusEditor::resizeEvent(QResizeEvent *event)
 
 void FocusEditor::updateColumnMargins()
 {
+    const bool numbers = m_lineNumbers && m_showLineNumbers && m_columnWidth <= 0;
+    if (m_lineNumbers)
+        m_lineNumbers->setVisible(numbers);
     if (m_columnWidth <= 0) {
-        setViewportMargins(0, 0, 0, 0);
+        const int gutter =
+            numbers ? static_cast<LineNumberArea *>(m_lineNumbers)->neededWidth() : 0;
+        setViewportMargins(gutter, 0, 0, 0);
+        if (numbers) {
+            const QRect text = viewport()->geometry();
+            m_lineNumbers->setGeometry(text.left() - gutter, text.top(), gutter, text.height());
+        }
         return;
     }
     // Espacio sobrante a repartir. Si la ventana es más estrecha que la columna,

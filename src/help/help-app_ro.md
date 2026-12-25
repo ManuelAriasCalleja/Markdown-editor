@@ -400,6 +400,11 @@ complet.
 cursorului: **Alt+↑ / Alt+↓** mută linia în sus/jos, **Ctrl+D** o duplică,
 **Ctrl+Shift+K** o șterge, iar **Ctrl+J** o unește cu următoarea.
 
+**Vizualizare → Numere de linie** numerotează liniile în editorul de cod. Inițial este
+activată pentru date, cod și HTML și dezactivată pentru Markdown și text simplu; alegerea
+ta este reținută separat pentru fiecare grup. Numerele nu apar în vizualizarea vizuală și
+nici în modul fără distrageri.
+
 ## Export și tipărire
 
 **Fișier → Exportă** oferă **PDF**, **HTML**, **ODF (.odt)**, **DOCX (.docx)**,

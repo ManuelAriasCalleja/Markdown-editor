@@ -193,6 +193,7 @@ EditorStack::EditorStack(FindReplaceBar *findBar, OutlinePanel *outline,
     m_documentIo->setLiteralEditor(m_split->sourceEditor());
     connect(m_documentIo, &DocumentIo::formatChanged, this,
             [this](const mdformat::Format &format) {
+        m_split->setProse(format.prose);
         m_split->setLiteral(format.literal);
         // Solo la prosa literal se corrige; la fuente de un Markdown no lleva resaltador.
         m_literalHighlighter->setDocument(

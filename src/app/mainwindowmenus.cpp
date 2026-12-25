@@ -106,6 +106,7 @@ void MainWindow::configureStack(EditorStack *stack)
     stack->split()->setWysiwygActions(m_wysiwygActions);
     stack->split()->setMarkdownActions(m_markdownActions);
     stack->split()->setPreviewActions({m_browserAction}, {m_exportHtmlAction});
+    stack->split()->setLineNumbersAction(m_lineNumbersAction);
     stack->format()->setActions(m_formatActions);
     stack->table()->setActions(m_tableActions);
     stack->table()->updateActions();  // estado inicial (sin tabla bajo el cursor)
@@ -827,6 +828,18 @@ void MainWindow::createViewMenu()
         for (int i = 0; i < m_tabs->count(); ++i)
             if (EditorStack *s = stackAt(i))
                 s->setCurrentLineHighlight(on);
+    });
+
+    m_lineNumbersAction = viewMenu->addAction(tr("Números de línea"));
+    m_lineNumbersAction->setCheckable(true);
+    m_lineNumbersAction->setToolTip(tr("Numera las líneas en el editor de código"));
+    // triggered, no toggled: la marca también cambia sola al cambiar de documento, y eso
+    // no es una preferencia que guardar.
+    connect(m_lineNumbersAction, &QAction::triggered, this, [this](bool on) {
+        AppSettings::setLineNumbers(m_stack->split()->isProse(), on);
+        for (int i = 0; i < m_tabs->count(); ++i)
+            if (EditorStack *s = stackAt(i))
+                s->split()->applyLineNumbers();
     });
 
     m_pageNumbersAction = viewMenu->addAction(tr("Números de página al imprimir"));

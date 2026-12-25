@@ -387,6 +387,11 @@ W widoku kodu dostępne są **polecenia wiersza** z klawiatury dla wiersza kurso
 **Alt+↑ / Alt+↓** przenoszą wiersz w górę/dół, **Ctrl+D** go duplikuje,
 **Ctrl+Shift+K** go usuwa, a **Ctrl+J** łączy go z następnym.
 
+**Widok → Numery wierszy** numeruje wiersze w edytorze kodu. Początkowo opcja jest włączona
+dla danych, kodu i HTML, a wyłączona dla Markdown i zwykłego tekstu; wybór jest
+zapamiętywany osobno dla każdej z tych grup. Numery nie pojawiają się w widoku wizualnym
+ani w trybie bez rozpraszania.
+
 ## Eksport i drukowanie
 
 **Plik → Eksportuj** oferuje **PDF**, **HTML**, **ODF (.odt)**, **DOCX (.docx)**,

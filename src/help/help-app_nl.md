@@ -406,6 +406,11 @@ de cursor: **Alt+↑ / Alt+↓** verplaatsen de regel omhoog/omlaag, **Ctrl+D**
 dupliceert hem, **Ctrl+Shift+K** verwijdert hem en **Ctrl+J** voegt hem samen met de
 volgende.
 
+**Beeld → Regelnummers** nummert de regels in de code-editor. Voor gegevens, code en HTML
+staat dit aanvankelijk aan, voor Markdown en platte tekst uit; je keuze wordt voor elke
+groep apart onthouden. In de visuele weergave en de afleidingsvrije modus verschijnen
+geen nummers.
+
 ## Exporteren en afdrukken
 
 **Bestand → Exporteren** biedt **PDF**, **HTML**, **ODF (.odt)**, **DOCX

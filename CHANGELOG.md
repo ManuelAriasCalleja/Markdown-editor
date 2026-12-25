@@ -7,6 +7,11 @@ y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### Añadido
+- **Números de línea** (*Ver → Números de línea*) en el editor de código. De entrada, activados
+  en datos, código y HTML, y desactivados en Markdown y texto plano; cada grupo recuerda su
+  elección.
+
 ## [2.12.0] — 2026-12-25
 
 El editor abre también archivos de datos y configuración, y dibujos SVG con vista previa.

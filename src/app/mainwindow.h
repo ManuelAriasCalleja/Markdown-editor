@@ -470,6 +470,7 @@ private:
     QAction *m_warmLightAction = nullptr;
     QAction *m_followSystemAction = nullptr;
     QAction *m_currentLineAction = nullptr;
+    QAction *m_lineNumbersAction = nullptr;
     QAction *m_pageNumbersAction = nullptr;
     QActionGroup *m_lineSpacingGroup = nullptr;
     // Abre la ventana de Preferencias (reúne ajustes de Ver en un diálogo con pestañas).

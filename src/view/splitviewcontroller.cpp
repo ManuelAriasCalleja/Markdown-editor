@@ -46,6 +46,7 @@ SplitViewController::SplitViewController(FocusEditor *editor,
     m_splitView->setStretchFactor(0, 1);  // ambos paneles crecen por igual
     m_splitView->setStretchFactor(1, 1);
     m_sourceEditor->hide();  // arranca en WYSIWYG
+    applyLineNumbers();
     m_splitView->restoreState(AppSettings::splitterState());  // proporciones previas
 
     // En modo fuente, escribir marca el documento como modificado y actualiza el
@@ -128,6 +129,30 @@ void SplitViewController::syncActionsToMode()
     for (QAction *a : m_webNeverActions)
         a->setEnabled(!m_webPage);
     m_outline->setEnabled(!m_sourceMode);
+    syncLineNumbersAction();
+}
+
+void SplitViewController::setProse(bool on)
+{
+    if (on == m_prose)
+        return;
+    m_prose = on;
+    applyLineNumbers();
+    syncLineNumbersAction();
+}
+
+void SplitViewController::applyLineNumbers()
+{
+    m_sourceEditor->setLineNumbersShown(AppSettings::lineNumbers(m_prose));
+}
+
+void SplitViewController::syncLineNumbersAction()
+{
+    if (!m_lineNumbersAction)
+        return;
+    // En la vista renderizada no hay líneas del archivo que numerar.
+    m_lineNumbersAction->setEnabled(m_sourceMode || m_splitMode);
+    m_lineNumbersAction->setChecked(AppSettings::lineNumbers(m_prose));
 }
 
 void SplitViewController::setLiteral(bool on)
@@ -189,6 +214,7 @@ void SplitViewController::updateEditorVisibility()
 {
     m_editor->setVisible(!m_sourceMode);                       // oculto solo en fuente-completo
     m_sourceEditor->setVisible(m_sourceMode || m_splitMode);   // visible en fuente y en dividido
+    syncLineNumbersAction();
 }
 
 void SplitViewController::updateActionsForFocus()

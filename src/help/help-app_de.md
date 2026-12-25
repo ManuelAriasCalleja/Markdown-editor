@@ -415,6 +415,11 @@ Cursors: **Alt+↑ / Alt+↓** verschieben die Zeile nach oben/unten, **Strg+D**
 dupliziert sie, **Strg+Umschalt+K** löscht sie und **Strg+J** verbindet sie mit der
 nächsten.
 
+**Ansicht → Zeilennummern** nummeriert die Zeilen im Quelltext-Editor. Bei Daten, Code
+und HTML ist die Option von Anfang an eingeschaltet, bei Markdown und reinem Text
+ausgeschaltet; für beide Gruppen merkt sich das Programm Ihre Wahl getrennt. In der
+visuellen Ansicht und im ablenkungsfreien Modus erscheinen keine Nummern.
+
 ## Exportieren und Drucken
 
 **Datei → Exportieren** bietet **PDF**, **HTML**, **ODF (.odt)**, **DOCX (.docx)**,

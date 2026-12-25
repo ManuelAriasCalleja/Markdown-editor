@@ -70,6 +70,15 @@ public:
         m_previewOnlyActions = previewOnly;
         m_webNeverActions = webNever;
     }
+    /// \brief Fija la acción «Números de línea», cuyo estado depende del documento.
+    void setLineNumbersAction(QAction *action) { m_lineNumbersAction = action; }
+    /// \brief Si el contenido es prosa o código: cada uno recuerda aparte si lleva
+    /// números de línea.
+    void setProse(bool on);
+    /// \brief ¿El documento es prosa (Markdown, texto plano)?
+    bool isProse() const { return m_prose; }
+    /// \brief Muestra u oculta los números de línea según el ajuste guardado.
+    void applyLineNumbers();
     /// Renderiza un cuerpo Markdown en el documento WYSIWYG dejándolo plenamente al
     /// día (MainWindow::setBodyMarkdown). Es el único punto de re-render.
     void setRenderBody(std::function<void(const QString &)> fn) { m_renderBody = std::move(fn); }
@@ -148,6 +157,7 @@ private:
     void setPreviewShown(bool on);
     void updateActionsForFocus();
     void setWysiwygActionsEnabled(bool enabled);
+    void syncLineNumbersAction();
 
     FocusEditor *m_editor = nullptr;        // WYSIWYG (no es propiedad nuestra)
     FocusEditor *m_sourceEditor = nullptr;  // vista de código Markdown crudo
@@ -157,6 +167,7 @@ private:
     ThemeController *m_theme = nullptr;
     QAction *m_sourceModeAction = nullptr;
     QAction *m_splitAction = nullptr;
+    QAction *m_lineNumbersAction = nullptr;
     QList<QAction *> m_wysiwygActions;
     QList<QAction *> m_markdownActions;
     QList<QAction *> m_previewOnlyActions;
@@ -164,6 +175,7 @@ private:
     std::function<void(const QString &)> m_renderBody;
 
     bool m_literal = false;                 // documento de texto plano (implica m_sourceMode)
+    bool m_prose = true;                    // Markdown o texto plano, no código
     bool m_previewable = false;             // literal con vista previa
     bool m_webPage = false;
     bool m_previewShown = false;

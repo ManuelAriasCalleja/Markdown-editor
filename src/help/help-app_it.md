@@ -400,6 +400,11 @@ Nella vista sorgente ci sono **comandi di riga** da tastiera sulla riga del curs
 **Alt+↑ / Alt+↓** spostano la riga su/giù, **Ctrl+D** la duplica, **Ctrl+Maiusc+K**
 la elimina e **Ctrl+J** la unisce alla successiva.
 
+**Visualizza → Numeri di riga** numera le righe nell'editor di codice. All'inizio è attivo
+per dati, codice e HTML e disattivato per Markdown e testo semplice; la tua scelta viene
+ricordata separatamente per ciascun gruppo. I numeri non compaiono nella vista visuale né
+nella modalità senza distrazioni.
+
 ## Esportare e stampare
 
 **File → Esporta** offre **PDF**, **HTML**, **ODF (.odt)**, **DOCX (.docx)**,

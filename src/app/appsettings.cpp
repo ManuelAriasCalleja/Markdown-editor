@@ -17,6 +17,10 @@ inline QString showLineColumnKey() { return QStringLiteral("showLineColumn"); }
 inline QString typewriterModeKey() { return QStringLiteral("typewriterMode"); }
 inline QString diagramPreviewKey() { return QStringLiteral("diagramPreview"); }
 inline QString currentLineHighlightKey() { return QStringLiteral("currentLineHighlight"); }
+inline QString lineNumbersKey(bool prose)
+{
+    return prose ? QStringLiteral("lineNumbersProse") : QStringLiteral("lineNumbersCode");
+}
 inline QString printPageNumbersKey() { return QStringLiteral("printPageNumbers"); }
 inline QString lineSpacingKey()    { return QStringLiteral("lineSpacing"); }
 inline QString snippetsKey()    { return QStringLiteral("snippets"); }
@@ -159,6 +163,15 @@ bool AppSettings::currentLineHighlight()
 void AppSettings::setCurrentLineHighlight(bool on)
 {
     QSettings().setValue(currentLineHighlightKey(), on);
+}
+
+bool AppSettings::lineNumbers(bool prose)
+{
+    return QSettings().value(lineNumbersKey(prose), !prose).toBool();
+}
+void AppSettings::setLineNumbers(bool prose, bool on)
+{
+    QSettings().setValue(lineNumbersKey(prose), on);
 }
 
 bool AppSettings::printPageNumbers()

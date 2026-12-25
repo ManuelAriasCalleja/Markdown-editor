@@ -72,6 +72,12 @@ void setDiagramPreview(bool on);
 bool currentLineHighlight();
 void setCurrentLineHighlight(bool on);
 
+/// \brief Números de línea en el editor de código. Son dos ajustes: uno para la prosa
+/// (Markdown y texto plano), desactivado por defecto, y otro para lo demás (datos,
+/// código, HTML), activado.
+bool lineNumbers(bool prose);
+void setLineNumbers(bool prose, bool on);
+
 /// \brief Añadir el número de página en el pie al imprimir / exportar a PDF.
 /// Activado por defecto.
 bool printPageNumbers();

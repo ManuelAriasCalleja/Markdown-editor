@@ -392,6 +392,11 @@ Na vista de código há **comandos de linha** por teclado para a linha do cursor
 **Alt+↑ / Alt+↓** movem a linha para cima/baixo, **Ctrl+D** duplica-a,
 **Ctrl+Shift+K** elimina-a e **Ctrl+J** une-a à seguinte.
 
+**Ver → Números de linha** numera as linhas no editor de código. De início está ativado
+para dados, código e HTML, e desativado para Markdown e texto simples; a sua escolha é
+lembrada separadamente para cada grupo. Os números não aparecem na vista visual nem no
+modo sem distrações.
+
 ## Exportar e imprimir
 
 **Arquivo → Exportar** oferece **PDF**, **HTML**, **ODF (.odt)**, **DOCX

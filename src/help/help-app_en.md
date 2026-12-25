@@ -387,6 +387,11 @@ In the source view there are keyboard **line commands** for the cursor's line:
 **Alt+↑ / Alt+↓** move the line up/down, **Ctrl+D** duplicates it,
 **Ctrl+Shift+K** deletes it and **Ctrl+J** joins it with the next.
 
+**View → Line numbers** numbers the lines in the code editor. It starts switched on for
+data, code and HTML, and off for Markdown and plain text; your choice is remembered
+separately for each group. No numbers are shown in the visual view or in
+distraction-free mode.
+
 ## Export and print
 
 **File → Export** offers **PDF**, **HTML**, **ODF (.odt)**, **DOCX (.docx)**,

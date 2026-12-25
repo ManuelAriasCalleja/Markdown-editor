@@ -152,7 +152,7 @@ Privacy & Security* and click **Open anyway**.
 - **Distraction-free mode** (F11) and **focus mode** (typewriter scrolling +
   dimming), full-interface zoom (Ctrl+wheel), 8 light and dark themes (including
   GitHub, Monokai, Solarized and a true high-contrast one) plus an automatic warm
-  night light, Markdown source view and side-by-side split view.
+  night light, Markdown source view and side-by-side split view, with optional line numbers.
 - **10 languages**: Spanish, English, German, French, Italian, Portuguese,
   Polish, Dutch, Romanian and Simplified Chinese.
 - **Paste images** from the clipboard straight to disk as `![](path)`, instead of
