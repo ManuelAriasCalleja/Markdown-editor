@@ -7,6 +7,10 @@ y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+## [2.13.0] — 2026-12-26
+
+Escribir y recorrer datos y código es más cómodo.
+
 ### Añadido
 - **Números de línea** (*Ver → Números de línea*) en el editor de código. De entrada, activados
   en datos, código y HTML, y desactivados en Markdown y texto plano; cada grupo recuerda su
@@ -842,7 +846,8 @@ aplicaba; la suite pasa en build normal y bajo ASan+UBSan, y clang-tidy queda li
 - CI/CD multiplataforma (Linux AppImage, Windows ZIP, macOS DMG) y publicación
   de releases por tag.
 
-[Sin publicar]: https://github.com/ManuelAriasCalleja/Markdown-editor/compare/v2.12.0...HEAD
+[Sin publicar]: https://github.com/ManuelAriasCalleja/Markdown-editor/compare/v2.13.0...HEAD
+[2.13.0]: https://github.com/ManuelAriasCalleja/Markdown-editor/compare/v2.12.0...v2.13.0
 [2.12.0]: https://github.com/ManuelAriasCalleja/Markdown-editor/compare/v2.11.0...v2.12.0
 [2.11.0]: https://github.com/ManuelAriasCalleja/Markdown-editor/compare/v2.10.0...v2.11.0
 [2.10.0]: https://github.com/ManuelAriasCalleja/Markdown-editor/compare/v2.9.2...v2.10.0
