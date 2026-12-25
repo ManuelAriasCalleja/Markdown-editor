@@ -14,6 +14,7 @@ y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
   de estado dice la línea y el motivo; al pulsarla se va a él.
 - **Edición de dibujos SVG** con vista previa. No lee otros archivos ni sale a la red.
 - **XHTML**, como las páginas HTML y con aviso de errores.
+- **En Linux, «Abrir con» ofrece md-editor** para estos formatos.
 
 ### Corregido
 - **Al convertir a UTF-8 un XML, una DTD o un CSS antiguos** se actualiza la codificación que

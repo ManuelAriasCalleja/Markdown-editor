@@ -490,7 +490,8 @@ final de este documento).
   (p. ej. orden de instalación de herramientas de diagramas) se resuelven en runtime
   (`QSysInfo`).
 - **RNF-POR-03 — Integración de escritorio (Linux).** `.desktop` (categorías
-  `Utility;TextEditor;`), asociación MIME `text/markdown`, iconos hicolor PNG/SVG.
+  `Utility;TextEditor;`), asociación MIME de los formatos que edita (Markdown, texto,
+  HTML, datos y SVG), iconos hicolor PNG/SVG.
 
 ## Tecnología y dependencias
 
@@ -883,7 +884,7 @@ final de este documento).
 
 - [ ] **Portabilidad:** la misma versión arranca y opera en las tres plataformas
       objetivo del entorno disponible. _(RNF-POR-01)_
-- [ ] **Integración Linux:** `.desktop`, asociación MIME `text/markdown` e iconos
+- [ ] **Integración Linux:** `.desktop`, asociación MIME de los formatos que edita e iconos
       hicolor presentes tras `install.sh`. _(RNF-POR-03, RNF-EMP-04)_
 - [ ] **Dependencias opcionales:** compilar **sin** Hunspell y **sin** `mmdc`/
       `plantuml` → el resto funciona; el corrector/diagramas degradan con elegancia. _(RNF-TEC-04, RNF-FIA-01)_

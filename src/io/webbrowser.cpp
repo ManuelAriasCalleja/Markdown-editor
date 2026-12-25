@@ -34,12 +34,17 @@ bool open(const QString &file)
     const QUrl url = QUrl::fromLocalFile(file);
     const QLatin1String self("md-editor");
     // Un SVG se abriría con el visor de imágenes, o con este mismo programa.
-    const bool page = QFileInfo(file).suffix().toLower() != QLatin1String("svg");
+    const QString suffix = QFileInfo(file).suffix().toLower();
+    const bool page = suffix != QLatin1String("svg");
+    // El XHTML tiene su propio programa predeterminado, que puede no ser el del HTML.
+    const QString mimeType = suffix == QLatin1String("xhtml")
+                                 ? QStringLiteral("application/xhtml+xml")
+                                 : QStringLiteral("text/html");
     if (QSysInfo::kernelType() == QLatin1String("linux")
         && (!page
             || answerOf(QStringLiteral("xdg-mime"),
                         {QStringLiteral("query"), QStringLiteral("default"),
-                         QStringLiteral("text/html")}).contains(self))) {
+                         mimeType}).contains(self))) {
         const QString browser =
             answerOf(QStringLiteral("xdg-settings"),
                      {QStringLiteral("get"), QStringLiteral("default-web-browser")});
