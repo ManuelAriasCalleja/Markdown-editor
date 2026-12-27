@@ -11,12 +11,16 @@
 #include <QLineEdit>
 #include <QRegularExpression>
 #include <QShortcut>
+#include <QShowEvent>
 #include <QTextCursor>
 #include <QTextDocument>
 #include <QTextEdit>
+#include <QTimer>
 
 #include "find.h"
 #include "mathblocks.h"
+
+#include <algorithm>
 
 namespace {
 
@@ -35,12 +39,17 @@ bool overlapsMath(const QList<QPair<int, int>> &groups, int start, int length)
 }  // namespace
 
 FindReplaceBar::FindReplaceBar(QTextEdit *editor, QWidget *parent)
-    : QToolBar(tr("Buscar"), parent), m_editor(editor)
+    : QToolBar(tr("Buscar"), parent)
 {
+    m_refreshTimer = new QTimer(this);
+    m_refreshTimer->setSingleShot(true);
+    m_refreshTimer->setInterval(150);
+    connect(m_refreshTimer, &QTimer::timeout, this, &FindReplaceBar::onEditorTextChanged);
     setObjectName(QStringLiteral("findBar"));  // para save/restoreState
     setMovable(false);
     buildUi();
     hide();  // oculta hasta que se pida (Ctrl+F / Ctrl+H)
+    setEditor(editor);
 }
 
 void FindReplaceBar::buildUi()
@@ -96,10 +105,10 @@ void FindReplaceBar::buildUi()
     connect(m_findEdit, &QLineEdit::returnPressed, this, &FindReplaceBar::findNext);
     connect(m_replaceEdit, &QLineEdit::returnPressed, this, &FindReplaceBar::replaceOne);
     // Recalcular el contador y el resaltado al cambiar el término o las opciones.
-    connect(m_findEdit, &QLineEdit::textChanged, this, &FindReplaceBar::updateMatches);
-    connect(m_caseCheck, &QCheckBox::toggled, this, &FindReplaceBar::updateMatches);
-    connect(m_wholeWordCheck, &QCheckBox::toggled, this, &FindReplaceBar::updateMatches);
-    connect(m_regexCheck, &QCheckBox::toggled, this, &FindReplaceBar::updateMatches);
+    connect(m_findEdit, &QLineEdit::textChanged, this, &FindReplaceBar::searchAsYouType);
+    connect(m_caseCheck, &QCheckBox::toggled, this, &FindReplaceBar::searchAsYouType);
+    connect(m_wholeWordCheck, &QCheckBox::toggled, this, &FindReplaceBar::searchAsYouType);
+    connect(m_regexCheck, &QCheckBox::toggled, this, &FindReplaceBar::searchAsYouType);
 
     auto *esc = new QShortcut(QKeySequence(Qt::Key_Escape), this);
     esc->setContext(Qt::WidgetWithChildrenShortcut);
@@ -108,23 +117,42 @@ void FindReplaceBar::buildUi()
 
 void FindReplaceBar::setEditor(QTextEdit *editor)
 {
+    disconnect(m_textConn);
+    m_refreshTimer->stop();
     m_editor = editor;
+    if (editor)
+        m_textConn = connect(editor, &QTextEdit::textChanged, m_refreshTimer,
+                             qOverload<>(&QTimer::start));
     // Si la barra está abierta, recuenta/re-resalta sobre el nuevo editor (cambio de
     // vista WYSIWYG↔fuente). Oculta: no hay resaltado que mantener.
     if (isVisible())
         updateMatches();
 }
 
+void FindReplaceBar::showEvent(QShowEvent *event)
+{
+    QToolBar::showEvent(event);
+    // El modo sin distracciones la esconde y la vuelve a mostrar sin pasar por showFind(),
+    // y entretanto el texto ha podido cambiar.
+    if (!event->spontaneous())
+        m_refreshTimer->start();
+}
+
 void FindReplaceBar::showFind()
 {
     show();
-    // Si hay texto seleccionado, lo usamos como término de búsqueda inicial.
-    const QString sel = m_editor->textCursor().selectedText();
-    if (!sel.isEmpty() && !sel.contains(QChar(QChar::ParagraphSeparator)))
+    // Si hay texto seleccionado, lo usamos como término de búsqueda inicial, salvo que sea
+    // lo que se acaba de encontrar: el término (una expresión regular) es otra cosa.
+    const QTextCursor cursor = m_editor->textCursor();
+    const QString sel = cursor.selectedText();
+    if (!sel.isEmpty() && !sel.contains(QChar(QChar::ParagraphSeparator))
+        && !selectionMatches(cursor))
         m_findEdit->setText(sel);
     m_findEdit->setFocus();
     m_findEdit->selectAll();
-    updateMatches();  // refleja el contador y resalta al abrir con término
+    // Con el término de antes también hay una coincidencia actual.
+    if (selectFirstMatch())
+        m_movedByShowing = true;
 }
 
 void FindReplaceBar::showReplace()
@@ -136,7 +164,13 @@ void FindReplaceBar::showReplace()
 void FindReplaceBar::closeBar()
 {
     hide();
-    emit highlightMatches({});  // quita el resaltado de coincidencias
+    clearHighlight();
+    // Quien solo la ha abierto y cerrado sigue escribiendo donde estaba, y no encima de
+    // una coincidencia.
+    if (m_movedByShowing && cursorIsWherePlaced())
+        m_editor->setTextCursor(m_origin);
+    m_movedByShowing = false;
+    m_placed = {};  // la próxima búsqueda parte de donde esté el cursor
     m_countLabel->clear();
     m_editor->setFocus();
 }
@@ -168,7 +202,68 @@ QList<mdfind::Match> FindReplaceBar::currentMatches() const
 
 void FindReplaceBar::updateMatches()
 {
+    showMatches(currentMatches());
+}
+
+void FindReplaceBar::searchAsYouType()
+{
+    selectFirstMatch();
+    m_movedByShowing = false;
+}
+
+bool FindReplaceBar::cursorIsWherePlaced() const
+{
+    const QTextCursor now = m_editor->textCursor();
+    return m_placed.document == now.document() && m_placed.position == now.position()
+           && m_placed.anchor == now.anchor();
+}
+
+bool FindReplaceBar::selectFirstMatch()
+{
+    if (!m_editor)
+        return false;
+    // Se busca siempre desde el mismo sitio mientras se teclea: al corregir el término
+    // no hay que quedarse más allá de lo que se había encontrado con el anterior. Si el
+    // cursor no está donde se dejó, lo ha movido el usuario, y se parte de ahí.
+    const QTextCursor now = m_editor->textCursor();
+    if (!cursorIsWherePlaced())
+        m_origin = now;
+
     const QList<mdfind::Match> matches = currentMatches();
+    QTextCursor target = m_origin;  // sin coincidencias, de vuelta a donde estaba
+    if (!matches.isEmpty()) {
+        const mdfind::Match m = mdfind::firstFrom(matches, m_origin.selectionStart());
+        target.setPosition(m.start);
+        target.setPosition(m.start + m.length, QTextCursor::KeepAnchor);
+    }
+    // Solo si cambia: setTextCursor() lleva la vista al cursor.
+    const bool moves =
+        target.position() != now.position() || target.anchor() != now.anchor();
+    if (moves)
+        m_editor->setTextCursor(target);
+    m_placed = {target.document(), target.anchor(), target.position()};
+    showMatches(matches);
+    return moves;
+}
+
+void FindReplaceBar::onEditorTextChanged()
+{
+    // Con la barra cerrada (F3) no hay de dónde quitar el resaltado: se va al editar.
+    if (isVisible())
+        updateMatches();
+    else if (m_highlighting)
+        clearHighlight();
+}
+
+void FindReplaceBar::clearHighlight()
+{
+    m_highlighting = false;
+    emit highlightMatches({});
+}
+
+void FindReplaceBar::showMatches(const QList<mdfind::Match> &matches)
+{
+    m_refreshTimer->stop();
     if (m_findEdit->text().isEmpty()) {
         m_countLabel->clear();
     } else if (matches.isEmpty()) {
@@ -180,6 +275,7 @@ void FindReplaceBar::updateMatches()
         m_countLabel->setText(ord > 0 ? tr("%1 de %2").arg(ord).arg(matches.size())
                                       : tr("%n coincidencia(s)", nullptr, int(matches.size())));
     }
+    m_highlighting = !matches.isEmpty();
     emit highlightMatches(matches);
 }
 
@@ -198,82 +294,50 @@ bool FindReplaceBar::buildRegex(QRegularExpression *re)
     return true;
 }
 
-bool FindReplaceBar::doFind(bool backward)
+void FindReplaceBar::doFind(bool backward)
 {
-    const QString text = m_findEdit->text();
-    if (text.isEmpty())
-        return false;
+    if (!m_editor || m_findEdit->text().isEmpty())
+        return;
+    QRegularExpression re;
+    if (m_regexCheck->isChecked() && !buildRegex(&re))
+        return;  // patrón inválido: ya se avisó
 
-    QTextDocument::FindFlags flags;
-    if (m_caseCheck->isChecked())
-        flags |= QTextDocument::FindCaseSensitively;  // (ignorado en modo regex)
-    if (m_wholeWordCheck->isChecked())
-        flags |= QTextDocument::FindWholeWords;
-    if (backward)
-        flags |= QTextDocument::FindBackward;
-
-    // Busca el término; si no hay más, da la vuelta (al principio o al final).
-    // Genérico para reutilizar la misma lógica con texto literal o con regex.
-    auto findWithWrap = [this, backward, flags](const auto &needle) -> bool {
-        if (m_editor->find(needle, flags))
-            return true;
-        const QTextCursor original = m_editor->textCursor();
-        QTextCursor c = original;
-        c.movePosition(backward ? QTextCursor::End : QTextCursor::Start);
-        m_editor->setTextCursor(c);
-        if (m_editor->find(needle, flags))
-            return true;
-        m_editor->setTextCursor(original);  // sin resultado: no movemos al usuario
-        return false;
-    };
-
-    bool found = false;
-    if (m_regexCheck->isChecked()) {
-        QRegularExpression re;
-        if (!buildRegex(&re))
-            return false;  // patrón inválido: ya se avisó
-        found = findWithWrap(re);
+    // Las mismas coincidencias que se cuentan y se resaltan, y no QTextEdit::find(), que
+    // entiende a su manera las palabras completas y los saltos de línea.
+    const QList<mdfind::Match> matches = currentMatches();
+    if (matches.isEmpty()) {
+        emit statusMessage(tr("No se encontró: %1").arg(m_findEdit->text()), 3000);
     } else {
-        found = findWithWrap(text);
+        QTextCursor c = m_editor->textCursor();
+        const mdfind::Match m = backward ? mdfind::lastBefore(matches, c.selectionStart())
+                                         : mdfind::firstFrom(matches, c.selectionEnd());
+        c.setPosition(m.start);
+        c.setPosition(m.start + m.length, QTextCursor::KeepAnchor);
+        m_editor->setTextCursor(c);
+        m_placed = {};  // al seguir tecleando se parte de lo encontrado
+        m_movedByShowing = false;
     }
-    if (found)
-        return true;
-
-    emit statusMessage(tr("No se encontró: %1").arg(text), 3000);
-    return false;
+    showMatches(matches);  // refresca «N de M» según la nueva posición del cursor
 }
 
 void FindReplaceBar::findNext()
 {
     doFind(false);
-    updateMatches();  // refresca «N de M» según la nueva posición del cursor
 }
 
 void FindReplaceBar::findPrev()
 {
     doFind(true);
-    updateMatches();
 }
 
 bool FindReplaceBar::selectionMatches(const QTextCursor &c) const
 {
     if (!c.hasSelection())
         return false;
-    if (m_regexCheck->isChecked()) {
-        QRegularExpression::PatternOptions opts = QRegularExpression::NoPatternOption;
-        if (!m_caseCheck->isChecked())
-            opts |= QRegularExpression::CaseInsensitiveOption;
-        const QRegularExpression re(m_findEdit->text(), opts);
-        if (!re.isValid())
-            return false;
-        // Coincidencia solo si la regex casa la selección entera.
-        const QRegularExpressionMatch m = re.match(c.selectedText());
-        return m.hasMatch() && m.capturedStart() == 0
-               && m.capturedLength() == c.selectedText().size();
-    }
-    const Qt::CaseSensitivity cs =
-        m_caseCheck->isChecked() ? Qt::CaseSensitive : Qt::CaseInsensitive;
-    return c.selectedText().compare(m_findEdit->text(), cs) == 0;
+    const QList<mdfind::Match> matches = currentMatches();
+    return std::any_of(matches.cbegin(), matches.cend(), [&c](const mdfind::Match &m) {
+        return m.start == c.selectionStart() && m.start + m.length == c.selectionEnd();
+    });
 }
 
 void FindReplaceBar::replaceOne()
@@ -306,6 +370,8 @@ void FindReplaceBar::replaceAll()
         return;
     }
 
+    // Cada marca es un cursor que Qt recoloca en cada sustitución: con miles, minutos.
+    clearHighlight();
     QTextDocument *doc = m_editor->document();
     const QString replacement = m_replaceEdit->text();
     // Aciertos que caen dentro de una fórmula: se omiten (reemplazarlos corrompería

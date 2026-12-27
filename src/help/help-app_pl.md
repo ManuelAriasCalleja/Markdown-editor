@@ -320,6 +320,8 @@ Na przykład blok kodu oznaczony `mermaid` zawierający `flowchart LR  A --> B
   wyszukiwanie bez wracania do paska, nawet gdy jest zamknięty; jeśli jeszcze nic
   nie szukałeś, F3 otwiera pasek. Wyszukiwanie zawija się na końcu dokumentu.
 - Pasek podświetla **wszystkie** dopasowania w dokumencie i pokazuje licznik **„N z M”** (na którym dopasowaniu jesteś, z ilu). **Zamień wszystko** zamienia je wszystkie naraz.
+- Już podczas pisania zaznaczane jest pierwsze dopasowanie od kursora, w innym
+  kolorze niż pozostałe; Enter przechodzi do następnego.
 
 ## Struktura dokumentu
 

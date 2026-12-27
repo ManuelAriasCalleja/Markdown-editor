@@ -18,8 +18,10 @@ struct Match
 };
 
 /// Todas las coincidencias de `needle` en `text`, en orden de aparición. Camino
-/// ÚNICO de coincidencias (lo usan el contador, el resaltado y «Reemplazar todo»):
-/// - `useRegex`: `needle` es un patrón; si no, se busca literal (se escapa).
+/// ÚNICO de coincidencias (lo usan el contador, el resaltado, la navegación y los
+/// reemplazos):
+/// - `useRegex`: `needle` es un patrón; si no, se busca literal (se escapa). Se aplica
+///   línea a línea, salvo que nombre el salto (`\n`).
 /// - `caseSensitive`: distingue mayúsculas/minúsculas.
 /// - `wholeWord`: solo palabras completas (bordes de palabra Unicode).
 /// Las coincidencias vacías se ignoran (evita bucles). Patrón inválido → vacío.
@@ -31,6 +33,12 @@ QList<Match> findAll(const QString &text, const QString &needle, bool useRegex,
 /// empieza ahí (p. ej. el cursor no está sobre una coincidencia). Sirve para el
 /// «N de M» tras mover el cursor a una coincidencia (su selectionStart == start).
 int matchOrdinal(const QList<Match> &matches, int pos);
+
+/// Primera coincidencia que empieza en `pos` o después; si no la hay, da la vuelta y
+/// devuelve la primera de todas. `matches`, ordenada y no vacía.
+Match firstFrom(const QList<Match> &matches, int pos);
+/// Lo mismo hacia atrás: la última que acaba en `pos` o antes o, si no la hay, la última.
+Match lastBefore(const QList<Match> &matches, int pos);
 
 }  // namespace mdfind
 

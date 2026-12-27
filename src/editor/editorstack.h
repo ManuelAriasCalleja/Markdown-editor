@@ -9,6 +9,7 @@
 #include <QColor>
 #include <QString>
 #include <QList>
+#include <utility>
 #include <QTextEdit>  // para QTextEdit::ExtraSelection en las firmas de las capas
 
 #include "find.h"  // mdfind::Match (capa de coincidencias de búsqueda)
@@ -72,6 +73,7 @@ public:
     /// a este editor cuando la pestaña se activa.
     EditorStack(FindReplaceBar *findBar, OutlinePanel *outline, ThemeController *theme,
                 QWidget *parent = nullptr);
+    ~EditorStack() override;
 
     FocusEditor *editor() const { return m_editor; }
     CodeBlockHighlighter *highlighter() const { return m_highlighter; }
@@ -132,11 +134,12 @@ public:
     /// Lo activa/desactiva la ventana por ajuste.
     void setCurrentLineHighlight(bool on);
 
-    /// Resalta todas las coincidencias de la búsqueda en el editor activo (capa del
-    /// compositor). Lista vacía = sin resaltado. Las posiciones son del texto plano
-    /// del editor activo (1:1 con posiciones del documento). Lo alimenta la barra de
-    /// búsqueda a través de la ventana.
-    void setSearchMatches(const QList<mdfind::Match> &matches);
+    /// Resalta todas las coincidencias de la búsqueda en `editor`, que es donde se ha
+    /// buscado (nulo = el activo), con los colores que da el tema; la que esté
+    /// seleccionada va con los suyos. Lista vacía = sin resaltado. Las posiciones son
+    /// del texto plano (1:1 con las del documento). Lo alimenta la barra de búsqueda a
+    /// través de la ventana.
+    void setSearchMatches(const QList<mdfind::Match> &matches, QTextEdit *editor = nullptr);
 
     /// Interlineado del editor en porcentaje de la altura natural (100 = sencillo).
     /// Es presentación pura (no se serializa); se reaplica tras cargar y en cada
@@ -233,7 +236,7 @@ private:
     // una vez. Añadir una capa nueva = otro proveedor sumado aquí, NO otro
     // setExtraSelections que se pisaría con este. Capas actuales: atenuación del modo
     // foco. Recalcúlalo cuando cambie cualquier entrada de una capa (cursor, tema…).
-    void rebuildExtraSelections(QTextEdit *ed);
+    void rebuildExtraSelections(FocusEditor *ed);
     // Capa del error de JSON o XML: un subrayado ondulado donde está.
     QList<QTextEdit::ExtraSelection> problemSelections(QTextEdit *ed) const;
     QList<QTextEdit::ExtraSelection> bracketSelections(QTextEdit *ed) const;
@@ -251,10 +254,19 @@ private:
     QList<QTextEdit::ExtraSelection> currentLineSelections(QTextEdit *ed) const;
     bool m_currentLineHighlight = false;
 
-    // Capa de coincidencias de búsqueda: un fondo translúcido por cada coincidencia,
-    // solo en el editor al que pertenecen (`m_matchEditor`, el activo al fijarlas).
-    QList<QTextEdit::ExtraSelection> matchSelections(QTextEdit *ed) const;
-    QList<mdfind::Match> m_searchMatches;
+    // Capa de coincidencias de búsqueda: fondo y tinta del tema en cada una, solo en
+    // el editor al que pertenecen (`m_matchEditor`). Se guardan como cursores para que
+    // sigan en su sitio al editar, hasta que la barra las recalcula. Solo van las que se
+    // ven (con margen): Qt las recorre todas en cada línea que pinta, y con miles en una
+    // sola línea (un JSON compactado) tardaría medio minuto.
+    QList<QTextEdit::ExtraSelection> matchSelections(QTextEdit *ed);
+    // Al desplazar o cambiar de tamaño: rehace la capa si asoma texto que no cubría.
+    void refreshVisibleMatches(FocusEditor *ed);
+    std::pair<int, int> m_drawnMatches{0, 0};  // tramo del documento que cubre la capa
+    // La coincidencia actual es la selección del editor, que Qt pinta encima de las
+    // extraSelections con los colores de la paleta: se le cambian mientras lo sea.
+    void updateSelectionColors(FocusEditor *ed);
+    QList<QTextCursor> m_searchMatches;
     QTextEdit *m_matchEditor = nullptr;
 
     // Aplica un comando de línea (mdmoveline) al editor de código si es el activo:

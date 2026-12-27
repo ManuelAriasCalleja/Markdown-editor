@@ -6,6 +6,7 @@
 #include <QCoreApplication>
 #include <QKeySequence>
 #include <QLabel>
+#include <QLineEdit>
 #include <QSettings>
 #include <QTextBlock>
 #include <QTextBlockFormat>
@@ -13,6 +14,7 @@
 
 #include "appsettings.h"
 #include "distractionfreecontroller.h"
+#include "findreplacebar.h"
 #include "focuseditor.h"
 #include "mainwindow.h"
 #include "editorstack.h"
@@ -43,6 +45,8 @@ private slots:
     void splitAndSourceAreExclusive();
     void commitSourceUpdatesDocument();
     void syncSourceFromDocumentRefreshesPanel();
+    void replacingReachesTheOtherPanel_data();
+    void replacingReachesTheOtherPanel();
     void distractionFreeFollowsActiveTab();
     void distractionFreeSurvivesTabSwitch();
     void keyboardCyclesTabs();
@@ -167,6 +171,50 @@ void TestSplitView::syncSourceFromDocumentRefreshesPanel()
 // pestaña activa. Al cambiar o cerrar pestañas debe reapuntarse: si no, aplica la
 // columna sobre el editor de la pestaña anterior (que queda a todo el ancho) y, si
 // esa pestaña se cerró, deja un puntero colgante que crashea al entrar al modo.
+void TestSplitView::replacingReachesTheOtherPanel_data()
+{
+    QTest::addColumn<bool>("inSource");
+    QTest::addColumn<int>("pause");
+    QTest::newRow("en la fuente, tras una pausa") << true << 400;
+    QTest::newRow("en la fuente, sin pausa") << true << 0;
+    QTest::newRow("en el documento, tras una pausa") << false << 400;
+    QTest::newRow("en el documento, sin pausa") << false << 0;
+}
+
+void TestSplitView::replacingReachesTheOtherPanel()
+{
+    // Al reemplazar, el foco está en la barra y no en el panel que cambia. Si el cambio no
+    // llega al otro, lo siguiente que se escriba allí lo borra.
+    QFETCH(bool, inSource);
+    QFETCH(int, pause);
+    MainWindow w;
+    w.show();
+    w.activateWindow();
+    QVERIFY(QTest::qWaitForWindowActive(&w));
+    w.m_stack->editor()->setMarkdown(QStringLiteral("uno dos uno\n"));
+    w.m_stack->split()->toggleSplitView(true);
+    QTextEdit *source = w.m_stack->split()->sourceEditor();
+    QTextEdit *replaced = inSource ? source : w.m_stack->editor();
+    QTextEdit *other = inSource ? w.m_stack->editor() : source;
+    replaced->setFocus();
+    w.m_findBar->showReplace();
+    w.m_findBar->findChild<QLineEdit *>(QStringLiteral("findEdit"))
+        ->setText(QStringLiteral("uno"));
+    w.m_findBar->findChild<QLineEdit *>(QStringLiteral("replaceEdit"))
+        ->setText(QStringLiteral("tres"));
+    for (QAction *a : w.m_findBar->actions())
+        if (a->text() == QStringLiteral("Todo"))
+            a->trigger();
+    QCOMPARE(replaced->toPlainText().trimmed(), QStringLiteral("tres dos tres"));
+    if (pause > 0)
+        QTest::qWait(pause);
+    other->setFocus();
+    QTest::keyClicks(other, QStringLiteral("x"));
+    QTest::qWait(400);
+    QCOMPARE(docMarkdown(w).count(QStringLiteral("tres")), 2);
+    QCOMPARE(source->toPlainText().count(QStringLiteral("tres")), 2);
+}
+
 void TestSplitView::distractionFreeFollowsActiveTab()
 {
     MainWindow w;

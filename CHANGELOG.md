@@ -5,11 +5,9 @@ Todos los cambios relevantes de **md-editor** se documentan en este archivo.
 El formato sigue, a grandes rasgos, [Keep a Changelog](https://keepachangelog.com/es/),
 y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
-## [Sin publicar]
+## [2.13.0] — 2026-12-27
 
-## [2.13.0] — 2026-12-26
-
-Escribir y recorrer datos y código es más cómodo.
+Escribir y recorrer datos y código es más cómodo, y la búsqueda se ve y se comporta mejor.
 
 ### Añadido
 - **Números de línea** (*Ver → Números de línea*) en el editor de código. De entrada, activados
@@ -24,6 +22,27 @@ Escribir y recorrer datos y código es más cómodo.
 - **Esquema (F9) en JSON, XML, SVG, YAML, TOML e INI**, con sus claves, secciones o elementos:
   se filtra y al pulsar una entrada se va a ella. Los elementos de una lista se distinguen por
   su primer valor.
+
+### Cambiado
+- **Lo que encuentra la búsqueda se ve con claridad en todos los temas.** Cada tema tiene su
+  color de fondo y de tinta para las coincidencias, y otros para la actual. Antes era un velo
+  del color de selección, que en algunos temas casi no se notaba.
+- **Al escribir en «Buscar» se selecciona ya la primera coincidencia** a partir del cursor;
+  Intro pasa a la siguiente.
+
+### Corregido
+- **El resaltado de la búsqueda sigue al texto** al editar con la barra abierta, y en la vista
+  dividida y en la de código aparece en el panel donde se busca.
+- **En la vista dividida, los reemplazos se perdían** al escribir después en el otro panel.
+- **Contar, resaltar, ir a la siguiente y reemplazar coinciden siempre.** Antes diferían en
+  «Palabra completa», en `^` y `$` (que ahora valen para cada línea en todos los casos) y en las
+  expresiones que miran lo que hay alrededor, con las que «Reemplazar» no hacía nada.
+- **Las expresiones regulares no pasan de línea** salvo que nombren el salto (`\n`): «Reemplazar
+  todo» con `\s+` ya no une párrafos.
+- **Buscar y reemplazar miles de coincidencias** es bastante más rápido, sobre todo en archivos
+  con todo en una sola línea.
+- **La línea actual y la atenuación del modo foco** toman el color del tema nuevo nada más
+  cambiarlo.
 
 ## [2.12.0] — 2026-12-25
 

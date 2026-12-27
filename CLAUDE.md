@@ -388,6 +388,20 @@ añadir lógica nueva: hay un `tst_*` por módulo.
   provoca no realimenten el bucle. `flushPendingSync()` (en `focusChanged`) vacía
   el timer pendiente al cambiar de panel para que el destino llegue al día. Se
   preserva el scroll del panel refrescado.
+- **Colores de la búsqueda.** Cada tema declara en `ThemeSpec::search` el fondo y la tinta de
+  las coincidencias y los de la actual, y `tst_themespec` exige su contraste con la página
+  (también con la luz cálida), con los tintes de código, citas y admoniciones y entre sí. No se
+  derivan del color de selección, que en algún tema casi no se distingue de la página. La
+  actual **es la selección del editor**: `FindReplaceBar::searchAsYouType` selecciona al teclear
+  la primera desde donde estaba el cursor; si solo se abre y se cierra la barra, el cursor vuelve a
+  su sitio, o se escribiría encima. Contar, resaltar, navegar y reemplazar usan la misma lista
+  (`mdfind::findAll`), nunca `QTextEdit::find()`. Qt pinta la selección encima de las
+  `extraSelections` y con la paleta, así que sus colores se cambian en la paleta del editor
+  (`FocusEditor::setSelectionColors`) mientras lo seleccionado sea una coincidencia. La capa de
+  coincidencias solo lleva las visibles (`refreshVisibleMatches`): Qt las recorre todas en cada
+  línea que pinta. Va la última en `rebuildExtraSelections`: Qt descarta una de solo tinta (la
+  atenuación del foco) si en ese bloque ya se pintó otra que la fija. Las capas toman los
+  colores de `QApplication::palette()`: al cambiar de tema, a la del editor aún no le ha llegado.
 - **Temas y luz cálida nocturna.** `ThemeController` aplica uno de los 8 temas del
   catálogo declarativo `mdtheme`/`ThemeSpec` (Claro, Oscuro, GitHub Light, GitHub
   Dark, Monokai, Alto contraste, Solarized Light, Solarized Dark), persiste la

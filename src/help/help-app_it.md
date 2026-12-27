@@ -330,6 +330,8 @@ Ad esempio, un blocco di codice etichettato `mermaid` contenente `flowchart LR  
   ricerca senza tornare alla barra, anche se è chiusa; se non hai ancora cercato
   nulla, F3 apre la barra. La ricerca riparte da capo alla fine del documento.
 - La barra evidenzia **tutte** le corrispondenze nel documento e mostra un contatore **«N di M»** (su quale corrispondenza sei, sul totale). **Sostituisci tutto** le sostituisce tutte in una volta.
+- Già mentre scrivi viene selezionata la prima corrispondenza a partire dal cursore,
+  con un colore diverso dalle altre; Invio passa alla successiva.
 
 ## Struttura del documento
 

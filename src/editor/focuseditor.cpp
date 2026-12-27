@@ -161,6 +161,11 @@ void FocusEditor::setMimeInsertHandler(std::function<bool(const QMimeData *)> ha
     m_mimeInsertHandler = std::move(handler);
 }
 
+void FocusEditor::setResizeHandler(std::function<void()> handler)
+{
+    m_resizeHandler = std::move(handler);
+}
+
 bool FocusEditor::canInsertFromMimeData(const QMimeData *source) const
 {
     // Aceptar imágenes para que el pegado/soltado llegue a insertFromMimeData,
@@ -186,28 +191,44 @@ void FocusEditor::applyColumnPalette()
 {
     if (m_applyingPalette)
         return;
+
+    // Con la columna, sin marco; sin ella, el aspecto normal: marco estándar.
+    setFrameShape(m_columnWidth > 0 ? QFrame::NoFrame : QFrame::StyledPanel);
+    setAutoFillBackground(m_columnWidth > 0);
+    applyOwnPalette();
+}
+
+void FocusEditor::applyOwnPalette()
+{
     m_applyingPalette = true;
 
+    QPalette p;  // sin nada puesto, todo se hereda del tema
     if (m_columnWidth > 0) {
-        // Sin marco. Partimos de la paleta del tema vigente (qApp) para que la
-        // columna (rol Base) y el texto (rol Text) conserven SUS colores —si en
-        // su lugar partiéramos de una QPalette por defecto, en el tema claro la
-        // página y el texto quedarían con colores ajenos al tema y el texto se
-        // volvería ilegible—. Las franjas laterales (rol Window) van en negro
-        // puro en todos los temas, para que todo lo que no sea texto desaparezca.
-        setFrameShape(QFrame::NoFrame);
-        setAutoFillBackground(true);
-        QPalette p = qApp->palette();
+        // Partimos de la paleta del tema vigente (qApp) para que la columna (rol
+        // Base) y el texto (rol Text) conserven SUS colores —si en su lugar
+        // partiéramos de una QPalette por defecto, en el tema claro la página y el
+        // texto quedarían con colores ajenos al tema y el texto se volvería
+        // ilegible—. Las franjas laterales (rol Window) van en negro puro en todos
+        // los temas, para que todo lo que no sea texto desaparezca.
+        p = qApp->palette();
         p.setColor(QPalette::Window, Qt::black);
-        setPalette(p);
-    } else {
-        // Vuelve al aspecto normal: marco estándar y paleta heredada del tema.
-        setFrameShape(QFrame::StyledPanel);
-        setAutoFillBackground(false);
-        setPalette(QPalette());
     }
+    if (m_selectionBackground.isValid())
+        p.setColor(QPalette::Highlight, m_selectionBackground);
+    if (m_selectionText.isValid())
+        p.setColor(QPalette::HighlightedText, m_selectionText);
+    setPalette(p);
 
     m_applyingPalette = false;
+}
+
+void FocusEditor::setSelectionColors(const QColor &background, const QColor &text)
+{
+    if (background == m_selectionBackground && text == m_selectionText)
+        return;
+    m_selectionBackground = background;
+    m_selectionText = text;
+    applyOwnPalette();
 }
 
 void FocusEditor::changeEvent(QEvent *event)
@@ -234,6 +255,8 @@ void FocusEditor::resizeEvent(QResizeEvent *event)
 {
     QTextEdit::resizeEvent(event);
     updateColumnMargins();  // los márgenes dependen del ancho actual
+    if (m_resizeHandler)
+        m_resizeHandler();
 }
 
 void FocusEditor::updateColumnMargins()

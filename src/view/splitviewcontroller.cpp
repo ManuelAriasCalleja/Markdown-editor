@@ -274,9 +274,10 @@ void SplitViewController::onSourceTextChanged()
     if (!m_syncing && (m_sourceMode || m_splitMode)) {
         m_sourceDirty = true;
         emit documentModified();
-        // En vista dividida, mientras el foco está en el fuente, vuelca al
-        // WYSIWYG tras una pausa (debounce). Solo el panel sin foco se toca.
-        if (m_splitMode && m_sourceEditor->hasFocus())
+        // En vista dividida, vuelca al WYSIWYG tras una pausa (debounce), salvo que el
+        // foco esté en él: solo se toca el panel sin foco. No hace falta que esté en el
+        // fuente: al reemplazar lo tiene la barra de búsqueda.
+        if (m_splitMode && !m_editor->hasFocus())
             m_syncToDocTimer->start();
     }
     emit wordCountShouldUpdate();
@@ -459,14 +460,15 @@ void SplitViewController::flushPendingSync(QWidget *losingFocus)
 {
     if (!m_splitMode)
         return;
-    // Al salir del fuente con un volcado pendiente, aplícalo ya (para que el
-    // WYSIWYG esté al día al llegar). Al salir del WYSIWYG, refresca el fuente.
-    if (losingFocus == m_sourceEditor && m_syncToDocTimer->isActive()) {
+    // Con un volcado pendiente del fuente, aplícalo ya (para que el WYSIWYG esté al día
+    // al llegar), y al revés. El foco puede venir de otro sitio: la barra de búsqueda
+    // reemplaza en un panel sin dárselo.
+    if (losingFocus != m_editor && m_syncToDocTimer->isActive()) {
         m_syncToDocTimer->stop();
         const int scroll = m_editor->verticalScrollBar()->value();
         commitSourceToDocument();
         m_editor->verticalScrollBar()->setValue(scroll);
-    } else if (losingFocus == m_editor && m_syncToSourceTimer->isActive()) {
+    } else if (losingFocus != m_sourceEditor && m_syncToSourceTimer->isActive()) {
         m_syncToSourceTimer->stop();
         syncSourceFromDocument();
     }

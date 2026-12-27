@@ -321,6 +321,8 @@ For example, a code block tagged `mermaid` containing `flowchart LR  A --> B
   without going back to the bar, even if it is closed; if you haven't searched
   for anything yet, F3 opens the bar. The search wraps around at the end.
 - The bar highlights **all** matches in the document and shows an **"N of M"** counter (which match you're on, out of how many). **Replace all** replaces them all at once.
+- As you type, the first match from the cursor onwards is selected, in a different
+  color from the rest; Enter moves on to the next one.
 
 ## Document outline
 

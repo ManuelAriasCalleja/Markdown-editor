@@ -128,11 +128,13 @@ MainWindow::MainWindow(QWidget *parent)
     addToolBar(Qt::BottomToolBarArea, m_findBar);
     connect(m_findBar, &FindReplaceBar::statusMessage,
             this, &MainWindow::showStatusMessage);
-    // Resalta las coincidencias en el documento ACTIVO (se lee m_stack al emitir).
+    // Resalta las coincidencias en el documento ACTIVO (se lee m_stack al emitir), y
+    // en el panel donde busca la barra: en vista dividida, activeEditor() no sirve
+    // mientras el foco esté en la barra.
     connect(m_findBar, &FindReplaceBar::highlightMatches, this,
             [this](const QList<mdfind::Match> &matches) {
                 if (m_stack)
-                    m_stack->setSearchMatches(matches);
+                    m_stack->setSearchMatches(matches, m_findBar->editor());
             });
 
     // --- Documentos en pestañas: uno por archivo abierto ---

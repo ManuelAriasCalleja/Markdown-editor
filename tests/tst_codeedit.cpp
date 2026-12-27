@@ -178,6 +178,8 @@ void TestPlainText::indentAndUnindent_data()
     row("quita un tabulador", false, "\t\ta|", "\ta|");
     row("nada que quitar", false, "a|", "a|");
     row("quita a varias", false, "|  a\n    b|", "|a\n  b|");
+    // Pasa de línea aunque no toque la siguiente: sangrar, no sustituir por un tabulador.
+    row("de media línea a la siguiente", true, "a|b\n|c", "  a|b\n|c");
 }
 
 void TestPlainText::indentAndUnindent()

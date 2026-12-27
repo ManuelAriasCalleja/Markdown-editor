@@ -45,6 +45,19 @@ struct SyntaxColors {
     QColor mark;     // fondo del resaltado `==texto==` (lo deriva ThemeController del tema)
 };
 
+/// Colores de lo que encuentra la búsqueda: fondo y tinta de cada coincidencia, y
+/// los de la actual (la que está seleccionada). Van fijados por tema, y no
+/// derivados del color de selección, porque este puede parecerse mucho a la página
+/// (en Monokai, 1.6:1). La actual se aleja de la página aún más que las otras: es
+/// la más oscura en los temas claros y la más clara en los oscuros, así que no solo
+/// la distingue el matiz. Los contrastes los exige tst_themespec.
+struct SearchColors {
+    QColor match;
+    QColor matchText;
+    QColor current;
+    QColor currentText;
+};
+
 /// \brief Descripción completa de un tema (paleta, resaltado y metadatos).
 struct ThemeSpec {
     ThemeId id;
@@ -73,6 +86,7 @@ struct ThemeSpec {
     QColor border;           // roles Mid/Dark/Light (bordes; clave en alto contraste)
 
     SyntaxColors syntax;
+    SearchColors search;
 };
 
 /// \brief Todos los temas, en el orden en que aparecen en el menú.

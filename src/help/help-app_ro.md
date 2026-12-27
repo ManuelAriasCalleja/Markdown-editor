@@ -329,6 +329,8 @@ De exemplu, un bloc de cod etichetat `mermaid` care conține `flowchart LR  A --
   căutare fără a reveni la bară, chiar dacă este închisă; dacă nu ai căutat încă
   nimic, F3 deschide bara. Căutarea reia de la început când ajunge la capăt.
 - Bara evidențiază **toate** potrivirile din document și afișează un contor **„N din M”** (pe ce potrivire ești, din câte). **Înlocuiește tot** le înlocuiește pe toate deodată.
+- Chiar în timp ce scrii se selectează prima potrivire de la cursor încolo, cu altă
+  culoare decât celelalte; Enter trece la următoarea.
 
 ## Structura documentului
 

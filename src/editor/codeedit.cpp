@@ -229,8 +229,10 @@ void indent(QTextCursor &cursor, const QString &unit)
     const EditBlock step(cursor);
     const QList<QTextBlock> lines = selectedLines(cursor);
     const QTextBlock &first = lines.constFirst();
+    // Si pasa de línea, aunque solo sea el salto: sustituir el texto por un tabulador es
+    // para lo que se selecciona dentro de una.
     const bool whole = cursor.hasSelection()
-        && (lines.size() > 1
+        && (!first.contains(cursor.selectionEnd())
             || (cursor.selectionStart() <= first.position() + blanksAtStart(first.text())
                 && cursor.selectionEnd() >= first.position() + first.length() - 1));
     if (whole) {

@@ -4,6 +4,8 @@
 /// \file
 /// \brief Barra inferior de buscar/reemplazar sobre un QTextEdit.
 
+#include <QPointer>
+#include <QTextCursor>
 #include <QToolBar>
 
 #include "find.h"  // mdfind::Match (señal highlightMatches)
@@ -13,7 +15,9 @@ class QLineEdit;
 class QLabel;
 class QCheckBox;
 class QRegularExpression;
-class QTextCursor;
+class QShowEvent;
+class QTextDocument;
+class QTimer;
 
 /// \brief Barra inferior de buscar/reemplazar. Encapsula sus propios campos y opera
 /// sobre el QTextEdit que se le pasa. No conoce la ventana: reporta resultados
@@ -22,11 +26,16 @@ class FindReplaceBar : public QToolBar
 {
     Q_OBJECT
 
+protected:
+    void showEvent(QShowEvent *event) override;
+
 public:
     explicit FindReplaceBar(QTextEdit *editor, QWidget *parent = nullptr);
 
     /// \brief Cambia el editor sobre el que actúa (p. ej. al pasar a la vista de fuente).
     void setEditor(QTextEdit *editor);
+    /// \brief Editor sobre el que actúa: el de las coincidencias de highlightMatches().
+    QTextEdit *editor() const { return m_editor; }
 
 public slots:
     void showFind();      ///< muestra la barra y enfoca el campo de búsqueda
@@ -50,7 +59,7 @@ private:
     friend class TestFind;  // caracterización del contador y de «Reemplazar todo»
 
     void buildUi();
-    bool doFind(bool backward);
+    void doFind(bool backward);
     void findNext();
     void findPrev();
     void replaceOne();
@@ -59,15 +68,42 @@ private:
     // Construye y valida la regex del campo de búsqueda (con la sensibilidad a
     // mayúsculas del checkbox). false y avisa por statusMessage si es inválida.
     bool buildRegex(QRegularExpression *re);
-    // ¿La selección de `c` es una coincidencia del término actual (texto o regex)?
+    // ¿La selección de `c` es una de las coincidencias del término actual?
     bool selectionMatches(const QTextCursor &c) const;
     // Todas las coincidencias del término actual en el editor (vacío si no hay término).
     QList<mdfind::Match> currentMatches() const;
     // Recalcula las coincidencias, actualiza el contador «N de M» y emite
-    // highlightMatches. Se llama al cambiar el término/opciones, buscar o reemplazar.
+    // highlightMatches. No mueve el cursor.
     void updateMatches();
+    // Al cambiar el término o las opciones: selecciona la primera.
+    void searchAsYouType();
+    // Como updateMatches(), pero dejando seleccionada la primera coincidencia desde donde
+    // estaba el cursor al empezar a buscar (si no hay más adelante, la primera del
+    // documento). Devuelve si ha movido el cursor.
+    bool selectFirstMatch();
+    // ¿Sigue el cursor donde lo dejó selectFirstMatch()?
+    bool cursorIsWherePlaced() const;
+    void showMatches(const QList<mdfind::Match> &matches);
+    void clearHighlight();  // quita el resaltado de coincidencias
+    // El texto del editor ha cambiado: las coincidencias que se ven ya no valen.
+    void onEditorTextChanged();
 
-    QTextEdit *m_editor;
+    QPointer<QTextEdit> m_editor;
+    QMetaObject::Connection m_textConn;
+    QTimer *m_refreshTimer = nullptr;
+    bool m_highlighting = false;  // hay coincidencias resaltadas en el editor
+    QTextCursor m_origin;  // dónde estaba el cursor antes de selectFirstMatch()
+    // Dónde lo dejó, para saber si lo han movido. No es un QTextCursor porque ese avanza
+    // con lo que se escribe, y parecería que sigue en su sitio.
+    struct Place {
+        const QTextDocument *document = nullptr;
+        int anchor = 0;
+        int position = 0;
+    };
+    Place m_placed;
+    // Al abrir la barra con el término de antes se ha movido el cursor, y aún no se ha
+    // buscado nada: al cerrarla vuelve a su sitio.
+    bool m_movedByShowing = false;
     QLineEdit *m_findEdit = nullptr;
     QLineEdit *m_replaceEdit = nullptr;
     QLabel *m_countLabel = nullptr;

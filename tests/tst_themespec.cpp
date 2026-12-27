@@ -2,7 +2,9 @@
 
 #include <QSet>
 
+#include "admonitions.h"
 #include "themespec.h"
+#include "typography.h"
 
 using namespace mdtheme;
 
@@ -19,6 +21,7 @@ private slots:
     void everyThemeHasReadableText();
     void everyThemeHasReadableUiElements();
     void everyThemeHasReadableSyntax();
+    void everyThemeHasContrastingSearchColors();
     void catalogIsWellFormed();
     void keyRoundTrip();
     void unknownKeyFallsBack();
@@ -82,6 +85,51 @@ void TestThemeSpec::everyThemeHasReadableSyntax()
         for (const auto &ink : inks)
             QVERIFY2(contrastRatio(ink.color, t.base) >= 4.5,
                      name + " syntax." + ink.label + "/base");
+    }
+}
+
+void TestThemeSpec::everyThemeHasContrastingSearchColors()
+{
+    // Lo encontrado al buscar tiene que verse sobre cualquier fondo que pueda tener
+    // debajo, no solo sobre la página limpia: también con la luz cálida al máximo
+    // (azul −16 %, verde −5 %) y en código, citas y admoniciones (tintes translúcidos).
+    const auto over = [](const QColor &tint, const QColor &base) {
+        const double a = tint.alphaF();
+        return QColor(qRound(tint.red() * a + base.red() * (1 - a)),
+                      qRound(tint.green() * a + base.green() * (1 - a)),
+                      qRound(tint.blue() * a + base.blue() * (1 - a)));
+    };
+    for (const ThemeSpec &t : allThemes()) {
+        const SearchColors &s = t.search;
+        const QColor warm(t.base.red(), qRound(t.base.green() * 0.95),
+                          qRound(t.base.blue() * 0.84));
+        QList<QPair<QByteArray, QColor>> grounds;
+        for (const QColor &page : {t.base, warm}) {
+            grounds.append({"página", page});
+            grounds.append({"código", over(mdtypography::codeBackground(), page)});
+            grounds.append({"cita", over(mdtypography::quoteBackground(), page)});
+            for (const char *kind : {"NOTE", "TIP", "IMPORTANT", "WARNING", "CAUTION"}) {
+                QColor tint = mdadmonition::accentFor(QString::fromLatin1(kind));
+                tint.setAlpha(28);
+                grounds.append({kind, over(tint, page)});
+            }
+        }
+        const auto check = [&t](double ratio, double wanted, const QByteArray &what) {
+            const QByteArray text = t.key.toUtf8() + ": " + what + " = "
+                                    + QByteArray::number(ratio, 'f', 2);
+            QVERIFY2(ratio >= wanted, text);
+        };
+        // 3:1 es lo que pide WCAG (1.4.11) a lo que se distingue por su color. Sobre los
+        // tintes se admite algo menos: un naranja más oscuro emborrona la tinta negra.
+        for (const auto &ground : std::as_const(grounds)) {
+            check(contrastRatio(s.match, ground.second), ground.first == "página" ? 3.0 : 2.5,
+                  "coincidencia/" + ground.first);
+            check(contrastRatio(s.current, ground.second), 3.0, "actual/" + ground.first);
+        }
+        check(contrastRatio(s.matchText, s.match), 4.5, "tinta/coincidencia");
+        check(contrastRatio(s.currentText, s.current), 4.5, "tinta/actual");
+        // La actual se distingue de las demás también sin ver los colores.
+        check(contrastRatio(s.current, s.match), 2.0, "actual/coincidencia");
     }
 }
 

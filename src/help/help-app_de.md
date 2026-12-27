@@ -341,6 +341,8 @@ Zum Beispiel wird ein als `mermaid` markierter Codeblock mit `flowchart LR  A
   wenn Sie noch nichts gesucht haben, öffnet F3 die Leiste. Die Suche beginnt am
   Ende wieder von vorn.
 - Die Leiste hebt **alle** Treffer im Dokument hervor und zeigt einen Zähler **„N von M“** (auf welchem Treffer von wie vielen). **Alle ersetzen** ersetzt alle auf einmal.
+- Schon beim Tippen wird der erste Treffer ab dem Cursor ausgewählt; er hebt sich
+  durch seine Farbe von den übrigen ab. Mit der Eingabetaste geht es zum nächsten.
 
 ## Dokumentgliederung
 

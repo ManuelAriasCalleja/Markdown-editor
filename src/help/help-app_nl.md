@@ -336,6 +336,8 @@ bijvoorbeeld voorvertoond als het bijbehorende stroomschema.
   nog niets gezocht, dan opent F3 de balk. Aan het einde begint de zoekopdracht
   weer bij het begin.
 - De balk markeert **alle** overeenkomsten in het document en toont een teller **'N van M'** (op welke overeenkomst je bent, van hoeveel). **Alles vervangen** vervangt ze allemaal in één keer.
+- Tijdens het typen wordt de eerste overeenkomst vanaf de cursor al geselecteerd, in
+  een andere kleur dan de rest; met Enter ga je naar de volgende.
 
 ## Documentoverzicht
 

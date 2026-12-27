@@ -332,6 +332,8 @@ correspondiente.
 - La barra resalta **todas** las coincidencias en el documento y muestra un
   contador **«N de M»** (en qué coincidencia estás, de cuántas). **Reemplazar
   todo** sustituye todas de una vez.
+- Al escribir se selecciona ya la primera a partir del cursor, que se distingue
+  de las demás por su color; Intro pasa a la siguiente.
 
 ## Esquema del documento
 

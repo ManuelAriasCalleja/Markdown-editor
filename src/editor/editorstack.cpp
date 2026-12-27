@@ -27,6 +27,8 @@
 #include <QUrl>
 #include <QVBoxLayout>
 
+#include <algorithm>
+
 #include "codehighlighter.h"
 #include "diagramcontroller.h"
 #include "diskwatcher.h"
@@ -328,6 +330,17 @@ EditorStack::EditorStack(FindReplaceBar *findBar, OutlinePanel *outline,
     // Contador al día con el contenido y la selección.
     connect(m_editor, &QTextEdit::textChanged, this, &EditorStack::wordCountShouldUpdate);
     connect(m_editor, &QTextEdit::selectionChanged, this, &EditorStack::wordCountShouldUpdate);
+    // La selección puede cambiar sin que se mueva el cursor (al seleccionar todo, p. ej.).
+    connect(m_editor, &QTextEdit::selectionChanged,
+            this, [this] { updateSelectionColors(m_editor); });
+    connect(m_split->sourceEditor(), &QTextEdit::selectionChanged,
+            this, [this] { updateSelectionColors(m_split->sourceEditor()); });
+    for (FocusEditor *ed : {m_editor, m_split->sourceEditor()}) {
+        const auto refresh = [this, ed] { refreshVisibleMatches(ed); };
+        connect(ed->verticalScrollBar(), &QScrollBar::valueChanged, this, refresh);
+        connect(ed->verticalScrollBar(), &QScrollBar::rangeChanged, this, refresh);
+        ed->setResizeHandler(refresh);
+    }
 
     // El archivo actual sube a la ventana (título + recientes + vigilancia).
     connect(m_documentIo, &DocumentIo::currentFileChanged,
@@ -870,9 +883,11 @@ QList<QTextEdit::ExtraSelection> EditorStack::focusDimSelections(QTextEdit *ed) 
         return selections;
 
     // Color apagado: el texto mezclado a medias con el fondo del editor. Funciona
-    // igual en temas claros y oscuros (acerca el texto al fondo, sin fijar gris).
-    const QColor text = ed->palette().color(QPalette::Text);
-    const QColor base = ed->palette().color(QPalette::Base);
+    // igual en temas claros y oscuros (acerca el texto al fondo, sin fijar gris). De la
+    // paleta de la aplicación: al cambiar de tema, a la del editor aún no le ha llegado.
+    const QPalette palette = QApplication::palette();
+    const QColor text = palette.color(QPalette::Text);
+    const QColor base = palette.color(QPalette::Base);
     const QColor dim(
         (text.red() + base.red()) / 2,
         (text.green() + base.green()) / 2,
@@ -904,8 +919,11 @@ QList<QTextEdit::ExtraSelection> EditorStack::currentLineSelections(QTextEdit *e
     if (!ed || !m_currentLineHighlight)
         return selections;
     QTextEdit::ExtraSelection sel;
+    // De la paleta de la aplicación, no de la del editor: al cambiar de tema a esta aún
+    // no le ha llegado la nueva, y su color de selección puede ser el de una coincidencia.
+    const QPalette palette = QApplication::palette();
     sel.format.setBackground(mdlinehighlight::currentLineColor(
-        ed->palette().color(QPalette::Base), ed->palette().color(QPalette::Highlight)));
+        palette.color(QPalette::Base), palette.color(QPalette::Highlight)));
     // FullWidthSelection pinta el fondo de toda la línea; requiere que el cursor no
     // tenga selección propia.
     sel.format.setProperty(QTextFormat::FullWidthSelection, true);
@@ -915,44 +933,95 @@ QList<QTextEdit::ExtraSelection> EditorStack::currentLineSelections(QTextEdit *e
     return selections;
 }
 
-QList<QTextEdit::ExtraSelection> EditorStack::matchSelections(QTextEdit *ed) const
+EditorStack::~EditorStack()
+{
+    // Los editores son hijos, y se destruyen cuando de este objeto ya no queda más que el
+    // QWidget: lo último que emitan (al vaciarse el documento) no puede llegar aquí.
+    for (FocusEditor *ed : {m_editor, m_split->sourceEditor()}) {
+        ed->disconnect(this);
+        ed->verticalScrollBar()->disconnect(this);
+        ed->setResizeHandler({});
+    }
+}
+
+// Posiciones del documento entre las que está lo que se ve, con `margin` píxeles más por
+// arriba y por abajo.
+static std::pair<int, int> visibleRange(QTextEdit *ed, int margin)
+{
+    const QRect view = ed->viewport()->rect().adjusted(0, -margin, 0, margin);
+    return {ed->cursorForPosition(view.topLeft()).position(),
+            ed->cursorForPosition(view.bottomRight()).position()};
+}
+
+void EditorStack::refreshVisibleMatches(FocusEditor *ed)
+{
+    if (ed != m_matchEditor || m_searchMatches.isEmpty())
+        return;
+    const auto [from, to] = visibleRange(ed, ed->viewport()->height() / 4);
+    if (from < m_drawnMatches.first || to > m_drawnMatches.second)
+        rebuildExtraSelections(ed);
+}
+
+QList<QTextEdit::ExtraSelection> EditorStack::matchSelections(QTextEdit *ed)
 {
     QList<QTextEdit::ExtraSelection> selections;
     if (!ed || ed != m_matchEditor || m_searchMatches.isEmpty())
         return selections;
-    // Fondo translúcido (el texto se sigue leyendo) derivado del color de selección.
-    QColor bg = ed->palette().color(QPalette::Highlight);
-    bg.setAlpha(90);
-    QTextDocument *doc = ed->document();
-    const int lastPos = doc->characterCount() - 1;
-    for (const mdfind::Match &m : m_searchMatches) {
-        if (m.start < 0 || m.length <= 0 || m.start + m.length > lastPos)
-            continue;  // defensivo: el documento pudo cambiar desde el cálculo
-        QTextEdit::ExtraSelection sel;
-        sel.cursor = QTextCursor(doc);
-        sel.cursor.setPosition(m.start);
-        sel.cursor.setPosition(m.start + m.length, QTextCursor::KeepAnchor);
-        sel.format.setBackground(bg);
-        selections.append(sel);
-    }
+    const mdtheme::SearchColors &colors = mdtheme::specFor(m_theme->currentTheme()).search;
+    QTextCharFormat format;
+    format.setBackground(colors.match);
+    // La tinta también: la del texto (enlaces, código, fórmulas) está elegida para la
+    // página, no para este fondo.
+    format.setForeground(colors.matchText);
+    m_drawnMatches = visibleRange(ed, ed->viewport()->height());
+    const auto [from, to] = m_drawnMatches;
+    auto it = std::lower_bound(m_searchMatches.cbegin(), m_searchMatches.cend(), from,
+                               [](const QTextCursor &match, int position) {
+                                   return match.selectionEnd() < position;
+                               });
+    for (; it != m_searchMatches.cend() && it->selectionStart() <= to; ++it)
+        if (it->hasSelection())  // vacía si se ha borrado su texto
+            selections.append({*it, format});
     return selections;
 }
 
-void EditorStack::rebuildExtraSelections(QTextEdit *ed)
+void EditorStack::updateSelectionColors(FocusEditor *ed)
+{
+    const QTextCursor cursor = ed->textCursor();
+    const bool current =
+        ed == m_matchEditor && cursor.hasSelection()
+        && std::any_of(m_searchMatches.cbegin(), m_searchMatches.cend(),
+                       [&cursor](const QTextCursor &match) {
+                           return match.selectionStart() == cursor.selectionStart()
+                                  && match.selectionEnd() == cursor.selectionEnd();
+                       });
+    if (current) {
+        const mdtheme::SearchColors &colors =
+            mdtheme::specFor(m_theme->currentTheme()).search;
+        ed->setSelectionColors(colors.current, colors.currentText);
+    } else {
+        ed->setSelectionColors();
+    }
+}
+
+void EditorStack::rebuildExtraSelections(FocusEditor *ed)
 {
     if (!ed)
         return;
     // Fusiona todas las capas y aplica en una sola llamada (este es el único
     // setExtraSelections del componente). El orden importa cuando dos capas se
-    // solapan: las posteriores pintan encima. La línea actual va primero (fondo);
-    // las coincidencias encima; la atenuación del foco (foreground) al final.
+    // solapan: las posteriores pintan encima. La línea actual va primero (fondo) y las
+    // coincidencias al final, para que ninguna otra capa les cambie el fondo o la
+    // tinta. Además, Qt descarta una capa de solo tinta (la atenuación del foco) si
+    // en ese bloque ya se ha pintado otra que la fija, así que tiene que ir antes.
     QList<QTextEdit::ExtraSelection> selections;
     selections += currentLineSelections(ed);
-    selections += matchSelections(ed);
     selections += focusDimSelections(ed);
     selections += bracketSelections(ed);
     selections += problemSelections(ed);
+    selections += matchSelections(ed);
     ed->setExtraSelections(selections);
+    updateSelectionColors(ed);
 }
 
 void EditorStack::setTypewriterMode(bool on)
@@ -973,11 +1042,21 @@ void EditorStack::setCurrentLineHighlight(bool on)
     rebuildExtraSelections(m_split->sourceEditor());
 }
 
-void EditorStack::setSearchMatches(const QList<mdfind::Match> &matches)
+void EditorStack::setSearchMatches(const QList<mdfind::Match> &matches, QTextEdit *editor)
 {
-    m_searchMatches = matches;
-    // Las posiciones son del editor activo (donde busca la barra); solo ahí se pintan.
-    m_matchEditor = activeEditor();
+    // Las posiciones son del editor donde se ha buscado; solo ahí se pintan.
+    m_matchEditor = editor ? editor : activeEditor();
+    m_searchMatches.clear();
+    m_searchMatches.reserve(matches.size());
+    QTextCursor cursor(m_matchEditor->document());
+    const int lastPos = m_matchEditor->document()->characterCount() - 1;
+    for (const mdfind::Match &m : matches) {
+        if (m.start < 0 || m.length <= 0 || m.start + m.length > lastPos)
+            continue;  // defensivo: el documento pudo cambiar desde el cálculo
+        cursor.setPosition(m.start);
+        cursor.setPosition(m.start + m.length, QTextCursor::KeepAnchor);
+        m_searchMatches.append(cursor);
+    }
     rebuildExtraSelections(m_editor);
     rebuildExtraSelections(m_split->sourceEditor());
 }

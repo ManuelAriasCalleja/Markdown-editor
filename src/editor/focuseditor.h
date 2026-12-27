@@ -4,6 +4,7 @@
 /// \file
 /// \brief QTextEdit con columna de lectura centrada (modo sin distracciones) y handler de pegado/soltado.
 
+#include <QColor>
 #include <QTextEdit>
 
 #include <functional>
@@ -37,11 +38,19 @@ public:
     /// distracciones (columna de lectura activa) no se ve, aunque esté puesto.
     void setLineNumbersShown(bool on);
 
+    /// Fondo y tinta con que se pinta la selección, en vez de los del tema. Con
+    /// colores no válidos (el valor por defecto) vuelve a los del tema.
+    void setSelectionColors(const QColor &background = QColor(), const QColor &text = QColor());
+
     /// Intercepta lo que se pega o se suelta en el editor. Si el handler está
     /// fijado y devuelve true, el contenido se considera ya gestionado (por
     /// ejemplo, una imagen del portapapeles guardada a disco) y no se inserta tal
     /// cual. Devuelve false para dejar que el QTextEdit lo pegue normalmente.
     void setMimeInsertHandler(std::function<bool(const QMimeData *)> handler);
+
+    /// Avisa de que el editor ha cambiado de tamaño, con el texto ya recolocado. También al
+    /// mostrarse por primera vez: hasta entonces no se sabe qué parte se ve.
+    void setResizeHandler(std::function<void()> handler);
 
 protected:
     // Pinta la barra lateral de las citas (y admoniciones) sobre el texto ya trazado.
@@ -61,11 +70,17 @@ private:
     // el rol Window (los márgenes) con un tono derivado del fondo de la página,
     // de modo que la columna y el texto conservan los colores del tema.
     void applyColumnPalette();
+    // Paleta propia del editor: la de la columna, si la hay, y los colores de la
+    // selección. Único sitio que la compone, para que un ajuste no borre el otro.
+    void applyOwnPalette();
 
     std::function<bool(const QMimeData *)> m_mimeInsertHandler;
+    std::function<void()> m_resizeHandler;
     QWidget *m_lineNumbers = nullptr;  // margen de los números; se crea al pedirlo
     bool m_showLineNumbers = false;
     int m_columnWidth = 0;
+    QColor m_selectionBackground;
+    QColor m_selectionText;
     bool m_columnLeftAligned = false;  // columna pegada a la izquierda
     bool m_applyingPalette = false;    // evita recursión en changeEvent
 };

@@ -337,6 +337,8 @@ Par exemple, un bloc de code étiqueté `mermaid` contenant `flowchart LR  A -->
   repasser par la barre, même si elle est fermée ; si vous n'avez encore rien
   cherché, F3 ouvre la barre. La recherche reboucle à la fin du document.
 - La barre surligne **toutes** les correspondances du document et affiche un compteur **« N sur M »** (la correspondance actuelle, sur le total). **Tout remplacer** les remplace toutes d'un coup.
+- Dès la saisie, la première correspondance à partir du curseur est sélectionnée ;
+  sa couleur la distingue des autres. Entrée passe à la suivante.
 
 ## Plan du document
 
