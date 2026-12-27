@@ -1,6 +1,6 @@
 cask "md-editor" do
-  version "2.12.0"
-  sha256 "cec937028722a831fe9380887b25edc6a0a48c47a02bc729eaa7b835470c01e6"
+  version "2.13.0"
+  sha256 "b656532377e9a87e32e88ae946fb0d79877855b3e01f962d1afae0ece22afa5f"
 
   url "https://github.com/ManuelAriasCalleja/Markdown-editor/releases/download/v#{version}/md-editor-#{version}-macos-universal.dmg",
       verified: "github.com/ManuelAriasCalleja/Markdown-editor/"
