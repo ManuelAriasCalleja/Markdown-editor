@@ -204,22 +204,31 @@ void TestWindowGestures::symbolsGoToTheVisibleTab()
 
 void TestWindowGestures::symbolsGoToTheSourcePanel()
 {
+    // Cada ventana, activa de verdad antes de seguir, como con el ratón: en Windows la activación
+    // llega después, y hasta entonces Qt no atiende a un cambio de foco.
     MainWindow w;
     w.show();
+    QTRY_COMPARE(QApplication::activeWindow(), &w);
+    QTextEdit *source = w.m_stack->split()->sourceEditor();
     w.m_stack->split()->toggleSourceMode(true);
     w.showSymbolPicker();
     auto *picker = w.findChild<SymbolPicker *>();
+    QTRY_COMPARE(QApplication::activeWindow(), picker);
     emit picker->symbolChosen(QStringLiteral("π"));
-    QCOMPARE(w.m_stack->split()->sourceEditor()->toPlainText(), QStringLiteral("π"));
-    w.m_stack->split()->toggleSourceMode(false);
+    QCOMPARE(source->toPlainText(), QStringLiteral("π"));
 
+    w.activateWindow();
+    QTRY_COMPARE(QApplication::activeWindow(), &w);
+    w.m_stack->split()->toggleSourceMode(false);
     w.m_stack->split()->toggleSplitView(true);
-    w.m_stack->split()->sourceEditor()->moveCursor(QTextCursor::End);
-    w.m_stack->split()->sourceEditor()->setFocus();
+    source->moveCursor(QTextCursor::End);
+    source->setFocus();
+    QTRY_VERIFY(source->hasFocus());
     picker->activateWindow();
-    picker->setFocus();
+    QTRY_COMPARE(QApplication::activeWindow(), picker);
+    QTRY_VERIFY(!source->hasFocus());
     emit picker->symbolChosen(QStringLiteral("∞"));
-    QVERIFY(w.m_stack->split()->sourceEditor()->toPlainText().contains(QStringLiteral("∞")));
+    QVERIFY(source->toPlainText().contains(QStringLiteral("∞")));
 }
 
 void TestWindowGestures::cancelledLanguageChangeKeepsTheMark()
