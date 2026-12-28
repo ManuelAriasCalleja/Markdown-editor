@@ -698,7 +698,7 @@ void MainWindow::createInsertMenu()
 
     QAction *insSymbol = insertMenu->addAction(tr("Símbolos especiales..."));
     insSymbol->setToolTip(tr("Inserta símbolos no habituales, por categorías"));
-    connect(insSymbol, &QAction::triggered, this, [this] { m_stack->insert()->insertSymbol(); });
+    connect(insSymbol, &QAction::triggered, this, [this] { showSymbolPicker(); });
 
     QAction *insDate = insertMenu->addAction(tr("Fecha"));
     insDate->setToolTip(tr("Inserta la fecha actual en formato local"));
@@ -1108,14 +1108,15 @@ void MainWindow::createViewMenu()
     };
 
     QMenu *langMenu = viewMenu->addMenu(tr("Idioma"));
-    auto *langGroup = new QActionGroup(this);
-    langGroup->setExclusive(true);
+    m_languageGroup = new QActionGroup(this);
+    m_languageGroup->setExclusive(true);
     const QString currentLang = AppSettings::language();
     for (const Lang &lang : languages) {
         QAction *action = langMenu->addAction(lang.name);
         action->setCheckable(true);
+        action->setData(lang.code);
         action->setChecked(lang.code == currentLang);
-        langGroup->addAction(action);
+        m_languageGroup->addAction(action);
         connect(action, &QAction::triggered, this,
                 [this, code = lang.code] { setLanguage(code); });
     }

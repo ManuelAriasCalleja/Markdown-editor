@@ -9,6 +9,7 @@
 #include <QProcess>
 #include <QStandardPaths>
 #include <QTemporaryDir>
+#include <QTimer>
 
 #include <memory>
 
@@ -81,104 +82,80 @@ void DiagramRenderer::render(mddiagram::Kind kind, const QString &source)
         startMermaid(key, source);
 }
 
-void DiagramRenderer::startPlantUml(const QString &key, const QString &source)
+void DiagramRenderer::run(mddiagram::Kind kind, const QString &key, const QString &source,
+                          const QStringList &arguments, const QByteArray &input,
+                          const std::function<QImage(QProcess *)> &result)
 {
     auto *proc = new QProcess(this);
-    const auto kind = mddiagram::Kind::PlantUml;
-    // Un proceso que crashea emite AMBAS señales (errorOccurred + finished): el
-    // guard `done` evita emitir `failed`/`rendered` por duplicado.
+    // Un proceso que crashea emite AMBAS señales (errorOccurred + finished), y uno al que se
+    // mata por tardar, también: `done` garantiza un solo `failed`/`rendered`.
     auto done = std::make_shared<bool>(false);
-    connect(proc, &QProcess::errorOccurred, this, [=] {
+    const auto fail = [this, done, key, kind, source](const QString &error) {
         if (*done)
             return;
         *done = true;
         m_inFlight.remove(key);
-        emit failed(kind, source, proc->errorString());
-        proc->deleteLater();
+        emit failed(kind, source, error);
+    };
+    connect(proc, &QProcess::errorOccurred, this, [proc, fail](QProcess::ProcessError error) {
+        fail(proc->errorString());
+        if (error == QProcess::FailedToStart)
+            proc->deleteLater();  // no habrá `finished`
     });
     connect(proc, &QProcess::finished, this,
-            [=](int code, QProcess::ExitStatus) {
-                if (*done)
-                    return;
-                *done = true;
-                m_inFlight.remove(key);
-                QImage img;
-                if (code == 0)
-                    img.loadFromData(proc->readAllStandardOutput(), "PNG");
-                if (!img.isNull()) {
-                    m_cache.insert(key, img);
-                    emit rendered(kind, source, img);
+            [this, proc, done, fail, result, key, kind, source](int code) {
+                const QImage image = code == 0 && !*done ? result(proc) : QImage();
+                if (image.isNull()) {
+                    fail(QString::fromUtf8(proc->readAllStandardError()));
                 } else {
-                    emit failed(kind, source,
-                                QString::fromUtf8(proc->readAllStandardError()));
+                    *done = true;
+                    m_inFlight.remove(key);
+                    m_cache.insert(key, image);
+                    emit rendered(kind, source, image);
                 }
                 proc->deleteLater();
             });
-    // -pipe: lee la fuente de stdin y escribe el PNG en stdout.
-    proc->start(toolPath(kind),
-                {QStringLiteral("-tpng"), QStringLiteral("-pipe"),
-                 QStringLiteral("-charset"), QStringLiteral("UTF-8")});
-    proc->write(wrapPlantUml(source).toUtf8());
+    // Una herramienta colgada dejaría el diagrama «en curso» para siempre, sin aviso y sin
+    // volver a intentarlo.
+    QTimer::singleShot(m_timeout, proc, [this, proc, fail] {
+        fail(tr("sin respuesta en %1 s").arg(m_timeout / 1000));
+        proc->kill();
+    });
+    proc->start(toolPath(kind), arguments);
+    proc->write(input);
     proc->closeWriteChannel();
+}
+
+void DiagramRenderer::startPlantUml(const QString &key, const QString &source)
+{
+    // -pipe: lee la fuente de stdin y escribe el PNG en stdout.
+    run(mddiagram::Kind::PlantUml, key, source,
+        {QStringLiteral("-tpng"), QStringLiteral("-pipe"), QStringLiteral("-charset"),
+         QStringLiteral("UTF-8")},
+        wrapPlantUml(source).toUtf8(), [](QProcess *proc) {
+            return QImage::fromData(proc->readAllStandardOutput(), "PNG");
+        });
 }
 
 void DiagramRenderer::startMermaid(const QString &key, const QString &source)
 {
     const auto kind = mddiagram::Kind::Mermaid;
-    // mmdc trabaja con ficheros: fuente .mmd de entrada, .png de salida.
-    auto *dir = new QTemporaryDir;
-    if (!dir->isValid()) {
-        m_inFlight.remove(key);
-        emit failed(kind, source, tr("no se pudo crear un directorio temporal"));
-        delete dir;
-        return;
-    }
+    // mmdc trabaja con ficheros: fuente .mmd de entrada, .png de salida. La carpeta vive lo
+    // que la función que lee el resultado, es decir, lo que el proceso.
+    const auto dir = std::make_shared<QTemporaryDir>();
     const QString inPath = dir->filePath(QStringLiteral("in.mmd"));
     const QString outPath = dir->filePath(QStringLiteral("out.png"));
     QFile in(inPath);
-    if (!in.open(QIODevice::WriteOnly)) {
+    if (!dir->isValid() || !in.open(QIODevice::WriteOnly)) {
         m_inFlight.remove(key);
-        emit failed(kind, source, tr("no se pudo escribir la fuente"));
-        delete dir;
+        emit failed(kind, source, dir->isValid() ? tr("no se pudo escribir la fuente")
+                                                 : tr("no se pudo crear un directorio temporal"));
         return;
     }
     in.write(source.toUtf8());
     in.close();
-
-    auto *proc = new QProcess(this);
-    // Un proceso que crashea emite AMBAS señales (errorOccurred + finished): el
-    // guard `done` garantiza que la limpieza (y el `delete dir`) corre una sola
-    // vez y que no se emite `failed`/`rendered` por duplicado.
-    auto done = std::make_shared<bool>(false);
-    connect(proc, &QProcess::errorOccurred, this, [=] {
-        if (*done)
-            return;
-        *done = true;
-        m_inFlight.remove(key);
-        emit failed(kind, source, proc->errorString());
-        proc->deleteLater();
-        delete dir;
-    });
-    connect(proc, &QProcess::finished, this,
-            [=](int code, QProcess::ExitStatus) {
-                if (*done)
-                    return;
-                *done = true;
-                m_inFlight.remove(key);
-                QImage img;
-                if (code == 0)
-                    img.load(outPath, "PNG");
-                if (!img.isNull()) {
-                    m_cache.insert(key, img);
-                    emit rendered(kind, source, img);
-                } else {
-                    emit failed(kind, source,
-                                QString::fromUtf8(proc->readAllStandardError()));
-                }
-                proc->deleteLater();
-                delete dir;
-            });
-    proc->start(toolPath(kind),
-                {QStringLiteral("-i"), inPath, QStringLiteral("-o"), outPath,
-                 QStringLiteral("-b"), QStringLiteral("white")});
+    run(kind, key, source,
+        {QStringLiteral("-i"), inPath, QStringLiteral("-o"), outPath, QStringLiteral("-b"),
+         QStringLiteral("white")},
+        QByteArray(), [dir, outPath](QProcess *) { return QImage(outPath, "PNG"); });
 }

@@ -53,22 +53,22 @@
         <translation type="vanished">Kan het %1-diagram niet voorvertonen: %2</translation>
     </message>
     <message>
-        <location filename="../src/diagram/diagramcontroller.cpp" line="130"/>
+        <location filename="../src/diagram/diagramcontroller.cpp" line="136"/>
         <source>%1 no está instalado, así que este diagrama no se puede previsualizar. Instálalo con «%2» (necesita Node.js) o desactiva «Ver → Previsualizar diagramas».</source>
         <translation>%1 is niet geïnstalleerd, dus dit diagram kan niet worden voorvertoond. Installeer het met «%2» (vereist Node.js) of schakel «Beeld → Diagrammen voorvertonen» uit.</translation>
     </message>
     <message>
-        <location filename="../src/diagram/diagramcontroller.cpp" line="133"/>
+        <location filename="../src/diagram/diagramcontroller.cpp" line="139"/>
         <source>%1 no está instalado, así que este diagrama no se puede previsualizar. Instálalo con «%2» o desactiva «Ver → Previsualizar diagramas».</source>
         <translation>%1 is niet geïnstalleerd, dus dit diagram kan niet worden voorvertoond. Installeer het met «%2» of schakel «Beeld → Diagrammen voorvertonen» uit.</translation>
     </message>
     <message>
-        <location filename="../src/diagram/diagramcontroller.cpp" line="262"/>
+        <location filename="../src/diagram/diagramcontroller.cpp" line="286"/>
         <source>No se pudo previsualizar el diagrama %1: revisa su sintaxis.</source>
         <translation>Kan het %1-diagram niet voorvertonen: controleer de syntaxis.</translation>
     </message>
     <message>
-        <location filename="../src/diagram/diagramcontroller.cpp" line="264"/>
+        <location filename="../src/diagram/diagramcontroller.cpp" line="288"/>
         <source>No se pudo previsualizar el diagrama %1: revisa su sintaxis (%2).</source>
         <translation>Kan het %1-diagram niet voorvertonen: controleer de syntaxis (%2).</translation>
     </message>
@@ -76,17 +76,22 @@
 <context>
     <name>DiagramRenderer</name>
     <message>
-        <location filename="../src/diagram/diagramrenderer.cpp" line="74"/>
+        <location filename="../src/diagram/diagramrenderer.cpp" line="75"/>
         <source>herramienta no encontrada</source>
         <translation>hulpprogramma niet gevonden</translation>
     </message>
     <message>
-        <location filename="../src/diagram/diagramrenderer.cpp" line="132"/>
+        <location filename="../src/diagram/diagramrenderer.cpp" line="121"/>
+        <source>sin respuesta en %1 s</source>
+        <translation>geen antwoord na %1 s</translation>
+    </message>
+    <message>
+        <location filename="../src/diagram/diagramrenderer.cpp" line="152"/>
         <source>no se pudo crear un directorio temporal</source>
         <translation>kon geen tijdelijke map maken</translation>
     </message>
     <message>
-        <location filename="../src/diagram/diagramrenderer.cpp" line="141"/>
+        <location filename="../src/diagram/diagramrenderer.cpp" line="151"/>
         <source>no se pudo escribir la fuente</source>
         <translation>kon de bron niet schrijven</translation>
     </message>
@@ -112,53 +117,53 @@
 <context>
     <name>EditorStack</name>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="79"/>
-        <location filename="../src/view/splitviewcontroller.cpp" line="204"/>
+        <location filename="../src/editor/editorstack.cpp" line="81"/>
+        <location filename="../src/view/splitviewcontroller.cpp" line="202"/>
         <source>Editor del documento</source>
         <translation>Documenteditor</translation>
     </message>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="82"/>
+        <location filename="../src/editor/editorstack.cpp" line="84"/>
         <source>Editor visual: el formato se aplica sobre el texto renderizado, sin ver la sintaxis Markdown.</source>
         <translation>Visuele editor: opmaak wordt toegepast op de gerenderde tekst, zonder de Markdown-syntaxis te tonen.</translation>
     </message>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="86"/>
+        <location filename="../src/editor/editorstack.cpp" line="88"/>
         <source>Empieza a escribir. Da formato con la barra o tecleando Markdown.</source>
         <translation>Begin met typen. Opmaken met de werkbalk of door Markdown te typen.</translation>
     </message>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="448"/>
+        <location filename="../src/editor/editorstack.cpp" line="465"/>
         <source>Línea %1: %2</source>
         <translation>Regel %1: %2</translation>
     </message>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="559"/>
+        <location filename="../src/editor/editorstack.cpp" line="576"/>
         <source>No se puede comentar: dentro ya hay un comentario o «%1»</source>
         <translation>Kan geen commentaar maken: de selectie bevat al commentaar of ‘%1’</translation>
     </message>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="575"/>
+        <location filename="../src/editor/editorstack.cpp" line="592"/>
         <source>Antes hay que corregir el error. %1</source>
         <translation>Eerst moet de fout worden hersteld. %1</translation>
     </message>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="587"/>
+        <location filename="../src/editor/editorstack.cpp" line="604"/>
         <source>No se le puede dar formato: tiene demasiados niveles</source>
         <translation>Opmaken is niet mogelijk: er zijn te veel niveaus</translation>
     </message>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="591"/>
+        <location filename="../src/editor/editorstack.cpp" line="608"/>
         <source>No hay nada que cambiar</source>
         <translation>Er valt niets te wijzigen</translation>
     </message>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="617"/>
+        <location filename="../src/editor/editorstack.cpp" line="634"/>
         <source>No se pudo abrir el navegador.</source>
         <translation>De browser kon niet worden geopend.</translation>
     </message>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="1087"/>
+        <location filename="../src/editor/editorstack.cpp" line="1197"/>
         <source>Fórmula: %1</source>
         <translation>Formule: %1</translation>
     </message>
@@ -166,94 +171,94 @@
 <context>
     <name>FindReplaceBar</name>
     <message>
-        <location filename="../src/widgets/findreplacebar.cpp" line="38"/>
-        <location filename="../src/widgets/findreplacebar.cpp" line="51"/>
+        <location filename="../src/widgets/findreplacebar.cpp" line="42"/>
+        <location filename="../src/widgets/findreplacebar.cpp" line="60"/>
         <source>Buscar</source>
         <translation>Zoeken</translation>
     </message>
     <message>
-        <location filename="../src/widgets/findreplacebar.cpp" line="48"/>
+        <location filename="../src/widgets/findreplacebar.cpp" line="57"/>
         <source>Buscar: </source>
         <translation>Zoeken: </translation>
     </message>
     <message>
-        <location filename="../src/widgets/findreplacebar.cpp" line="55"/>
+        <location filename="../src/widgets/findreplacebar.cpp" line="64"/>
         <source>◀ Anterior</source>
         <translation>◀ Vorige</translation>
     </message>
     <message>
-        <location filename="../src/widgets/findreplacebar.cpp" line="57"/>
+        <location filename="../src/widgets/findreplacebar.cpp" line="66"/>
         <source>Siguiente ▶</source>
         <translation>Volgende ▶</translation>
     </message>
     <message>
-        <location filename="../src/widgets/findreplacebar.cpp" line="62"/>
+        <location filename="../src/widgets/findreplacebar.cpp" line="71"/>
         <source>Reemplazar: </source>
         <translation>Vervangen: </translation>
     </message>
     <message>
-        <location filename="../src/widgets/findreplacebar.cpp" line="65"/>
-        <location filename="../src/widgets/findreplacebar.cpp" line="69"/>
+        <location filename="../src/widgets/findreplacebar.cpp" line="74"/>
+        <location filename="../src/widgets/findreplacebar.cpp" line="78"/>
         <source>Reemplazar</source>
         <translation>Vervangen</translation>
     </message>
     <message>
-        <location filename="../src/widgets/findreplacebar.cpp" line="71"/>
+        <location filename="../src/widgets/findreplacebar.cpp" line="80"/>
         <source>Todo</source>
         <translation>Alles</translation>
     </message>
     <message>
-        <location filename="../src/widgets/findreplacebar.cpp" line="75"/>
+        <location filename="../src/widgets/findreplacebar.cpp" line="84"/>
         <source>May/min</source>
         <translation>Hfdlett</translation>
     </message>
     <message>
-        <location filename="../src/widgets/findreplacebar.cpp" line="76"/>
+        <location filename="../src/widgets/findreplacebar.cpp" line="85"/>
         <source>Distinguir mayúsculas y minúsculas</source>
         <translation>Hoofdlettergevoelig</translation>
     </message>
     <message>
-        <location filename="../src/widgets/findreplacebar.cpp" line="79"/>
+        <location filename="../src/widgets/findreplacebar.cpp" line="88"/>
         <source>Palabra completa</source>
         <translation>Heel woord</translation>
     </message>
     <message>
-        <location filename="../src/widgets/findreplacebar.cpp" line="80"/>
+        <location filename="../src/widgets/findreplacebar.cpp" line="89"/>
         <source>Buscar solo palabras completas</source>
         <translation>Alleen hele woorden zoeken</translation>
     </message>
     <message>
-        <location filename="../src/widgets/findreplacebar.cpp" line="83"/>
+        <location filename="../src/widgets/findreplacebar.cpp" line="92"/>
         <source>Regex</source>
         <translation>Regex</translation>
     </message>
     <message>
-        <location filename="../src/widgets/findreplacebar.cpp" line="84"/>
+        <location filename="../src/widgets/findreplacebar.cpp" line="93"/>
         <source>Usar expresiones regulares</source>
         <translation>Reguliere expressies gebruiken</translation>
     </message>
     <message>
-        <location filename="../src/widgets/findreplacebar.cpp" line="89"/>
+        <location filename="../src/widgets/findreplacebar.cpp" line="98"/>
         <source>Coincidencias</source>
         <translation>Overeenkomsten</translation>
     </message>
     <message>
-        <location filename="../src/widgets/findreplacebar.cpp" line="92"/>
+        <location filename="../src/widgets/findreplacebar.cpp" line="101"/>
         <source>✕</source>
         <translation>✕</translation>
     </message>
     <message>
-        <location filename="../src/widgets/findreplacebar.cpp" line="175"/>
+        <location filename="../src/widgets/findreplacebar.cpp" line="270"/>
         <source>Sin coincidencias</source>
         <translation>Geen overeenkomsten</translation>
     </message>
     <message>
-        <location filename="../src/widgets/findreplacebar.cpp" line="180"/>
+        <location filename="../src/widgets/findreplacebar.cpp" line="275"/>
         <source>%1 de %2</source>
         <translation>%1 van %2</translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/widgets/findreplacebar.cpp" line="181"/>
+        <location filename="../src/widgets/findreplacebar.cpp" line="276"/>
         <source>%n coincidencia(s)</source>
         <translation>
             <numerusform>%n overeenkomst</numerusform>
@@ -261,18 +266,18 @@
         </translation>
     </message>
     <message>
-        <location filename="../src/widgets/findreplacebar.cpp" line="194"/>
+        <location filename="../src/widgets/findreplacebar.cpp" line="290"/>
         <source>Expresión regular no válida: %1</source>
         <translation>Ongeldige reguliere expressie: %1</translation>
     </message>
     <message>
-        <location filename="../src/widgets/findreplacebar.cpp" line="242"/>
+        <location filename="../src/widgets/findreplacebar.cpp" line="309"/>
         <source>No se encontró: %1</source>
         <translation>Niet gevonden: %1</translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/widgets/findreplacebar.cpp" line="305"/>
-        <location filename="../src/widgets/findreplacebar.cpp" line="330"/>
+        <location filename="../src/widgets/findreplacebar.cpp" line="369"/>
+        <location filename="../src/widgets/findreplacebar.cpp" line="396"/>
         <source>%n reemplazo(s)</source>
         <translation>
             <numerusform>%n vervanging</numerusform>
@@ -415,7 +420,7 @@
 <context>
     <name>MainWindow</name>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="325"/>
+        <location filename="../src/app/mainwindow.cpp" line="332"/>
         <source>Editor Markdown WYSIWYG — escribe y da formato con la barra superior</source>
         <translation>WYSIWYG-Markdown-editor — typ en maak op met de bovenste werkbalk</translation>
     </message>
@@ -937,9 +942,9 @@
     </message>
     <message>
         <location filename="../src/app/mainwindowmenus.cpp" line="641"/>
-        <location filename="../src/editor/insertcontroller.cpp" line="189"/>
-        <location filename="../src/editor/insertcontroller.cpp" line="206"/>
-        <location filename="../src/editor/insertcontroller.cpp" line="250"/>
+        <location filename="../src/editor/insertcontroller.cpp" line="188"/>
+        <location filename="../src/editor/insertcontroller.cpp" line="205"/>
+        <location filename="../src/editor/insertcontroller.cpp" line="249"/>
         <source>Pegar imagen</source>
         <translation>Afbeelding plakken</translation>
     </message>
@@ -1365,57 +1370,57 @@
         <translation>Kleurt de achtergrond van de editor amberkleurig op basis van het tijdstip, &apos;s nachts warmer</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="1126"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="1127"/>
         <source>A&amp;yuda</source>
         <translation>&amp;Help</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="1127"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="1128"/>
         <source>&amp;Manual</source>
         <translation>&amp;Handleiding</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="1131"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="1132"/>
         <source>&amp;Acerca de</source>
         <translation>&amp;Over</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="457"/>
+        <location filename="../src/app/mainwindow.cpp" line="487"/>
         <source>Acerca de</source>
         <translation>Over</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="449"/>
+        <location filename="../src/app/mainwindow.cpp" line="479"/>
         <source>Desarrollado por Manuel Arias Calleja</source>
         <translation>Ontwikkeld door Manuel Arias Calleja</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="450"/>
+        <location filename="../src/app/mainwindow.cpp" line="480"/>
         <source>Editor WYSIWYG de Markdown en Qt6 + C++17.</source>
         <translation>WYSIWYG-Markdown-editor in Qt6 + C++17.</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="1137"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="1138"/>
         <source>Formato</source>
         <translation>Opmaak</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="529"/>
+        <location filename="../src/app/mainwindow.cpp" line="559"/>
         <source>Selección: </source>
         <translation>Selectie: </translation>
     </message>
     <message>
-        <location filename="../src/editor/formatcontroller.cpp" line="256"/>
+        <location filename="../src/editor/formatcontroller.cpp" line="257"/>
         <source>Coloca el cursor dentro de un bloque de código</source>
         <translation>Plaats de cursor in een codeblok</translation>
     </message>
     <message>
-        <location filename="../src/editor/formatcontroller.cpp" line="274"/>
+        <location filename="../src/editor/formatcontroller.cpp" line="275"/>
         <source>Lenguaje del bloque</source>
         <translation>Bloktaal</translation>
     </message>
     <message>
-        <location filename="../src/editor/formatcontroller.cpp" line="275"/>
+        <location filename="../src/editor/formatcontroller.cpp" line="276"/>
         <source>Lenguaje (vacío = ninguno):</source>
         <translation>Taal (leeg = geen):</translation>
     </message>
@@ -1430,38 +1435,38 @@
         <translation>URL:</translation>
     </message>
     <message>
-        <location filename="../src/editor/insertcontroller.cpp" line="153"/>
+        <location filename="../src/editor/insertcontroller.cpp" line="152"/>
         <source>imagen</source>
         <translation>afbeelding</translation>
     </message>
     <message>
-        <location filename="../src/editor/insertcontroller.cpp" line="155"/>
+        <location filename="../src/editor/insertcontroller.cpp" line="154"/>
         <source>Insertar imagen</source>
         <translation>Afbeelding invoegen</translation>
     </message>
     <message>
-        <location filename="../src/editor/insertcontroller.cpp" line="156"/>
-        <location filename="../src/editor/insertcontroller.cpp" line="207"/>
+        <location filename="../src/editor/insertcontroller.cpp" line="155"/>
+        <location filename="../src/editor/insertcontroller.cpp" line="206"/>
         <source>Texto alternativo:</source>
         <translation>Alternatieve tekst:</translation>
     </message>
     <message>
-        <location filename="../src/editor/insertcontroller.cpp" line="157"/>
+        <location filename="../src/editor/insertcontroller.cpp" line="156"/>
         <source>Ruta o URL:</source>
         <translation>Pad of URL:</translation>
     </message>
     <message>
-        <location filename="../src/editor/insertcontroller.cpp" line="190"/>
+        <location filename="../src/editor/insertcontroller.cpp" line="189"/>
         <source>El portapapeles no contiene ninguna imagen.</source>
         <translation>Het klembord bevat geen afbeelding.</translation>
     </message>
     <message>
-        <location filename="../src/editor/insertcontroller.cpp" line="238"/>
+        <location filename="../src/editor/insertcontroller.cpp" line="237"/>
         <source>Guardar imagen pegada</source>
         <translation>Geplakte afbeelding opslaan</translation>
     </message>
     <message>
-        <location filename="../src/editor/insertcontroller.cpp" line="240"/>
+        <location filename="../src/editor/insertcontroller.cpp" line="239"/>
         <source>Imagen PNG (*.png)</source>
         <translation>PNG-afbeelding (*.png)</translation>
     </message>
@@ -1470,18 +1475,18 @@
         <translation type="vanished">Kan de afbeelding niet opslaan in “%1”.</translation>
     </message>
     <message>
-        <location filename="../src/editor/insertcontroller.cpp" line="275"/>
+        <location filename="../src/editor/insertcontroller.cpp" line="274"/>
         <source>No se puede insertar una tabla dentro de otra. Coloca el cursor fuera de la tabla.</source>
         <translation>Je kunt geen tabel in een andere tabel invoegen. Plaats de cursor buiten de tabel.</translation>
     </message>
     <message>
-        <location filename="../src/editor/insertcontroller.cpp" line="332"/>
+        <location filename="../src/editor/insertcontroller.cpp" line="331"/>
         <source>Insertar índice</source>
         <translation>Inhoudsopgave invoegen</translation>
     </message>
     <message>
         <location filename="../src/app/mainwindowinput.cpp" line="591"/>
-        <location filename="../src/editor/insertcontroller.cpp" line="333"/>
+        <location filename="../src/editor/insertcontroller.cpp" line="332"/>
         <source>El documento no tiene encabezados.</source>
         <translation>Het document bevat geen koppen.</translation>
     </message>
@@ -1526,99 +1531,99 @@
         <translation>Dubbelklik op de formule om deze te bewerken (Ctrl+Shift+F om er een andere in te voegen).</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="279"/>
+        <location filename="../src/export/exportcontroller.cpp" line="288"/>
         <source>Imprimir</source>
         <translation>Afdrukken</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="285"/>
+        <location filename="../src/export/exportcontroller.cpp" line="294"/>
         <source>Documento enviado a la impresora.</source>
         <translation>Document naar de printer gestuurd.</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="95"/>
+        <location filename="../src/export/exportcontroller.cpp" line="96"/>
         <source>Idioma del documento</source>
         <translation>Documenttaal</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="96"/>
+        <location filename="../src/export/exportcontroller.cpp" line="97"/>
         <source>Idioma para la exportación:</source>
         <translation>Taal voor de export:</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="202"/>
-        <location filename="../src/export/exportcontroller.cpp" line="227"/>
+        <location filename="../src/export/exportcontroller.cpp" line="199"/>
+        <location filename="../src/export/exportcontroller.cpp" line="240"/>
         <source>No se pudo exportar</source>
         <translation>Exporteren mislukt</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="228"/>
+        <location filename="../src/export/exportcontroller.cpp" line="241"/>
         <source>No se pudo exportar a PDF «%1».</source>
         <translation>Kan niet exporteren naar PDF «%1».</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="317"/>
-        <location filename="../src/export/exportcontroller.cpp" line="336"/>
+        <location filename="../src/export/exportcontroller.cpp" line="326"/>
+        <location filename="../src/export/exportcontroller.cpp" line="345"/>
         <source>No hay texto seleccionado.</source>
         <translation>Er is geen tekst geselecteerd.</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="322"/>
+        <location filename="../src/export/exportcontroller.cpp" line="331"/>
         <source>Imprimir selección</source>
         <translation>Selectie afdrukken</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="326"/>
+        <location filename="../src/export/exportcontroller.cpp" line="335"/>
         <source>Selección enviada a la impresora.</source>
         <translation>Selectie naar de printer gestuurd.</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="340"/>
+        <location filename="../src/export/exportcontroller.cpp" line="349"/>
         <source>Exportar selección a PDF</source>
         <translation>Selectie naar PDF exporteren</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="359"/>
+        <location filename="../src/export/exportcontroller.cpp" line="360"/>
         <source>Vista previa de impresión</source>
         <translation>Afdrukvoorbeeld</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="386"/>
+        <location filename="../src/export/exportcontroller.cpp" line="387"/>
         <source>Copiado como HTML al portapapeles.</source>
         <translation>Gekopieerd als HTML naar het klembord.</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="401"/>
+        <location filename="../src/export/exportcontroller.cpp" line="402"/>
         <source>Copiado como Markdown al portapapeles.</source>
         <translation>Gekopieerd als Markdown naar het klembord.</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="431"/>
+        <location filename="../src/export/exportcontroller.cpp" line="426"/>
         <source>No se pudo exportar a HTML «%1».</source>
         <translation>Kan niet exporteren naar HTML «%1».</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="446"/>
+        <location filename="../src/export/exportcontroller.cpp" line="441"/>
         <source>Exportar a ODF</source>
         <translation>Naar ODF exporteren</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="447"/>
+        <location filename="../src/export/exportcontroller.cpp" line="442"/>
         <source>Documento ODF (*.odt)</source>
         <translation>ODF-document (*.odt)</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="449"/>
+        <location filename="../src/export/exportcontroller.cpp" line="444"/>
         <source>No se pudo exportar a ODF «%1».</source>
         <translation>Kan niet exporteren naar ODF «%1».</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="462"/>
+        <location filename="../src/export/exportcontroller.cpp" line="457"/>
         <source>No se pudo exportar a DOCX «%1».</source>
         <translation>Kan niet exporteren naar DOCX «%1».</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="475"/>
+        <location filename="../src/export/exportcontroller.cpp" line="470"/>
         <source>No se pudo exportar a EPUB «%1».</source>
         <translation>Kan niet exporteren naar EPUB «%1».</translation>
     </message>
@@ -1633,17 +1638,17 @@
 %2</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="450"/>
+        <location filename="../src/export/exportcontroller.cpp" line="445"/>
         <source>Exportado a ODF: %1</source>
         <translation>Geëxporteerd naar ODF: %1</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="459"/>
+        <location filename="../src/export/exportcontroller.cpp" line="454"/>
         <source>Exportar a DOCX</source>
         <translation>Naar DOCX exporteren</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="460"/>
+        <location filename="../src/export/exportcontroller.cpp" line="455"/>
         <source>Documento Word (*.docx)</source>
         <translation>Word-document (*.docx)</translation>
     </message>
@@ -1658,17 +1663,17 @@
 %2</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="463"/>
+        <location filename="../src/export/exportcontroller.cpp" line="458"/>
         <source>Exportado a DOCX: %1</source>
         <translation>Geëxporteerd naar DOCX: %1</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="472"/>
+        <location filename="../src/export/exportcontroller.cpp" line="467"/>
         <source>Exportar a EPUB</source>
         <translation>Naar EPUB exporteren</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="473"/>
+        <location filename="../src/export/exportcontroller.cpp" line="468"/>
         <source>Libro EPUB (*.epub)</source>
         <translation>EPUB-boek (*.epub)</translation>
     </message>
@@ -1683,58 +1688,58 @@
 %2</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="476"/>
+        <location filename="../src/export/exportcontroller.cpp" line="471"/>
         <source>Exportado a EPUB: %1</source>
         <translation>Naar EPUB geëxporteerd: %1</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="485"/>
+        <location filename="../src/export/exportcontroller.cpp" line="480"/>
         <source>Exportar a texto plano</source>
         <translation>Naar platte tekst exporteren</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="486"/>
+        <location filename="../src/export/exportcontroller.cpp" line="481"/>
         <source>Texto plano (*.txt)</source>
         <translation>Platte tekst (*.txt)</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="488"/>
+        <location filename="../src/export/exportcontroller.cpp" line="483"/>
         <source>No se pudo exportar a texto plano «%1».</source>
         <translation>Kan niet exporteren naar platte tekst «%1».</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="489"/>
+        <location filename="../src/export/exportcontroller.cpp" line="484"/>
         <source>Exportado a texto plano: %1</source>
         <translation>Naar platte tekst geëxporteerd: %1</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="502"/>
-        <location filename="../src/export/exportcontroller.cpp" line="580"/>
+        <location filename="../src/export/exportcontroller.cpp" line="497"/>
+        <location filename="../src/export/exportcontroller.cpp" line="575"/>
         <source>Exportar a LaTeX</source>
         <translation>Naar LaTeX exporteren</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="503"/>
+        <location filename="../src/export/exportcontroller.cpp" line="498"/>
         <source>Documento LaTeX (*.tex)</source>
         <translation>LaTeX-document (*.tex)</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="505"/>
+        <location filename="../src/export/exportcontroller.cpp" line="500"/>
         <source>No se pudo exportar a LaTeX «%1».</source>
         <translation>Kan niet exporteren naar LaTeX «%1».</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="506"/>
+        <location filename="../src/export/exportcontroller.cpp" line="501"/>
         <source>Exportado a LaTeX: %1</source>
         <translation>Geëxporteerd naar LaTeX: %1</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="548"/>
+        <location filename="../src/export/exportcontroller.cpp" line="543"/>
         <source>Fuente no disponible</source>
         <translation>Lettertype niet beschikbaar</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="549"/>
+        <location filename="../src/export/exportcontroller.cpp" line="544"/>
         <source>El documento tiene texto en chino, japonés o coreano y en este sistema no hay ninguna fuente instalada que sepa dibujarlo: ese texto NO aparecerá en el resultado (ni siquiera como recuadros vacíos). El resto del documento sale correctamente.
 
 Instala una fuente con esas escrituras —por ejemplo «Noto Sans CJK»— y vuelve a exportar.</source>
@@ -1743,12 +1748,12 @@ Instala una fuente con esas escrituras —por ejemplo «Noto Sans CJK»— y vue
 Installeer een lettertype met die schriften — bijvoorbeeld ‘Noto Sans CJK’ — en exporteer opnieuw.</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="565"/>
+        <location filename="../src/export/exportcontroller.cpp" line="560"/>
         <source>El documento contiene texto en chino, japonés o coreano. El archivo ya incluye la configuración necesaria, pero hay que compilarlo con «xelatex» o «lualatex»: «pdflatex» no puede componer esas escrituras.</source>
         <translation>Het document bevat Chinese, Japanse of Koreaanse tekst. Het bestand bevat al de vereiste configuratie, maar het moet worden gecompileerd met “xelatex” of “lualatex”: “pdflatex” kan die schriften niet zetten.</translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/export/exportcontroller.cpp" line="572"/>
+        <location filename="../src/export/exportcontroller.cpp" line="567"/>
         <source>Se ha omitido %n carácter sin equivalente en LaTeX (símbolos o emoji).</source>
         <translation>
             <numerusform>%n teken zonder LaTeX-equivalent is weggelaten (symbolen of emoji).</numerusform>
@@ -1756,27 +1761,27 @@ Installeer een lettertype met die schriften — bijvoorbeeld ‘Noto Sans CJK’
         </translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="293"/>
+        <location filename="../src/app/mainwindow.cpp" line="300"/>
         <source>Contador de palabras</source>
         <translation>Woordteller</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="299"/>
+        <location filename="../src/app/mainwindow.cpp" line="306"/>
         <source>Línea y columna</source>
         <translation>Regel en kolom</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="378"/>
+        <location filename="../src/app/mainwindow.cpp" line="385"/>
         <source>El archivo se eliminó o movió en disco.</source>
         <translation>Het bestand is verwijderd of verplaatst op de schijf.</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="448"/>
+        <location filename="../src/app/mainwindow.cpp" line="478"/>
         <source>Versión %1</source>
         <translation>Versie %1</translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/app/mainwindow.cpp" line="594"/>
+        <location filename="../src/app/mainwindow.cpp" line="624"/>
         <source>~%n min</source>
         <translation>
             <numerusform>~%n min</numerusform>
@@ -1784,12 +1789,12 @@ Installeer een lettertype met die schriften — bijvoorbeeld ‘Noto Sans CJK’
         </translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="539"/>
+        <location filename="../src/app/mainwindow.cpp" line="569"/>
         <source>Ln %1, Col %2</source>
         <translation>Rg %1, Kol %2</translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/app/mainwindow.cpp" line="520"/>
+        <location filename="../src/app/mainwindow.cpp" line="550"/>
         <source>%1 palabra(s)</source>
         <translation>
             <numerusform>%1 woord</numerusform>
@@ -1797,7 +1802,7 @@ Installeer een lettertype met die schriften — bijvoorbeeld ‘Noto Sans CJK’
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/app/mainwindow.cpp" line="522"/>
+        <location filename="../src/app/mainwindow.cpp" line="552"/>
         <source>%1 carácter(es)</source>
         <translation>
             <numerusform>%1 teken</numerusform>
@@ -1805,77 +1810,77 @@ Installeer een lettertype met die schriften — bijvoorbeeld ‘Noto Sans CJK’
         </translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="559"/>
+        <location filename="../src/app/mainwindow.cpp" line="589"/>
         <source>%1. Pulsa para ir ahí.</source>
         <translation>%1. Klik om erheen te gaan.</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="571"/>
+        <location filename="../src/app/mainwindow.cpp" line="601"/>
         <source>Estadísticas del documento</source>
         <translation>Documentstatistieken</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="573"/>
+        <location filename="../src/app/mainwindow.cpp" line="603"/>
         <source>Palabras:</source>
         <translation>Woorden:</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="574"/>
+        <location filename="../src/app/mainwindow.cpp" line="604"/>
         <source>Caracteres:</source>
         <translation>Tekens:</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="575"/>
+        <location filename="../src/app/mainwindow.cpp" line="605"/>
         <source>Caracteres (sin espacios):</source>
         <translation>Tekens (zonder spaties):</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="577"/>
+        <location filename="../src/app/mainwindow.cpp" line="607"/>
         <source>Párrafos:</source>
         <translation>Alinea&apos;s:</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="578"/>
+        <location filename="../src/app/mainwindow.cpp" line="608"/>
         <source>Frases:</source>
         <translation>Zinnen:</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="579"/>
+        <location filename="../src/app/mainwindow.cpp" line="609"/>
         <source>Tiempo de lectura:</source>
         <translation>Leestijd:</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="603"/>
+        <location filename="../src/app/mainwindow.cpp" line="633"/>
         <source>~%1 h</source>
         <translation>~%1 h</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="604"/>
+        <location filename="../src/app/mainwindow.cpp" line="634"/>
         <source>~%1 h %2 min</source>
         <translation>~%1 h %2 min</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="803"/>
+        <location filename="../src/app/mainwindow.cpp" line="833"/>
         <source>Copiar nombre del archivo</source>
         <translation>Bestandsnaam kopiëren</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="804"/>
+        <location filename="../src/app/mainwindow.cpp" line="834"/>
         <source>Copiar ruta completa</source>
         <translation>Volledig pad kopiëren</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="812"/>
+        <location filename="../src/app/mainwindow.cpp" line="842"/>
         <source>Abrir en una nueva ventana</source>
         <translation>Openen in nieuw venster</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="856"/>
+        <location filename="../src/app/mainwindow.cpp" line="886"/>
         <source>No se pudo abrir una nueva ventana.</source>
         <translation>Kon geen nieuw venster openen.</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="912"/>
+        <location filename="../src/app/mainwindow.cpp" line="942"/>
         <source>Abrir</source>
         <translation>Openen</translation>
     </message>
@@ -1884,52 +1889,52 @@ Installeer een lettertype met die schriften — bijvoorbeeld ‘Noto Sans CJK’
         <translation type="vanished">Markdown-bestanden (*.md *.markdown *.txt);;Alle bestanden (*)</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="921"/>
+        <location filename="../src/app/mainwindow.cpp" line="951"/>
         <source>Importar HTML</source>
         <translation>HTML importeren</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="922"/>
+        <location filename="../src/app/mainwindow.cpp" line="952"/>
         <source>Páginas HTML (*.html *.htm);;Todos los archivos (*)</source>
         <translation>HTML-pagina&apos;s (*.html *.htm);;Alle bestanden (*)</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="928"/>
-        <location filename="../src/app/mainwindow.cpp" line="952"/>
-        <location filename="../src/app/mainwindow.cpp" line="959"/>
-        <location filename="../src/app/mainwindow.cpp" line="1019"/>
-        <location filename="../src/app/mainwindow.cpp" line="1044"/>
+        <location filename="../src/app/mainwindow.cpp" line="958"/>
+        <location filename="../src/app/mainwindow.cpp" line="982"/>
+        <location filename="../src/app/mainwindow.cpp" line="989"/>
+        <location filename="../src/app/mainwindow.cpp" line="1049"/>
+        <location filename="../src/app/mainwindow.cpp" line="1074"/>
         <source>No se pudo importar</source>
         <translation>Importeren mislukt</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="929"/>
-        <location filename="../src/app/mainwindow.cpp" line="953"/>
+        <location filename="../src/app/mainwindow.cpp" line="959"/>
+        <location filename="../src/app/mainwindow.cpp" line="983"/>
         <source>No se pudo leer «%1».</source>
         <translation>Kan «%1» niet lezen.</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="960"/>
+        <location filename="../src/app/mainwindow.cpp" line="990"/>
         <source>No se pudo sacar texto de «%1».</source>
         <translation>Kan geen tekst halen uit «%1».</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="965"/>
+        <location filename="../src/app/mainwindow.cpp" line="995"/>
         <source>Puede que el libro esté protegido con DRM (los comprados en tiendas suelen estarlo), que esté dañado o que no sea realmente un EPUB. Prueba con una copia sin DRM o ábrelo y vuelve a exportarlo desde un programa como Calibre.</source>
         <translation>Het boek is mogelijk beveiligd met DRM (in winkels gekochte boeken meestal wel), beschadigd of geen echt EPUB. Probeer een kopie zonder DRM, of open het in een programma als Calibre en exporteer het opnieuw.</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="980"/>
+        <location filename="../src/app/mainwindow.cpp" line="1010"/>
         <source>Falta Pandoc</source>
         <translation>Pandoc ontbreekt</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="981"/>
+        <location filename="../src/app/mainwindow.cpp" line="1011"/>
         <source>Para importar DOCX, ODT, RTF, LaTeX y otros formatos hace falta Pandoc, un programa aparte que no está instalado.</source>
         <translation>Voor het importeren van DOCX, ODT, RTF, LaTeX en andere formaten is Pandoc nodig, een apart programma dat niet is geïnstalleerd.</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="985"/>
+        <location filename="../src/app/mainwindow.cpp" line="1015"/>
         <source>Instálalo con:
 
     %1
@@ -1942,12 +1947,12 @@ o descárgalo de https://pandoc.org/installing.html. No hace falta reiniciar md-
 of download het van https://pandoc.org/installing.html. md-editor hoeft niet opnieuw te starten: importeer gewoon opnieuw.</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="1020"/>
+        <location filename="../src/app/mainwindow.cpp" line="1050"/>
         <source>Pandoc no pudo convertir «%1».</source>
         <translation>Pandoc kon «%1» niet converteren.</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="1023"/>
+        <location filename="../src/app/mainwindow.cpp" line="1053"/>
         <source>La conversión tardó más de 30 segundos y se canceló. Si el documento es muy grande, conviértelo desde una terminal, sin límite de tiempo:
 
     pandoc &quot;%1&quot; -t gfm -o documento.md</source>
@@ -1956,22 +1961,22 @@ of download het van https://pandoc.org/installing.html. md-editor hoeft niet opn
     pandoc &quot;%1&quot; -t gfm -o document.md</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="1027"/>
+        <location filename="../src/app/mainwindow.cpp" line="1057"/>
         <source>Puede que el archivo esté dañado, protegido con contraseña, o que su extensión no corresponda a su formato real. Prueba a abrirlo con su programa original y guardarlo de nuevo.</source>
         <translation>Het bestand is mogelijk beschadigd of met een wachtwoord beveiligd, of de extensie past niet bij het echte formaat. Open het in het oorspronkelijke programma en sla het opnieuw op.</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="1031"/>
+        <location filename="../src/app/mainwindow.cpp" line="1061"/>
         <source>Motivo que da Pandoc: %1</source>
         <translation>Door Pandoc opgegeven reden: %1</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="1045"/>
+        <location filename="../src/app/mainwindow.cpp" line="1075"/>
         <source>«%1» no contiene texto que importar.</source>
         <translation>«%1» bevat geen tekst om te importeren.</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="1048"/>
+        <location filename="../src/app/mainwindow.cpp" line="1078"/>
         <source>Pandoc lo leyó sin errores, pero el resultado está vacío. Suele pasar con documentos que solo tienen imágenes (por ejemplo, páginas escaneadas), cuyo texto no se puede extraer.</source>
         <translation>Pandoc heeft het zonder fouten gelezen, maar het resultaat is leeg. Dat gebeurt meestal bij documenten met alleen afbeeldingen (bijvoorbeeld gescande pagina&apos;s), waarvan de tekst niet te extraheren is.</translation>
     </message>
@@ -1982,12 +1987,12 @@ of download het van https://pandoc.org/installing.html. md-editor hoeft niet opn
 %1</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="945"/>
+        <location filename="../src/app/mainwindow.cpp" line="975"/>
         <source>Importar EPUB</source>
         <translation>EPUB importeren</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="946"/>
+        <location filename="../src/app/mainwindow.cpp" line="976"/>
         <source>Libros EPUB (*.epub);;Todos los archivos (*)</source>
         <translation>EPUB-boeken (*.epub);;Alle bestanden (*)</translation>
     </message>
@@ -2008,13 +2013,13 @@ of download het van https://pandoc.org/installing.html. md-editor hoeft niet opn
 %1</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="995"/>
+        <location filename="../src/app/mainwindow.cpp" line="1025"/>
         <source>Importar con Pandoc</source>
         <translation>Importeren met Pandoc</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="913"/>
-        <location filename="../src/app/mainwindow.cpp" line="996"/>
+        <location filename="../src/app/mainwindow.cpp" line="943"/>
+        <location filename="../src/app/mainwindow.cpp" line="1026"/>
         <source>Documentos compatibles (%1);;Todos los archivos (*)</source>
         <translation>Ondersteunde documenten (%1);;Alle bestanden (*)</translation>
     </message>
@@ -2027,12 +2032,12 @@ of download het van https://pandoc.org/installing.html. md-editor hoeft niet opn
         <translation type="vanished">Het bestand leverde geen inhoud op.</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="1061"/>
+        <location filename="../src/app/mainwindow.cpp" line="1091"/>
         <source>Imágenes extraídas a: %1</source>
         <translation>Afbeeldingen uitgepakt naar: %1</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="1161"/>
+        <location filename="../src/app/mainwindow.cpp" line="1191"/>
         <source>No hay pestañas cerradas para reabrir.</source>
         <translation>Er zijn geen gesloten tabbladen om opnieuw te openen.</translation>
     </message>
@@ -2204,12 +2209,12 @@ Zo los je het op:
         <translation>Voetnoot [^%1] heeft geen definitie</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowsession.cpp" line="150"/>
+        <location filename="../src/app/mainwindowsession.cpp" line="151"/>
         <source>Recuperar documentos</source>
         <translation>Documenten herstellen</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowsession.cpp" line="151"/>
+        <location filename="../src/app/mainwindowsession.cpp" line="152"/>
         <source>Se encontraron documentos con cambios sin guardar de una sesión anterior:
 %1
 
@@ -2220,42 +2225,42 @@ Zo los je het op:
 Wil je ze herstellen?</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowsession.cpp" line="241"/>
+        <location filename="../src/app/mainwindowsession.cpp" line="250"/>
         <source>El archivo cambió en disco: recargado.</source>
         <translation>Het bestand is op de schijf gewijzigd: opnieuw geladen.</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowsession.cpp" line="248"/>
+        <location filename="../src/app/mainwindowsession.cpp" line="257"/>
         <source>Archivo modificado en disco</source>
         <translation>Bestand gewijzigd op schijf</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowsession.cpp" line="249"/>
+        <location filename="../src/app/mainwindowsession.cpp" line="258"/>
         <source>«%1» ha cambiado en disco y tienes cambios sin guardar.</source>
         <translation>‘%1’ is op de schijf gewijzigd en je hebt niet-opgeslagen wijzigingen.</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowsession.cpp" line="252"/>
+        <location filename="../src/app/mainwindowsession.cpp" line="261"/>
         <source>¿Recargar la versión del disco (perderás tus cambios) o conservar los tuyos?</source>
         <translation>De versie op de schijf herladen (je verliest je wijzigingen) of die van jou behouden?</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowsession.cpp" line="253"/>
+        <location filename="../src/app/mainwindowsession.cpp" line="262"/>
         <source>Recargar</source>
         <translation>Herladen</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowsession.cpp" line="255"/>
+        <location filename="../src/app/mainwindowsession.cpp" line="264"/>
         <source>Conservar los míos</source>
         <translation>Mijne behouden</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowsession.cpp" line="286"/>
+        <location filename="../src/app/mainwindowsession.cpp" line="295"/>
         <source>No se pudo recargar</source>
         <translation>Opnieuw laden mislukt</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowsession.cpp" line="287"/>
+        <location filename="../src/app/mainwindowsession.cpp" line="296"/>
         <source>No se pudo recargar «%1» desde el disco.</source>
         <translation>Kan «%1» niet opnieuw laden van schijf.</translation>
     </message>
@@ -2270,70 +2275,69 @@ Wil je ze herstellen?</translation>
 %2</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowsession.cpp" line="321"/>
+        <location filename="../src/app/mainwindowsession.cpp" line="330"/>
         <source>Revertir a lo guardado</source>
         <translation>Terugzetten naar opgeslagen versie</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowsession.cpp" line="322"/>
+        <location filename="../src/app/mainwindowsession.cpp" line="331"/>
         <source>Se descartarán los cambios sin guardar de «%1» y se recargará la versión del disco. ¿Continuar?</source>
         <translation>De niet-opgeslagen wijzigingen in “%1” worden verworpen en de versie op schijf wordt opnieuw geladen. Doorgaan?</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowsession.cpp" line="330"/>
+        <location filename="../src/app/mainwindowsession.cpp" line="339"/>
         <source>Revertido a la versión guardada.</source>
         <translation>Teruggezet naar de opgeslagen versie.</translation>
     </message>
     <message>
-        <location filename="../src/editor/insertcontroller.cpp" line="208"/>
+        <location filename="../src/editor/insertcontroller.cpp" line="207"/>
         <source>imagen pegada</source>
         <translation>geplakte afbeelding</translation>
     </message>
     <message>
-        <location filename="../src/editor/insertcontroller.cpp" line="251"/>
+        <location filename="../src/editor/insertcontroller.cpp" line="250"/>
         <source>No se pudo guardar la imagen pegada en «%1», así que no se ha insertado.</source>
         <translation>Kan de geplakte afbeelding niet opslaan in «%1», dus die is niet ingevoegd.</translation>
     </message>
     <message>
-        <location filename="../src/editor/insertcontroller.cpp" line="274"/>
-        <location filename="../src/editor/insertcontroller.cpp" line="283"/>
+        <location filename="../src/editor/insertcontroller.cpp" line="273"/>
+        <location filename="../src/editor/insertcontroller.cpp" line="282"/>
         <source>Insertar tabla</source>
         <translation>Tabel invoegen</translation>
     </message>
     <message>
-        <location filename="../src/editor/insertcontroller.cpp" line="291"/>
+        <location filename="../src/editor/insertcontroller.cpp" line="290"/>
         <source>Columnas:</source>
         <translation>Kolommen:</translation>
     </message>
     <message>
-        <location filename="../src/editor/insertcontroller.cpp" line="292"/>
+        <location filename="../src/editor/insertcontroller.cpp" line="291"/>
         <source>Filas de datos:</source>
         <translation>Gegevensrijen:</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="407"/>
+        <location filename="../src/export/exportcontroller.cpp" line="408"/>
         <source>Exportar a PDF</source>
         <translation>Naar PDF exporteren</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="341"/>
-        <location filename="../src/export/exportcontroller.cpp" line="407"/>
+        <location filename="../src/export/exportcontroller.cpp" line="350"/>
+        <location filename="../src/export/exportcontroller.cpp" line="408"/>
         <source>PDF (*.pdf)</source>
         <translation>PDF (*.pdf)</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="349"/>
-        <location filename="../src/export/exportcontroller.cpp" line="420"/>
+        <location filename="../src/export/exportcontroller.cpp" line="234"/>
         <source>Exportado a PDF: %1</source>
         <translation>Geëxporteerd naar PDF: %1</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="428"/>
+        <location filename="../src/export/exportcontroller.cpp" line="423"/>
         <source>Exportar a HTML</source>
         <translation>Naar HTML exporteren</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="429"/>
+        <location filename="../src/export/exportcontroller.cpp" line="424"/>
         <source>HTML (*.html *.htm)</source>
         <translation>HTML (*.html *.htm)</translation>
     </message>
@@ -2352,7 +2356,7 @@ Wil je ze herstellen?</translation>
 %2</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="432"/>
+        <location filename="../src/export/exportcontroller.cpp" line="427"/>
         <source>Exportado a HTML: %1</source>
         <translation>Geëxporteerd naar HTML: %1</translation>
     </message>
@@ -2372,18 +2376,18 @@ Wil je ze herstellen?</translation>
 %2</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="802"/>
-        <location filename="../src/io/filecontroller.cpp" line="155"/>
+        <location filename="../src/app/mainwindow.cpp" line="832"/>
+        <location filename="../src/io/filecontroller.cpp" line="156"/>
         <source>Abrir carpeta contenedora</source>
         <translation>Map van document openen</translation>
     </message>
     <message>
-        <location filename="../src/io/filecontroller.cpp" line="156"/>
+        <location filename="../src/io/filecontroller.cpp" line="157"/>
         <source>Guarda el documento primero para abrir su carpeta.</source>
         <translation>Sla het document eerst op om de map ervan te openen.</translation>
     </message>
     <message>
-        <location filename="../src/io/filecontroller.cpp" line="197"/>
+        <location filename="../src/io/filecontroller.cpp" line="213"/>
         <source>Guardar como</source>
         <translation>Opslaan als</translation>
     </message>
@@ -2402,66 +2406,78 @@ Wil je ze herstellen?</translation>
 %2</translation>
     </message>
     <message>
-        <location filename="../src/io/filecontroller.cpp" line="86"/>
-        <location filename="../src/io/filecontroller.cpp" line="236"/>
+        <location filename="../src/io/filecontroller.cpp" line="87"/>
+        <location filename="../src/io/filecontroller.cpp" line="254"/>
         <source>No se pudo abrir</source>
         <translation>Openen mislukt</translation>
     </message>
     <message>
-        <location filename="../src/io/filecontroller.cpp" line="87"/>
-        <location filename="../src/io/filecontroller.cpp" line="237"/>
+        <location filename="../src/io/filecontroller.cpp" line="88"/>
+        <location filename="../src/io/filecontroller.cpp" line="255"/>
         <source>No se pudo abrir «%1».</source>
         <translation>Kan «%1» niet openen.</translation>
     </message>
     <message>
-        <location filename="../src/io/filecontroller.cpp" line="100"/>
+        <location filename="../src/io/filecontroller.cpp" line="101"/>
         <source>%1 — convertido a UTF-8: guárdalo para conservar el cambio</source>
         <translation>%1 — geconverteerd naar UTF-8: sla het op om de wijziging te behouden</translation>
     </message>
     <message>
-        <location filename="../src/io/filecontroller.cpp" line="104"/>
+        <location filename="../src/io/filecontroller.cpp" line="105"/>
         <source>%1 — mezcla finales de línea: se unificarán al guardar</source>
         <translation>%1 — gemengde regeleinden: ze worden bij het opslaan gelijkgemaakt</translation>
     </message>
     <message>
-        <location filename="../src/io/filecontroller.cpp" line="188"/>
+        <location filename="../src/io/filecontroller.cpp" line="174"/>
+        <source>Archivo modificado</source>
+        <translation>Bestand gewijzigd</translation>
+    </message>
+    <message>
+        <location filename="../src/io/filecontroller.cpp" line="175"/>
+        <source>Otro programa ha cambiado «%1» desde que lo abriste. Si guardas, se perderá lo que haya escrito.
+¿Quieres guardar de todos modos?</source>
+        <translation>Een ander programma heeft «%1» gewijzigd sinds u het opende. Als u opslaat, gaat verloren wat dat programma heeft geschreven.
+Wilt u toch opslaan?</translation>
+    </message>
+    <message>
+        <location filename="../src/io/filecontroller.cpp" line="204"/>
         <source>Todos los archivos (*)</source>
         <translation>Alle bestanden (*)</translation>
     </message>
     <message>
-        <location filename="../src/io/filecontroller.cpp" line="222"/>
+        <location filename="../src/io/filecontroller.cpp" line="240"/>
         <source>No se pudo guardar</source>
         <translation>Opslaan mislukt</translation>
     </message>
     <message>
-        <location filename="../src/io/filecontroller.cpp" line="223"/>
+        <location filename="../src/io/filecontroller.cpp" line="241"/>
         <source>No se pudo guardar «%1». Tus cambios siguen en el editor: no cierres el documento hasta guardarlo.</source>
         <translation>Kan «%1» niet opslaan. Je wijzigingen staan nog in de editor: sluit het document pas als je het hebt opgeslagen.</translation>
     </message>
     <message>
-        <location filename="../src/io/filecontroller.cpp" line="239"/>
+        <location filename="../src/io/filecontroller.cpp" line="257"/>
         <source>Guardado: %1</source>
         <translation>Opgeslagen: %1</translation>
     </message>
     <message>
-        <location filename="../src/io/filecontroller.cpp" line="250"/>
+        <location filename="../src/io/filecontroller.cpp" line="268"/>
         <source>md-editor</source>
         <translation>md-editor</translation>
     </message>
     <message>
-        <location filename="../src/io/filecontroller.cpp" line="251"/>
+        <location filename="../src/io/filecontroller.cpp" line="269"/>
         <source>El documento tiene cambios sin guardar.
 ¿Quieres guardarlos?</source>
         <translation>Het document heeft niet-opgeslagen wijzigingen.
 Wilt u ze opslaan?</translation>
     </message>
     <message>
-        <location filename="../src/io/filecontroller.cpp" line="348"/>
+        <location filename="../src/io/filecontroller.cpp" line="366"/>
         <source>Documento recuperado de la sesión anterior</source>
         <translation>Document hersteld uit de vorige sessie</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowsession.cpp" line="146"/>
+        <location filename="../src/app/mainwindowsession.cpp" line="147"/>
         <source>(sin título)</source>
         <translation>(naamloos)</translation>
     </message>
@@ -2480,26 +2496,26 @@ Wilt u ze opslaan?</translation>
 Wil je het herstellen?</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowsession.cpp" line="154"/>
+        <location filename="../src/app/mainwindowsession.cpp" line="155"/>
         <source>Recuperar</source>
         <translation>Herstellen</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowsession.cpp" line="155"/>
+        <location filename="../src/app/mainwindowsession.cpp" line="156"/>
         <source>Descartar</source>
         <translation>Negeren</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="676"/>
-        <location filename="../src/app/mainwindow.cpp" line="759"/>
-        <location filename="../src/app/mainwindow.cpp" line="1175"/>
-        <location filename="../src/app/mainwindowsession.cpp" line="226"/>
+        <location filename="../src/app/mainwindow.cpp" line="706"/>
+        <location filename="../src/app/mainwindow.cpp" line="789"/>
+        <location filename="../src/app/mainwindow.cpp" line="1205"/>
+        <location filename="../src/app/mainwindowsession.cpp" line="227"/>
         <source>Sin título</source>
         <translation>Naamloos</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="758"/>
-        <location filename="../src/app/mainwindowsession.cpp" line="228"/>
+        <location filename="../src/app/mainwindow.cpp" line="788"/>
+        <location filename="../src/app/mainwindowsession.cpp" line="229"/>
         <source>%1[*] — md-editor</source>
         <translation>%1[*] — md-editor</translation>
     </message>
@@ -2554,7 +2570,7 @@ Wil je het herstellen?</translation>
         <translation>Taal</translation>
     </message>
     <message>
-        <location filename="../src/io/filecontroller.cpp" line="97"/>
+        <location filename="../src/io/filecontroller.cpp" line="98"/>
         <source>%1 — front matter conservado</source>
         <translation>%1 — front matter behouden</translation>
     </message>
@@ -3395,57 +3411,57 @@ Verwijder deze tekst en begin met schrijven.
         <translation>Configuratie (%1)</translation>
     </message>
     <message>
-        <location filename="../src/io/legacytext.cpp" line="81"/>
+        <location filename="../src/io/legacytext.cpp" line="107"/>
         <source>Europa occidental (Windows-1252, Latin-1)</source>
         <translation>West-Europa (Windows-1252, Latin-1)</translation>
     </message>
     <message>
-        <location filename="../src/io/legacytext.cpp" line="82"/>
+        <location filename="../src/io/legacytext.cpp" line="108"/>
         <source>Europa occidental con euro (ISO-8859-15)</source>
         <translation>West-Europa met euro (ISO-8859-15)</translation>
     </message>
     <message>
-        <location filename="../src/io/legacytext.cpp" line="83"/>
+        <location filename="../src/io/legacytext.cpp" line="109"/>
         <source>Europa occidental, MS-DOS (CP850)</source>
         <translation>West-Europa, MS-DOS (CP850)</translation>
     </message>
     <message>
-        <location filename="../src/io/legacytext.cpp" line="85"/>
+        <location filename="../src/io/legacytext.cpp" line="111"/>
         <source>Europa central y oriental (Windows-1250)</source>
         <translation>Midden- en Oost-Europa (Windows-1250)</translation>
     </message>
     <message>
-        <location filename="../src/io/legacytext.cpp" line="87"/>
+        <location filename="../src/io/legacytext.cpp" line="113"/>
         <source>Europa central y oriental (ISO-8859-2)</source>
         <translation>Midden- en Oost-Europa (ISO-8859-2)</translation>
     </message>
     <message>
-        <location filename="../src/io/legacytext.cpp" line="89"/>
+        <location filename="../src/io/legacytext.cpp" line="115"/>
         <source>Cirílico (Windows-1251)</source>
         <translation>Cyrillisch (Windows-1251)</translation>
     </message>
     <message>
-        <location filename="../src/io/legacytext.cpp" line="91"/>
+        <location filename="../src/io/legacytext.cpp" line="117"/>
         <source>Chino simplificado (GB18030)</source>
         <translation>Vereenvoudigd Chinees (GB18030)</translation>
     </message>
     <message>
-        <location filename="../src/io/legacytext.cpp" line="92"/>
+        <location filename="../src/io/legacytext.cpp" line="118"/>
         <source>Chino tradicional (Big5)</source>
         <translation>Traditioneel Chinees (Big5)</translation>
     </message>
     <message>
-        <location filename="../src/io/legacytext.cpp" line="93"/>
+        <location filename="../src/io/legacytext.cpp" line="119"/>
         <source>Japonés (Shift_JIS)</source>
         <translation>Japans (Shift_JIS)</translation>
     </message>
     <message>
-        <location filename="../src/io/legacytext.cpp" line="94"/>
+        <location filename="../src/io/legacytext.cpp" line="120"/>
         <source>Coreano (EUC-KR)</source>
         <translation>Koreaans (EUC-KR)</translation>
     </message>
     <message>
-        <location filename="../src/io/legacytext.cpp" line="195"/>
+        <location filename="../src/io/legacytext.cpp" line="239"/>
         <source>Unicode de 16 o 32 bits (UTF-16, UTF-32)</source>
         <translation>16- of 32-bits Unicode (UTF-16, UTF-32)</translation>
     </message>
@@ -3525,6 +3541,18 @@ Verwijder deze tekst en begin met schrijven.
         <location filename="../src/io/datacheck.cpp" line="230"/>
         <source>%1 (etiqueta abierta: &lt;%2&gt;, línea %3)</source>
         <translation>%1 (open tag: &lt;%2&gt;, regel %3)</translation>
+    </message>
+    <message>
+        <location filename="../src/io/savepath.cpp" line="18"/>
+        <source>El archivo ya existe</source>
+        <translation>Het bestand bestaat al</translation>
+    </message>
+    <message>
+        <location filename="../src/io/savepath.cpp" line="19"/>
+        <source>«%1» ya existe.
+¿Quieres reemplazarlo?</source>
+        <translation>«%1» bestaat al.
+Wilt u het vervangen?</translation>
     </message>
 </context>
 <context>
@@ -3698,8 +3726,8 @@ Verwijder deze tekst en begin met schrijven.
 <context>
     <name>SplitViewController</name>
     <message>
-        <location filename="../src/view/splitviewcontroller.cpp" line="39"/>
-        <location filename="../src/view/splitviewcontroller.cpp" line="206"/>
+        <location filename="../src/view/splitviewcontroller.cpp" line="37"/>
+        <location filename="../src/view/splitviewcontroller.cpp" line="204"/>
         <source>Código fuente Markdown</source>
         <translation>Markdown-broncode</translation>
     </message>

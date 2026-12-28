@@ -33,6 +33,11 @@ QList<Encoding> candidates(const QByteArray &bytes, const QString &language,
 /// \brief Texto de `bytes` leído como `encoding`; *ok=false si algo no se entiende.
 QString decode(const QByteArray &bytes, const QString &encoding, bool *ok = nullptr);
 
+/// \brief Los 256 caracteres de una codificación de un byte por letra, en orden, o "" si no
+/// lo es o no hay con qué leerla. Admite los nombres que usan los diccionarios de Hunspell
+/// (`ISO8859-2`, `microsoft-cp1251`).
+QString alphabet(const QString &encoding);
+
 /// \brief Unas líneas de `text` con caracteres no ASCII, que son las que delatan una
 /// codificación equivocada.
 QString sample(const QString &text);

@@ -5,6 +5,7 @@
 #include <QTextDocument>
 
 #include "footnotes.h"
+#include "sentinels.h"
 #include "tableedit.h"
 
 // Notas al pie: funciones puras (localizar referencias/definiciones, autonumerar)
@@ -136,7 +137,7 @@ void TestFootnotes::roundTripPreservesSingleWordDefinitions()
     QVERIFY2(md.contains(QStringLiteral("[^1]: Ibíd.")), qPrintable(md));
     QVERIFY2(md.contains(QStringLiteral("[^2]: cfr.")), qPrintable(md));
     // Y no debe haberse colado el centinela de protección.
-    QVERIFY2(!md.contains(QChar(0xF8FB)), "centinela filtrado al Markdown");
+    QVERIFY2(!md.contains(mdsentinel::kFootnoteColon), "centinela filtrado al Markdown");
 }
 
 void TestFootnotes::definitionBlockNumberFound()

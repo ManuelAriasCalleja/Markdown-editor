@@ -60,6 +60,7 @@ private:
     // Aplica el color matemático a las posiciones del bloque ocupadas por
     // fragmentos con IsMathProperty.
     void highlightMathFragments();
+    void highlightLinks();
     // Subraya las palabras mal escritas del bloque (solo en prosa), saltando
     // fragmentos de código en línea, fórmulas y enlaces.
     void highlightSpelling();
@@ -72,6 +73,7 @@ private:
     QColor m_commentColor;
     QColor m_numberColor;
     QColor m_mathColor;
+    QColor m_linkColor;  // inválido = el que traiga el documento
     QColor m_markColor;  // fondo del resaltado `==texto==` (inválido = desactivado)
 
     SpellChecker *m_spell = nullptr;

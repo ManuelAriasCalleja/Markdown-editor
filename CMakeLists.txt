@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.16)
 
 project(md-editor
-    VERSION 2.13.0
+    VERSION 2.13.1
     DESCRIPTION "Editor/visor de archivos Markdown en Qt6"
     LANGUAGES CXX)
 
@@ -167,6 +167,8 @@ add_library(md-editor-core STATIC
     src/io/literaltext.h
     src/io/legacytext.cpp
     src/io/legacytext.h
+    src/io/savepath.cpp
+    src/io/savepath.h
     src/io/recentfilesmanager.cpp
     src/io/recentfilesmanager.h
     src/io/recoverymanager.cpp
@@ -188,8 +190,23 @@ add_library(md-editor-core STATIC
     src/markdown/footnotes.h
     src/markdown/find.cpp
     src/markdown/find.h
-    src/markdown/headingemphasis.cpp
-    src/markdown/headingemphasis.h
+    src/markdown/emphasis.cpp
+    src/markdown/emphasis.h
+    src/markdown/nestedheadings.cpp
+    src/markdown/nestedheadings.h
+    src/markdown/blockseparators.cpp
+    src/markdown/blockseparators.h
+    src/markdown/linewrap.cpp
+    src/markdown/linktargets.cpp
+    src/markdown/linewrap.h
+    src/markdown/linktargets.h
+    src/markdown/listprefix.cpp
+    src/markdown/listprefix.h
+    src/markdown/literalescapes.cpp
+    src/markdown/literalescapes.h
+    src/markdown/fencescan.cpp
+    src/markdown/fencescan.h
+    src/markdown/sentinels.h
     src/markdown/inputrules.cpp
     src/markdown/inputrules.h
     src/markdown/mark.cpp
@@ -204,7 +221,9 @@ add_library(md-editor-core STATIC
     src/markdown/printdecor.h
     src/markdown/supsub.cpp
     src/markdown/supsub.h
+    src/markdown/tablescan.cpp
     src/markdown/tablesort.cpp
+    src/markdown/tablescan.h
     src/markdown/tablesort.h
     src/markdown/epubimport.cpp
     src/markdown/epubimport.h
@@ -260,7 +279,9 @@ add_library(md-editor-core STATIC
     src/math/mathlayout.cpp
     src/math/mathlayout.h
     src/math/mathobject.cpp
+    src/math/mathclipboard.cpp
     src/math/mathobject.h
+    src/math/mathclipboard.h
     src/math/texparser.cpp
     # --- diagram ---
     src/diagram/diagramcontroller.cpp
@@ -611,6 +632,7 @@ if(Qt6Test_FOUND)
         tst_footnotes
         tst_mathblocks
         tst_mathlayout
+        tst_mathclipboard
         tst_spellscan
         tst_spellchecker
         tst_diagram
@@ -643,6 +665,11 @@ if(Qt6Test_FOUND)
         tst_supersub
         tst_typography
         tst_codeblock
+        tst_savefidelity
+        tst_linewrap
+        tst_linktargets
+        tst_tablescan
+        tst_windowgestures
         tst_htmlimport
         tst_epubimport
         tst_pandocimport
@@ -657,7 +684,7 @@ if(Qt6Test_FOUND)
         tst_markdowntidy
         tst_codespanfix
         tst_charformatfix
-        tst_headingemphasis
+        tst_emphasis
         tst_goldenexport
         tst_recovery
         tst_appsettings
@@ -724,6 +751,7 @@ if(Qt6Test_FOUND)
     # recurso Qt. El .qrc solo está en el ejecutable (la biblioteca no lo lleva),
     # así que se compila también dentro de este test.
     target_sources(tst_help PRIVATE src/resources.qrc)
+    target_sources(tst_savefidelity PRIVATE src/resources.qrc)
 
     # Los golden tests necesitan la ruta a las referencias en el árbol fuente.
     target_compile_definitions(tst_goldenexport PRIVATE

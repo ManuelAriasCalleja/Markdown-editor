@@ -9,6 +9,7 @@
 #include <QImage>
 #include <QPainter>
 #include <QPalette>
+#include <QPdfWriter>
 #include <QTemporaryDir>
 #include <QTextBlock>
 #include <QTextCursor>
@@ -34,6 +35,9 @@ class TestExporters : public QObject
 
 private slots:
     void webPageStructures();
+    void truncatedPdfIsNoticed();
+    void linksAreReadableOnPaper();
+    void linkWithFormatsIsOneLink();
     void languageLookupNormalizesCode();
     void frontMatterValueReadsKeys();
     void pdfInfoReadsTitleAndAuthor();
@@ -89,6 +93,22 @@ static bool isWellFormedXml(const QByteArray &xml)
     while (!r.atEnd())
         r.readNext();
     return !r.hasError();
+}
+
+void TestExporters::linkWithFormatsIsOneLink()
+{
+    QTextEdit editor;
+    mdrender::setMarkdownWithExtensions(
+        &editor, QStringLiteral("[1\\. uno **dos** tres](http://u.es) y [otro](http://v.es)\n"));
+    const QString tex = mdexport::toLatex(editor.document(),
+                                          mdexport::languageForCode(QStringLiteral("es")),
+                                          QString(), QString(), nullptr);
+    QVERIFY2(tex.contains(QStringLiteral(
+                 "\\href{http://u.es}{1. uno \\textbf{dos} tres} y \\href{http://v.es}{otro}")),
+             qPrintable(tex));
+    // En los demás formatos lo parte Qt donde cambia el formato, pero no por un signo escapado.
+    const std::unique_ptr<QTextDocument> clone(mdexport::cloneForExport(editor.document()));
+    QCOMPARE(clone->toHtml().count(QStringLiteral("<a href=\"http://u.es\"")), 3);
 }
 
 void TestExporters::languageLookupNormalizesCode()
@@ -1277,6 +1297,43 @@ void TestExporters::webPageStructures()
     while (!reader.atEnd())
         reader.readNext();
     QVERIFY2(!reader.hasError(), qPrintable(reader.errorString()));
+}
+
+void TestExporters::truncatedPdfIsNoticed()
+{
+    QTemporaryDir dir;
+    const QString path = dir.filePath(QStringLiteral("a.pdf"));
+    QVERIFY(!mdexport::isCompletePdf(path));
+    {
+        QPdfWriter writer(path);
+        QPainter painter(&writer);
+        painter.drawText(100, 100, QStringLiteral("hola"));
+    }
+    QVERIFY(mdexport::isCompletePdf(path));
+    QFile file(path);
+    QVERIFY(file.resize(file.size() / 2));  // como lo deja un disco lleno
+    QVERIFY(!mdexport::isCompletePdf(path));
+}
+
+void TestExporters::linksAreReadableOnPaper()
+{
+    // El documento guarda el color que tenía el tema al cargarlo, que puede ser uno oscuro.
+    QTextDocument doc;
+    doc.setMarkdown(QStringLiteral("un [enlace](http://a.b)"));
+    QTextCursor c(&doc);
+    c.movePosition(QTextCursor::End);
+    QTextCharFormat fmt = c.charFormat();
+    c.movePosition(QTextCursor::PreviousWord, QTextCursor::KeepAnchor);
+    fmt.setForeground(QColor(0xff, 0xff, 0x00));
+    c.mergeCharFormat(fmt);
+    const std::unique_ptr<QTextDocument> out(mdexport::cloneForExport(&doc));
+    bool found = false;
+    for (auto it = out->firstBlock().begin(); !it.atEnd(); ++it)
+        if (it.fragment().charFormat().isAnchor()) {
+            found = true;
+            QVERIFY(it.fragment().charFormat().foreground().color().lightness() < 150);
+        }
+    QVERIFY(found);
 }
 
 QTEST_MAIN(TestExporters)

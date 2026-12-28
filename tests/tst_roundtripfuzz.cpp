@@ -15,11 +15,14 @@
 // pasa, DOS veces, por la ruta REAL de abrir/guardar de la app:
 //   body → mdrender::setMarkdownWithExtensions(editor) → mdtable::documentMarkdown
 //
-// Invariante comprobada: **no crashea**. Mete miles de combinaciones —fórmulas,
-// tablas, notas al pie, admoniciones, listas anidadas, código, y caracteres que
+// Dos cosas se comprueban. La primera, que **no crashea**: mete miles de combinaciones
+// —fórmulas, tablas, notas al pie, admoniciones, listas anidadas, código, y caracteres que
 // estresan el escapado (`* _ [ ] \ & | # < >` …)— por todo el pipeline de
-// carga/render/serialización, buscando accesos inválidos, asserts o cuelgues. La
-// doble pasada ejercita también la re-carga de la salida ya serializada.
+// carga/render/serialización, buscando accesos inválidos, asserts o cuelgues. La segunda, que
+// **lo guardado se reabre igual**: el mismo texto, y un segundo guardado idéntico al primero.
+// Qt solo no lo cumple; lo hacen los rodeos de «Rodeos al lector y al escritor de Qt» del
+// CLAUDE.md, y esto es lo que descubre uno que falte. `tst_savefidelity` hace lo mismo partiendo
+// de documentos en vez de Markdown.
 //
 // **Dónde corre.** No está registrado en CTest (ver el comentario de CMakeLists):
 // lo ejecuta a mano quien quiera y, en CI, el job `fuzz`, que lo invoca directo
@@ -27,21 +30,6 @@
 // meterlo en el job de sanitizers: ese corre `ctest`, que no lo ve, así que
 // durante un tiempo los comentarios afirmaron que se fuzzeaba bajo sanitizers
 // cuando en realidad no se hacía nunca.
-//
-// **Por qué NO se comprueba convergencia/idempotencia aquí.** Sería lo natural en un
-// round-trip, pero `QTextDocument::toMarkdown` de Qt NO es idempotente para
-// contenido no trivial, por motivos ajenos a esta app (verificado aislando cada
-// caso):
-//   - parte las líneas a ~80 columnas, y el corte puede caer dentro de un `*…*`,
-//     que al re-parsear se rompe (`*\nuber*` → `\* uber*`);
-//   - escapa `\` y `&` DENTRO de un code span pero los re-lee literales, así que se
-//     duplican en cada guardado (`` `a\b` `` → `` `a\\b` `` → …);
-//   - un fence justo tras una lista se indenta como continuación perezosa;
-//   - escapa varios caracteres especiales de forma no estable.
-// La maquinaria PROPIA de la app (sentinelas de fórmulas, alineación de tablas,
-// notas al pie, admoniciones) SÍ converge en aislamiento; su idempotencia la vigila
-// `tst_markdownroundtrip` con casos curados. Aquí el valor es la robustez ante
-// entrada arbitraria, no la igualdad byte a byte de la salida de Qt.
 class TestRoundtripFuzz : public QObject
 {
     Q_OBJECT
@@ -69,6 +57,7 @@ private:
     QString inlineToken();
     QString sentence(int minTok, int maxTok);
     QString block();
+    QString nestedList(int depth);
     QString document();
 };
 
@@ -96,7 +85,11 @@ QString TestRoundtripFuzz::inlineToken()
         QStringLiteral("\\frac{a}{b}"), QStringLiteral("\\sqrt{x}"),
         QStringLiteral("\\sum_{i=1}^{n} i"),
     };
-    switch (pick(7)) {
+    switch (pick(9)) {
+    case 7: return QStringLiteral("![") + word() + QStringLiteral("](<") + word()
+                   + QStringLiteral(" (1).png>)");
+    case 8: return pick(2) ? QStringLiteral("H~") + QString::number(pick(9)) + QStringLiteral("~O")
+                           : QStringLiteral("x^") + word() + QStringLiteral("^");
     case 0: return QStringLiteral("**") + word() + QStringLiteral("**");
     case 1: return QStringLiteral("*") + word() + QStringLiteral("*");
     case 2: return QStringLiteral("`") + word() + QStringLiteral("`");
@@ -117,6 +110,42 @@ QString TestRoundtripFuzz::sentence(int minTok, int maxTok)
     return toks.join(QLatin1Char(' '));
 }
 
+// Listas unas dentro de otras, con lo que les cabe dentro.
+QString TestRoundtripFuzz::nestedList(int depth)
+{
+    QStringList lines;
+    const bool numbered = pick(2) == 0;
+    const QString inside(numbered ? 3 : 2, QLatin1Char(' '));
+    const auto indent = [&](const QString &text) {
+        const QStringList parts = text.split(QLatin1Char('\n'));
+        for (const QString &part : parts)
+            lines << (part.isEmpty() ? part : inside + part);
+    };
+    for (int i = 0, n = range(1, 3); i < n; ++i) {
+        lines << (numbered ? QString::number(i + 1) + QStringLiteral(". ") : QStringLiteral("- "))
+                     + sentence(1, 3);
+        switch (pick(depth > 0 ? 6 : 4)) {
+        case 0:
+            lines << QString();
+            indent(QStringLiteral("    ") + word() + QStringLiteral("\n    ") + word());
+            break;
+        case 1:
+            lines << QString();
+            indent(QStringLiteral("```c\n") + word() + QStringLiteral("\n```"));
+            break;
+        case 2:
+            lines << QString();
+            indent(sentence(1, 3));
+            break;
+        case 3:
+            break;
+        default:
+            indent(nestedList(depth - 1));
+        }
+    }
+    return lines.join(QLatin1Char('\n'));
+}
+
 QString TestRoundtripFuzz::block()
 {
     static const QList<QString> admon = {
@@ -128,7 +157,13 @@ QString TestRoundtripFuzz::block()
         QStringLiteral("E = mc^2"), QStringLiteral("\\frac{\\pi^2}{6}"),
         QStringLiteral("\\begin{matrix} a & b \\\\ c & d \\end{matrix}"),
     };
-    switch (pick(13)) {
+    switch (pick(16)) {
+    case 13:
+        return nestedList(2);
+    case 14:  // código sangrado
+        return QStringLiteral("    ") + word() + QStringLiteral("\n    ") + word();
+    case 15:  // y en una cita
+        return QStringLiteral("> ") + sentence(1, 3) + QStringLiteral("\n>\n>     ") + word();
     case 0:  // encabezado
         return QString(QLatin1Char('#')).repeated(range(1, 6))
                + QLatin1Char(' ') + sentence(1, 4);
@@ -272,6 +307,7 @@ void TestRoundtripFuzz::survivesAdversarialContent()
         }
         dump("  entrada pasada 1", body);
         mdrender::setMarkdownWithExtensions(&ed, body);
+        const QString text = ed.toPlainText();
         const QString once = mdtable::documentMarkdown(ed.document());
         if (trace) {
             std::fprintf(stderr, "  caso %d pasada 2\n", i);
@@ -280,14 +316,13 @@ void TestRoundtripFuzz::survivesAdversarialContent()
         dump("  entrada pasada 2", once);
         mdrender::setMarkdownWithExtensions(&ed, once);
         const QString twice = mdtable::documentMarkdown(ed.document());
-        Q_UNUSED(twice);
+        if (ed.toPlainText() == text && twice == once)
+            continue;
+        // El primero que falle, entero: con MD_FUZZ_ONLY se reproduce.
+        qWarning().noquote() << "caso" << i << "\n" + body;
+        QCOMPARE(ed.toPlainText(), text);
+        QCOMPARE(twice, once);
     }
-
-    // Llegar aquí (completar los kCases sin morir) ES la prueba: el valor está en
-    // que no haya habido un crash/assert/error de sanitizer en ninguna de las
-    // combinaciones. No se comprueba el contenido exacto (toMarkdown de Qt no es
-    // idempotente y los documentos solo-regla serializan a vacío legítimamente).
-    QVERIFY(true);
 }
 
 QTEST_MAIN(TestRoundtripFuzz)

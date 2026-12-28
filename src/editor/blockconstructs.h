@@ -42,6 +42,13 @@ public:
     /// la selección lo consulta en bloques vecinos).
     virtual bool contains(const QTextBlockFormat &bf) const = 0;
 
+    /// ¿Son dos bloques seguidos parte del mismo constructo? (dos bloques de código pegados
+    /// no lo son, y quitar uno no debe llevarse el otro).
+    virtual bool continues(const QTextBlockFormat &a, const QTextBlockFormat &b) const
+    {
+        return contains(a) && contains(b);
+    }
+
 protected:
     /// Construye el fragmento que sustituirá a la selección (ya expandida a
     /// bloques completos). `removing` indica si se está quitando el constructo.
@@ -76,6 +83,7 @@ class CodeBlock : public BlockConstruct
 {
 public:
     bool contains(const QTextBlockFormat &bf) const override;
+    bool continues(const QTextBlockFormat &a, const QTextBlockFormat &b) const override;
 
 protected:
     QTextDocumentFragment buildReplacement(const QTextCursor &selection,

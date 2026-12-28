@@ -2,6 +2,7 @@
 /// \brief Serializador a LaTeX (.tex): preámbulo portable, escapado, y el cuerpo con
 ///        las imágenes traídas junto al .tex para que compile esté donde esté.
 
+#include "codeblock.h"
 #include "exporters.h"
 #include "exportutil.h"
 #include "mathblocks.h"
@@ -290,27 +291,42 @@ QString inlineLatex(const QTextBlock &block, LatexImages &images, LatexIssues *i
                     bool ignoreBold = false)
 {
     QString out;
-    QString lastMathTex;  // sigue el grupo de fórmula abierto (evita repetir)
+    QTextCharFormat lastMath;  // sigue el grupo de fórmula abierto (evita repetir)
+    QString href;  // el enlace abierto: es uno aunque dentro cambie el formato
+    const auto openLink = [&](const QString &target) {
+        if (target == href)
+            return;
+        if (!href.isEmpty())
+            out += QLatin1Char('}');
+        href = target;
+        // El destino va por latexUrl (no latexEscape): un `%` crudo rompería el .tex, un
+        // `}{\...}` inyectaría comandos, y `\textasciitilde{}` metería llaves dentro de la
+        // propia URL.
+        if (!href.isEmpty())
+            out += QStringLiteral("\\href{%1}{").arg(latexUrl(href));
+    };
     for (auto it = block.begin(); it != block.end(); ++it) {
         const QTextFragment frag = it.fragment();
         if (!frag.isValid())
             continue;
         const QTextCharFormat cf = frag.charFormat();
         // Fórmula: las fórmulas viven como secuencia de fragmentos consecutivos
-        // con IsMathProperty + el mismo MathTex (los runs de super/subíndice).
+        // de la misma fórmula (los runs de super/subíndice).
         // Emitimos `$tex$`/`$$tex$$` UNA sola vez por grupo a partir de la
         // propiedad, sin pasar por el texto visible (que es Unicode).
         if (cf.boolProperty(mdmath::IsMathProperty)) {
             const QString tex = cf.property(mdmath::MathTexProperty).toString();
-            if (tex == lastMathTex)
+            if (mdmath::sameFormula(lastMath, cf))
                 continue;  // mismo grupo abierto: ya emitido
+            openLink(QString());
             const bool isBlock = cf.boolProperty(mdmath::MathBlockProperty);
             out += mdmath::wrapTex(tex, isBlock);
-            lastMathTex = tex;
+            lastMath = cf;
             continue;
         }
-        lastMathTex.clear();
+        lastMath = {};
         if (cf.isImageFormat()) {
+            openLink(QString());
             out += imageLatex(cf.toImageFormat().name(), images);
             continue;
         }
@@ -336,13 +352,10 @@ QString inlineLatex(const QTextBlock &block, LatexImages &images, LatexIssues *i
             t = QStringLiteral("\\textit{%1}").arg(t);
         if (!ignoreBold && cf.fontWeight() >= QFont::Bold)
             t = QStringLiteral("\\textbf{%1}").arg(t);
-        if (cf.isAnchor() && !cf.anchorHref().isEmpty())
-            // El destino va por latexUrl (no latexEscape): un `%` crudo rompería el
-            // .tex, un `}{\...}` inyectaría comandos, y `\textasciitilde{}` metería
-            // llaves dentro de la propia URL.
-            t = QStringLiteral("\\href{%1}{%2}").arg(latexUrl(cf.anchorHref()), t);
+        openLink(cf.isAnchor() ? cf.anchorHref() : QString());
         out += t;
     }
+    openLink(QString());
     return out;
 }
 
@@ -571,6 +584,8 @@ QString toLatex(const QTextDocument *doc, const Language &language, const QStrin
             // hable de LaTeX, para que el entorno se cierre ahí y el .tex deje de
             // compilar entero—. En alltt solo `\ { }` conservan su significado, y
             // codeBlockSanitize los escapa: el resto es literal pase lo que pase.
+            if (inCode && mdcodeblock::startsNextFence(block))
+                closeCode();
             if (!inCode) { body += QStringLiteral("\\begin{alltt}\n"); inCode = true; }
             body += codeBlockSanitize(block.text(), issues) + QLatin1Char('\n');
             continue;

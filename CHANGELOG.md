@@ -5,6 +5,60 @@ Todos los cambios relevantes de **md-editor** se documentan en este archivo.
 El formato sigue, a grandes rasgos, [Keep a Changelog](https://keepachangelog.com/es/),
 y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
+## [Sin publicar]
+
+## [2.13.1] — 2026-12-28
+
+Lo que se guarda vuelve a abrirse igual, y se cierran los fallos que quedaban de las auditorías.
+
+### Corregido
+- **Bloques seguidos que se estropeaban al guardar:** un bloque de código o una cita justo antes
+  de una tabla, y dos bloques de código seguidos, que se unían en uno.
+- **Encabezados dentro de una lista o de una cita:** al reabrir, la lista se partía y la cita se
+  perdía.
+- **Superíndices y subíndices uno dentro de otro** borraban letras del texto de al lado cada vez
+  que se guardaba.
+- **Código con acentos graves, o con forma de fórmula** (`` `$x$` ``): se conserva tal cual, igual
+  que los bloques de código que contienen otros.
+- **Dos fórmulas iguales insertadas seguidas** se guardaban como una sola.
+- **Un texto que empieza o termina por `---`**, un `> \[!NOTE]` escrito para que no sea un aviso
+  y el subrayado de un título ya no se pierden.
+- **Imágenes y enlaces con espacios o paréntesis en su dirección** se perdían al reabrir, y una
+  imagen con cursiva en su texto alternativo salía repetida.
+- **Las palabras de más de 80 letras** —una dirección larga, un párrafo en chino— perdían una
+  letra al guardar, y en otras líneas largas aparecía un espacio de más.
+- **Negrita y cursiva que se cruzan** ya no dejan asteriscos en el texto, y el código en línea
+  conserva la negrita en la que está.
+- **Lo que escribes tal cual se queda tal cual** aunque parezca Markdown: `&amp;`, `[x](y)`,
+  `x^2`, un acento grave suelto. Y lo que venía escapado conserva su barra.
+- **Dos precios en celdas contiguas** (`|5$|6$|`) no se toman por una fórmula.
+- **Listas de viñetas dentro de numeradas, y al revés,** conservan su nivel. Los bloques de código
+  y los elementos de lista vacíos ya no desaparecen.
+- **El código sangrado con espacios dentro de una lista o de una cita** se convertía en texto al
+  guardar. Ahora se guarda como un bloque entre acentos graves, que es lo mismo.
+- **Copiar y pegar fórmulas** las conserva; en otro programa se pegan como `$x^2$`.
+- **Al guardar se pregunta si otro programa ha cambiado el archivo**, y un archivo borrado y
+  vuelto a crear se sigue vigilando.
+- **«Guardar como» y exportar sin escribir la extensión** preguntan antes de reemplazar un
+  archivo que ya existe.
+- **Exportar a PDF con el disco lleno** avisa del error, en vez de dar por bueno un archivo
+  cortado.
+- **Deshacer:** Ctrl+Z nada más abrir un archivo ya no deja el documento en blanco, cambiar de
+  tema no cuenta como un paso, y se puede deshacer el mover una sección desde el esquema. Con un
+  diagrama en pantalla, Ctrl+Z metía líneas en blanco en su código.
+- **Mover secciones desde el esquema** ya no se equivoca de sección si hay encabezados dentro de
+  listas o citas.
+- **Ordenar una tabla con celdas combinadas** ya no pierde celdas.
+- **El mapa de caracteres** escribe en el documento que se está viendo, también en la vista de
+  código.
+- **Diagramas:** dos iguales muestran los dos su imagen, el aviso de que falta la herramienta ya
+  no cae dentro del código, y una herramienta que no responde se detiene al minuto.
+- **El corrector** entiende los diccionarios en codificaciones antiguas, como el polaco.
+- **Matrices dentro de matrices** y emojis en las fórmulas se dibujan bien.
+- **Los enlaces de lo exportado** llevan un color legible en papel, aunque el tema sea oscuro.
+- Cancelar un cambio de idioma o una plantilla deja todo como estaba, y un tamaño absurdo en los
+  ajustes ya no inutiliza la ventana.
+
 ## [2.13.0] — 2026-12-27
 
 Escribir y recorrer datos y código es más cómodo, y la búsqueda se ve y se comporta mejor.
@@ -865,7 +919,8 @@ aplicaba; la suite pasa en build normal y bajo ASan+UBSan, y clang-tidy queda li
 - CI/CD multiplataforma (Linux AppImage, Windows ZIP, macOS DMG) y publicación
   de releases por tag.
 
-[Sin publicar]: https://github.com/ManuelAriasCalleja/Markdown-editor/compare/v2.13.0...HEAD
+[Sin publicar]: https://github.com/ManuelAriasCalleja/Markdown-editor/compare/v2.13.1...HEAD
+[2.13.1]: https://github.com/ManuelAriasCalleja/Markdown-editor/compare/v2.13.0...v2.13.1
 [2.13.0]: https://github.com/ManuelAriasCalleja/Markdown-editor/compare/v2.12.0...v2.13.0
 [2.12.0]: https://github.com/ManuelAriasCalleja/Markdown-editor/compare/v2.11.0...v2.12.0
 [2.11.0]: https://github.com/ManuelAriasCalleja/Markdown-editor/compare/v2.10.0...v2.11.0

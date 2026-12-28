@@ -131,7 +131,6 @@ void InsertController::insertLink()
             return;
         fmt.setAnchor(false);
         fmt.setAnchorHref(QString());
-        fmt.setForeground(pal.color(QPalette::Text));
         fmt.setFontUnderline(false);
         cursor.insertText(text, fmt);
     } else {
@@ -447,20 +446,6 @@ void InsertController::insertDateTime()
                               + QStringLiteral(", ")
                               + loc.toString(now.time(), QLocale::ShortFormat));
     m_editor->setFocus();
-}
-
-void InsertController::insertSymbol()
-{
-    // Diálogo no modal y reutilizado: se queda abierto para insertar varios
-    // símbolos seguidos, cada uno en la posición actual del cursor.
-    if (!m_symbolPicker) {
-        m_symbolPicker = new SymbolPicker(m_parent);
-        connect(m_symbolPicker, &SymbolPicker::symbolChosen, this,
-                [this](const QString &symbol) { m_editor->insertPlainText(symbol); });
-    }
-    m_symbolPicker->show();
-    m_symbolPicker->raise();
-    m_symbolPicker->activateWindow();
 }
 
 void InsertController::insertHorizontalRule()

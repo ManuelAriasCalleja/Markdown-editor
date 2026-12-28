@@ -23,13 +23,11 @@
 SplitViewController::SplitViewController(FocusEditor *editor,
                                          FindReplaceBar *findBar,
                                          OutlinePanel *outline,
-                                         ThemeController *theme,
                                          QWidget *parent)
     : QObject(parent)
     , m_editor(editor)
     , m_findBar(findBar)
     , m_outline(outline)
-    , m_theme(theme)
 {
     // Vista de código Markdown crudo: texto plano monoespaciado. El widget central
     // es un divisor que puede mostrar el editor WYSIWYG, este, o ambos lado a lado
@@ -343,7 +341,6 @@ void SplitViewController::toggleSourceMode(bool on)
         // Salir: aplica los cambios del fuente y vuelve al WYSIWYG.
         commitSourceToDocument();
         m_findBar->setEditor(m_editor);
-        m_theme->recolorLinks(m_editor);  // los enlaces recargados toman el color del tema
     }
     m_sourceMode = on;
     m_sourceDirty = false;
@@ -388,7 +385,6 @@ void SplitViewController::toggleSplitView(bool on)
     } else {
         // Salir: vuelca cualquier edición pendiente del fuente al documento.
         commitSourceToDocument();
-        m_theme->recolorLinks(m_editor);
     }
     m_splitMode = on;
     updateEditorVisibility();

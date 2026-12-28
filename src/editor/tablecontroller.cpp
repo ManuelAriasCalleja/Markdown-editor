@@ -113,10 +113,12 @@ void TableController::sortByColumn(bool ascending)
         QList<QTextDocumentFragment> cells;
         cells.reserve(cols);
         for (int c = 0; c < cols; ++c) {
+            // Una celda combinada responde por todas las que ocupa. Lo que abarca varias
+            // filas vale para cada una, y se repite; a lo ancho, solo está en la primera.
             const QTextTableCell cell = table->cellAt(r, c);
             QTextCursor cc = cell.firstCursorPosition();
             cc.setPosition(cell.lastCursorPosition().position(), QTextCursor::KeepAnchor);
-            cells.append(cc.selection());
+            cells.append(cell.column() == c ? cc.selection() : QTextDocumentFragment());
         }
         body.append(cells);
     }
@@ -142,6 +144,15 @@ void TableController::sortByColumn(bool ascending)
     // Reescribe cada celda del cuerpo con el fragmento de la fila de origen. La
     // alineación es por columna (posicional), así que se conserva al reordenar filas.
     cursor.beginEditBlock();
+    // Con las filas en otro orden no puede quedar nada combinado (Markdown tampoco lo tiene):
+    // escribir en una celda combinada varias veces perdía todo menos lo último.
+    for (int r = 0; r < rows; ++r)
+        for (int c = 0; c < cols; ++c) {
+            const QTextTableCell cell = table->cellAt(r, c);
+            if (cell.row() == r && cell.column() == c
+                && (cell.rowSpan() > 1 || (r > 0 && cell.columnSpan() > 1)))
+                table->splitCell(r, c, 1, r > 0 ? 1 : cell.columnSpan());
+        }
     for (int i = 0; i < bodyCount; ++i) {
         const int src = order.at(i);
         const int destRow = i + 1;  // +1: saltar la cabecera

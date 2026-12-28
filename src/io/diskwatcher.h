@@ -42,6 +42,10 @@ public:
     /// segundo plano (cuyos avisos no se atendieron) y al recrear la vigilancia.
     void recheck() { checkChange(); }
 
+    /// \brief ¿Hay ahora mismo en disco algo distinto de lo último que se cargó o guardó? Mira
+    /// el archivo, sin esperar al aviso: es la última comprobación antes de sobrescribirlo.
+    bool differsFromDisk() const;
+
 signals:
     /// \brief El archivo vigilado cambió en disco respecto a la instantánea; `diskBytes` es
     /// su contenido actual.
@@ -53,10 +57,14 @@ private:
     void onWatchedFileChanged(const QString &path);
     void checkChange();
     void updateSnapshot();
+    // Los bytes del archivo vigilado, o nulo si no está.
+    QByteArray readDisk() const;
 
     QString m_path;                         // archivo vigilado actualmente
     QFileSystemWatcher *m_watcher = nullptr;
     QTimer *m_debounce = nullptr;           // agrupa los eventos de un guardado atómico
+    // Un archivo borrado no se puede vigilar: mientras falta, se mira si ha vuelto.
+    QTimer *m_missing = nullptr;
     QByteArray m_snapshot;                  // últimos bytes en disco (cargados/guardados)
     bool m_suspended = false;               // hay un diálogo de conflicto abierto
     bool m_pendingCheck = false;            // llegó un cambio mientras estaba suspendido

@@ -3,6 +3,7 @@
 
 #include "codehighlighter.h"
 
+#include "codeblock.h"
 #include "literalhighlighter.h"
 #include "mark.h"
 #include "mathblocks.h"
@@ -32,7 +33,8 @@ void CodeBlockHighlighter::setSyntaxColors(const mdtheme::SyntaxColors &colors)
     // solo la primera activación tras un cambio de tema real cuesta un rehighlight.
     if (m_keywordColor == colors.keyword && m_stringColor == colors.string
         && m_commentColor == colors.comment && m_numberColor == colors.number
-        && m_mathColor == colors.math && m_markColor == colors.mark)
+        && m_mathColor == colors.math && m_markColor == colors.mark
+        && m_linkColor == colors.link)
         return;
 
     m_keywordColor = colors.keyword;
@@ -41,6 +43,7 @@ void CodeBlockHighlighter::setSyntaxColors(const mdtheme::SyntaxColors &colors)
     m_numberColor = colors.number;
     m_mathColor = colors.math;
     m_markColor = colors.mark;
+    m_linkColor = colors.link;
     m_cache.clear();  // los colores de las reglas cambian con el tema
     rehighlight();
 }
@@ -94,6 +97,7 @@ void CodeBlockHighlighter::highlightBlock(const QString &text)
     if (!bf.hasProperty(QTextFormat::BlockCodeFence)) {
         setCurrentBlockState(-1);
         highlightMathFragments();
+        highlightLinks();
         highlightMarks();
         highlightSpelling();
         return;
@@ -135,6 +139,22 @@ void CodeBlockHighlighter::highlightMathFragments()
         // setFormat solo merge-a el foreground: la cursiva, vertical-align y
         // demás del fragmento se conservan.
         setFormat(frag.position() - basePos, frag.length(), fmt);
+    }
+}
+
+void CodeBlockHighlighter::highlightLinks()
+{
+    if (!m_linkColor.isValid())
+        return;
+    // Qt fija en el documento el color que tenía el tema al cargarlo. Cambiarlo ahí con cada
+    // tema entraba en el historial, y deshacer devolvía el color del tema anterior.
+    const QTextBlock block = currentBlock();
+    QTextCharFormat fmt;
+    fmt.setForeground(m_linkColor);
+    for (auto it = block.begin(); it != block.end(); ++it) {
+        const QTextFragment frag = it.fragment();
+        if (frag.isValid() && frag.charFormat().isAnchor())
+            setFormat(frag.position() - block.position(), frag.length(), fmt);
     }
 }
 
@@ -209,7 +229,8 @@ void CodeBlockHighlighter::highlightMultilineComments(const QString &text)
     setCurrentBlockState(0);
 
     int startIndex = 0;
-    if (previousBlockState() != 1)
+    // Un comentario sin cerrar no pasa de un bloque de código al siguiente.
+    if (previousBlockState() != 1 || mdcodeblock::startsNextFence(currentBlock()))
         startIndex = text.indexOf(startExpr);
 
     while (startIndex >= 0) {

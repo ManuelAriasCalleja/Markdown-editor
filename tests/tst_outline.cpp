@@ -2,8 +2,11 @@
 
 #include <QTextBlock>
 #include <QTextDocument>
+#include <QTextEdit>
 
+#include "markdownrender.h"
 #include "outline.h"
+#include "tableedit.h"
 
 // Pruebas de la extracción pura de encabezados (mdoutline::headingsOf) que
 // alimenta el panel de esquema. Se construye el documento con setMarkdown, que
@@ -32,6 +35,7 @@ private slots:
     void moveSectionIgnoresCodeFenceHashes();
     void moveSectionInvalidIsNoOp();
     void moveSectionIntoItselfIsNoOp();
+    void headingsInsideOtherBlocksDoNotMove();
 
     void shiftedLevelClampsAndIgnoresNonHeadings();
 
@@ -141,6 +145,15 @@ void TestOutline::tocRoundTripsThroughMarkdown()
     QVERIFY(mdoutline::headingsOf(&rendered).isEmpty());
 }
 
+// Como lo hace la ventana: la línea de cada encabezado sale del documento.
+static QString moveIn(const QString &md, int from, int to, bool placeAfter)
+{
+    QTextEdit edit;
+    mdrender::setMarkdownWithExtensions(&edit, md);
+    return mdoutline::moveSection(mdtable::documentMarkdown(edit.document()),
+                                  mdoutline::headingLines(edit.document()), from, to, placeAfter);
+}
+
 // --- moveSection (reordenación de secciones) -------------------------------
 
 void TestOutline::moveSectionAfterSibling()
@@ -148,7 +161,7 @@ void TestOutline::moveSectionAfterSibling()
     // Tres secciones de nivel 1; mover la 0 (Alfa) tras la 1 (Beta).
     const QString md = QStringLiteral(
         "# Alfa\n\na\n\n# Beta\n\nb\n\n# Gamma\n\ng\n");
-    const QString out = mdoutline::moveSection(md, 0, 1, /*placeAfter=*/true);
+    const QString out = moveIn(md, 0, 1, /*placeAfter=*/true);
     const int alfa = out.indexOf(QStringLiteral("# Alfa"));
     const int beta = out.indexOf(QStringLiteral("# Beta"));
     const int gamma = out.indexOf(QStringLiteral("# Gamma"));
@@ -161,7 +174,7 @@ void TestOutline::moveSectionAfterSibling()
 void TestOutline::moveSectionBeforeSibling()
 {
     const QString md = QStringLiteral("# Alfa\n\na\n\n# Beta\n\nb\n");
-    const QString out = mdoutline::moveSection(md, 1, 0, /*placeAfter=*/false);
+    const QString out = moveIn(md, 1, 0, /*placeAfter=*/false);
     QVERIFY(out.indexOf(QStringLiteral("# Beta")) < out.indexOf(QStringLiteral("# Alfa")));
 }
 
@@ -171,7 +184,7 @@ void TestOutline::moveSectionCarriesSubsections()
     // arrastrar la subsección.
     const QString md = QStringLiteral(
         "# Alfa\n\na\n\n## Alfa.1\n\na1\n\n# Beta\n\nb\n");
-    const QString out = mdoutline::moveSection(md, 0, 2, /*placeAfter=*/true);
+    const QString out = moveIn(md, 0, 2, /*placeAfter=*/true);
     const int beta = out.indexOf(QStringLiteral("# Beta"));
     const int alfa = out.indexOf(QStringLiteral("# Alfa"));
     const int sub = out.indexOf(QStringLiteral("## Alfa.1"));
@@ -183,7 +196,7 @@ void TestOutline::moveSectionToEnd()
 {
     const QString md = QStringLiteral("# Alfa\n\na\n\n# Beta\n\nb\n# Gamma\n\ng\n");
     // Mover Alfa tras la última sección (Gamma).
-    const QString out = mdoutline::moveSection(md, 0, 2, /*placeAfter=*/true);
+    const QString out = moveIn(md, 0, 2, /*placeAfter=*/true);
     QVERIFY(out.indexOf(QStringLiteral("# Alfa")) > out.indexOf(QStringLiteral("# Gamma")));
 }
 
@@ -193,7 +206,7 @@ void TestOutline::moveSectionIgnoresCodeFenceHashes()
     // solo hay 2 secciones (ordinales 0 y 1).
     const QString md = QStringLiteral(
         "# Uno\n\n```\n# no es título\n```\n\n# Dos\n\nd\n");
-    const QString out = mdoutline::moveSection(md, 0, 1, /*placeAfter=*/true);
+    const QString out = moveIn(md, 0, 1, /*placeAfter=*/true);
     QVERIFY(out.indexOf(QStringLiteral("# Dos")) < out.indexOf(QStringLiteral("# Uno")));
     // El comentario del bloque de código viaja con la sección Uno, intacto.
     QVERIFY(out.contains(QStringLiteral("# no es título")));
@@ -202,15 +215,35 @@ void TestOutline::moveSectionIgnoresCodeFenceHashes()
 void TestOutline::moveSectionInvalidIsNoOp()
 {
     const QString md = QStringLiteral("# Alfa\n\n# Beta\n");
-    QCOMPARE(mdoutline::moveSection(md, 5, 0, true), md);   // origen fuera de rango
-    QCOMPARE(mdoutline::moveSection(md, 0, 9, false), md);  // destino fuera de rango
+    QCOMPARE(moveIn(md, 5, 0, true).trimmed(), md.trimmed());   // origen fuera de rango
+    QCOMPARE(moveIn(md, 0, 9, false).trimmed(), md.trimmed());  // destino fuera de rango
 }
 
 void TestOutline::moveSectionIntoItselfIsNoOp()
 {
     // Mover una sección dentro de su propia subsección no debe hacer nada.
     const QString md = QStringLiteral("# Alfa\n\n## Alfa.1\n\n# Beta\n");
-    QCOMPARE(mdoutline::moveSection(md, 0, 1, true), md);   // destino = subsección de origen
+    QCOMPARE(moveIn(md, 0, 1, true).trimmed(), md.trimmed());   // destino = subsección de origen
+}
+
+void TestOutline::headingsInsideOtherBlocksDoNotMove()
+{
+    // Los de una lista o una cita salen en el índice, pero son contenido de su sección.
+    const QString md = QStringLiteral(
+        "# Uno\n\n- # lista\n\n> ## cita\n\n## Sub\n\n# Dos\n\nd\n\n# Tres\n");
+    QTextEdit edit;
+    mdrender::setMarkdownWithExtensions(&edit, md);
+    QCOMPARE(mdoutline::headingsOf(edit.document()).size(), 6);
+    const QList<int> lines = mdoutline::headingLines(edit.document());
+    QCOMPARE(lines.size(), 6);
+    QCOMPARE(lines.at(1), -1);
+    QCOMPARE(lines.at(2), -1);
+    QCOMPARE(moveIn(md, 1, 4, true), mdtable::documentMarkdown(edit.document()));
+
+    const QString out = moveIn(md, 4, 0, false);  // «Dos» delante de «Uno»
+    QVERIFY(out.startsWith(QStringLiteral("# Dos\n\nd\n\n# Uno\n")));
+    QVERIFY(out.contains(QStringLiteral("- # lista")));
+    QVERIFY(out.trimmed().endsWith(QStringLiteral("# Tres")));
 }
 
 void TestOutline::shiftedLevelClampsAndIgnoresNonHeadings()

@@ -23,7 +23,7 @@ class QTextDocument;
 /// Las fórmulas inline (`$...$`) deben abrir y cerrar en la misma línea; las de
 /// bloque (`$$...$$`) sí pueden cruzar varias líneas (estilo Pandoc/Obsidian):
 /// `findMath` las rastrea con un estado de apertura y `protectMath` codifica sus
-/// saltos internos en un placeholder PUA para que quepan en el inline-code.
+/// saltos internos en un centinela para que quepan en el inline-code.
 namespace mdmath {
 
 /// \brief Una fórmula encontrada en el Markdown fuente.
@@ -41,12 +41,13 @@ QList<Span> findMath(const QString &text);
 
 /// \brief Envuelve cada fórmula de `markdown` en una valla de inline-code de dobles
 /// comillas invertidas: `$x$` → `` ``$x$`` ``. Así setMarkdown() la conserva
-/// verbatim como código en línea, sin reinterpretar `_`/`*`/`[`.
+/// verbatim como código en línea, sin reinterpretar `_`/`*`/`[`. Tras las comillas va una
+/// marca (mdsentinel::kMathSpan): es lo que distingue una fórmula del código `` `$x$` ``.
 QString protectMath(const QString &markdown);
 
 /// \brief Inversa de protectMath: en la salida de toMarkdown(), quita las comillas
-/// invertidas a los spans cuyo contenido tiene forma `$...$` o `$$...$$`. El
-/// resto del Markdown se respeta tal cual.
+/// invertidas (y la marca) a los spans que puso protectMath. El resto del Markdown se
+/// respeta tal cual.
 /// \note Sigue exportada por compatibilidad con el primer diseño; la
 /// serialización canónica de documentos usa centinelas
 /// (replaceMathWithSentinels/restoreMathFromSentinels) porque
@@ -72,6 +73,12 @@ constexpr int IsMathProperty    = QTextFormat::UserProperty + 1;
 constexpr int MathTexProperty   = QTextFormat::UserProperty + 2;
 /// \brief Marca si la fórmula del fragmento era de bloque ($$...$$).
 constexpr int MathBlockProperty = QTextFormat::UserProperty + 3;
+/// \brief Número de la fórmula, distinto en cada una: separa dos iguales y pegadas.
+constexpr int MathIdProperty    = QTextFormat::UserProperty + 4;
+
+/// \brief ¿Son dos formatos de carácter de la MISMA fórmula? Es la única forma de saber
+/// dónde acaba una y empieza la siguiente; comparar solo el TeX fundía dos iguales.
+bool sameFormula(const QTextCharFormat &a, const QTextCharFormat &b);
 
 /// \brief Tipo de objeto de texto custom para las fórmulas que se pintan en 2D real
 /// (fracciones apiladas, grandes operadores con límites). Una de esas fórmulas
@@ -106,6 +113,9 @@ QChar accentCombiningChar(const QString &cmd);
 /// \brief Lee un único token TeX desde `i` (un comando `\x` o un carácter) y lo devuelve
 /// como Unicode; `i` avanza tras el token. Lo usan `\left`/`\right` (su
 /// delimitador) y `\not` (el operando negado). Compartido inline/2D.
+/// \brief El carácter que empieza en `i`, y avanza tras él. Los de fuera del plano básico
+/// (𝒞, un emoji) ocupan dos posiciones: partirlos deja texto inválido.
+QString takeCharacter(const QString &tex, int &i);
 QString readTokenAsUnicode(const QString &tex, int &i);
 
 /// \brief ¿Es un comando de alfabeto matemático con argumento (`\mathcal`/`\mathscr`/
@@ -158,9 +168,8 @@ QList<MathRun> renderFormulaRuns(const QString &tex, bool block);
 /// (bloque). Centraliza la convención de delimitadores del editor.
 QString wrapTex(const QString &tex, bool block);
 
-/// \brief Busca en el documento los fragmentos de inline-code cuyo contenido tiene
-/// forma `$tex$` o `$$tex$$` (los que dejó `protectMath` + `setMarkdown` al
-/// cargar) y los sustituye por fragmentos «renderizados»: texto Unicode visible
+/// \brief Busca en el documento los fragmentos de inline-code que dejó `protectMath` +
+/// `setMarkdown` al cargar y los sustituye por fragmentos «renderizados»: texto Unicode visible
 /// + mathCharFormat con el TeX en propiedad. Es idempotente: si vuelve a
 /// llamarse no toca los que ya están renderizados.
 void renderMathInDocument(QTextDocument *doc);
@@ -185,14 +194,15 @@ struct MathSentinelTable {
 };
 
 /// \brief En `doc` (que el llamador clonó), sustituye cada fragmento de fórmula por un
-/// par de caracteres centinela del área de uso privado (PUA) Unicode + el índice
+/// par de caracteres centinela (mdsentinel) + el índice
 /// de la entrada en decimal. Los centinelas son texto plano sin formato: Qt no
 /// los escapa al pasar por toMarkdown(), a diferencia de los `\` dentro de
 /// inline-code.
 /// \return La tabla que permite reconstruir luego los `$tex$`.
-MathSentinelTable replaceMathWithSentinels(QTextDocument *doc);
+/// \param escapeCells Escapa las `|` de las que están en una tabla, que la partirían.
+MathSentinelTable replaceMathWithSentinels(QTextDocument *doc, bool escapeCells = false);
 
-/// \brief Sustituye en `markdown` cada centinela `<PUA-OPEN><n><PUA-CLOSE>` por la
+/// \brief Sustituye en `markdown` cada centinela `<apertura><n><cierre>` por la
 /// fórmula original `$tex$` o `$$tex$$` que indique la tabla.
 QString restoreMathFromSentinels(const QString &markdown,
                                  const MathSentinelTable &table);

@@ -43,6 +43,7 @@ struct SyntaxColors {
     QColor number;
     QColor math;     // foreground de los fragmentos con IsMathProperty
     QColor mark;     // fondo del resaltado `==texto==` (lo deriva ThemeController del tema)
+    QColor link;     // enlaces (lo toma ThemeController del tema)
 };
 
 /// Colores de lo que encuentra la búsqueda: fondo y tinta de cada coincidencia, y

@@ -44,18 +44,21 @@ int shiftedLevel(int current, int delta);
 /// lista vacía produce una cadena vacía. Es pura (sin GUI) para poder probarla.
 QString tableOfContentsMarkdown(const QList<OutlineHeading> &headings);
 
+/// \brief Línea que ocupa cada encabezado de `doc` en su Markdown serializado, en el mismo
+/// orden que `headingsOf`. Es -1 en los que van dentro de una lista o de una cita: son parte
+/// de lo que los contiene y no abren una sección que se pueda mover.
+QList<int> headingLines(const QTextDocument *doc);
+
 /// \brief Reordena secciones en el Markdown: mueve la sección del encabezado `fromOrdinal`
 /// (su encabezado más todo su contenido y subsecciones, hasta el siguiente
 /// encabezado de nivel igual o menor) junto a la del encabezado `toOrdinal`. Los
 /// ordinales son la posición del encabezado en orden de documento (0..N-1, como en
-/// el árbol). `placeAfter` la coloca tras la sección destino; si no, antes. No
-/// cambia niveles (no reanida). Devuelve el Markdown sin cambios si los ordinales
-/// son inválidos, iguales, o el destino cae dentro de la propia sección origen.
-/// Detecta encabezados ATX a principio de línea ignorando los bloques de código
-/// vallados (``` o ~~~), igual que headingsOf, para que los ordinales coincidan.
-/// Es pura (sin GUI) para poder probarla.
-QString moveSection(const QString &markdown, int fromOrdinal, int toOrdinal,
-                    bool placeAfter);
+/// el árbol), y `headings` la línea de cada uno (`headingLines`). `placeAfter` la coloca
+/// tras la sección destino; si no, antes. No cambia niveles (no reanida). Devuelve el
+/// Markdown sin cambios si los ordinales son inválidos, iguales, de un encabezado que no se
+/// puede mover, o el destino cae dentro de la propia sección origen.
+QString moveSection(const QString &markdown, const QList<int> &headings, int fromOrdinal,
+                    int toOrdinal, bool placeAfter);
 }
 
 #endif  // OUTLINE_H

@@ -8,6 +8,7 @@ class TestLegacyText : public QObject
 
 private slots:
     void westernIsAlwaysAvailable();
+    void alphabets();
     void dosIsToldApart();
     void binaryIsNotText();
     void utf16();
@@ -138,6 +139,25 @@ void TestLegacyText::htmlCharset()
     QFETCH(QString, converted);
     QCOMPARE(mdlegacy::declaredCharset(html.toLatin1()), charset);
     QCOMPARE(mdlegacy::withUtf8Charset(html), converted);
+}
+
+void TestLegacyText::alphabets()
+{
+    // Los nombres, como los escriben los diccionarios.
+    const QString latin2 = mdlegacy::alphabet(QStringLiteral("ISO8859-2"));
+    QCOMPARE(latin2.size(), 256);
+    QCOMPARE(latin2.at(0xB3), QChar(u'ł'));
+    QCOMPARE(latin2.at(0xF3), QChar(u'ó'));
+    QCOMPARE(latin2.at(0xFF), QChar(u'˙'));
+    QCOMPARE(mdlegacy::alphabet(QStringLiteral("ISO8859-15")).at(0xA4), QChar(u'€'));
+    QCOMPARE(mdlegacy::alphabet(QStringLiteral("ISO8859-1")).at(0xF1), QChar(u'ñ'));
+    if (QStringDecoder("windows-1251").isValid()) {  // con ICU
+        QCOMPARE(mdlegacy::alphabet(QStringLiteral("microsoft-cp1251")).at(0xE0), QChar(u'а'));
+        QCOMPARE(mdlegacy::alphabet(QStringLiteral("KOI8-R")).at(0xC1), QChar(u'а'));
+    }
+    QVERIFY(mdlegacy::alphabet(QStringLiteral("inventada")).isEmpty());
+    QCOMPARE(mdlegacy::decode("za\xBF\xF3\xB3\xE6", QStringLiteral("ISO-8859-2")),
+             QStringLiteral("zażółć"));
 }
 
 QTEST_GUILESS_MAIN(TestLegacyText)

@@ -81,11 +81,6 @@ mdtheme::ThemeId ThemeController::systemTheme() const
     return themeForScheme(qApp->styleHints()->colorScheme());
 }
 
-QColor ThemeController::linkColor() const
-{
-    return mdtheme::specFor(m_current).link;
-}
-
 QPalette ThemeController::buildPalette(mdtheme::ThemeId id) const
 {
     const mdtheme::ThemeSpec &t = mdtheme::specFor(id);
@@ -194,8 +189,7 @@ void ThemeController::applyTheme(mdtheme::ThemeId id)
 
 void ThemeController::applyThemeToTarget()
 {
-    recolorLinks(m_editor);  // no-op si no hay objetivo
-    // Reajusta los colores del resaltado de sintaxis al tema.
+    // Reajusta al tema los colores que pinta el resaltador, enlaces incluidos.
     if (m_highlighter) {
         const mdtheme::ThemeSpec &spec = mdtheme::specFor(m_current);
         mdtheme::SyntaxColors sc = spec.syntax;
@@ -207,6 +201,7 @@ void ThemeController::applyThemeToTarget()
         sc.mark = QColor(mix(spec.base.red(), marker.red()),
                          mix(spec.base.green(), marker.green()),
                          mix(spec.base.blue(), marker.blue()));
+        sc.link = spec.link;
         m_highlighter->setSyntaxColors(sc);
     }
 }
@@ -251,46 +246,4 @@ void ThemeController::refreshWarmth()
         return;  // sin cambio apreciable: no repintamos
     // Solo cambia el fondo; los enlaces y el resaltado no se ven afectados.
     applyPaletteWithWarmth(m_current);
-}
-
-void ThemeController::recolorLinks(QTextEdit *editor)
-{
-    if (!editor)
-        return;
-    const QColor color = linkColor();
-    QTextDocument *doc = editor->document();
-
-    // Primero recogemos los rangos de los enlaces (modificar mientras se itera
-    // invalidaría los iteradores de fragmentos). De paso anotamos si alguno tiene
-    // ya un color distinto del de destino: como esto se llama también al cambiar de
-    // pestaña (retarget), si todos están al día evitamos un editBlock —y el
-    // contentsChanged que arrastra— innecesario.
-    QList<QPair<int, int>> ranges;
-    bool anyDiffers = false;
-    for (QTextBlock b = doc->begin(); b.isValid(); b = b.next()) {
-        for (auto it = b.begin(); !it.atEnd(); ++it) {
-            const QTextFragment frag = it.fragment();
-            if (frag.isValid() && frag.charFormat().isAnchor()) {
-                ranges.append({frag.position(), frag.length()});
-                if (frag.charFormat().foreground().color() != color)
-                    anyDiffers = true;
-            }
-        }
-    }
-    if (ranges.isEmpty() || !anyDiffers)
-        return;
-
-    const bool wasModified = doc->isModified();
-    QTextCursor cursor(doc);
-    cursor.beginEditBlock();
-    for (const auto &r : ranges) {
-        QTextCursor fc(doc);
-        fc.setPosition(r.first);
-        fc.setPosition(r.first + r.second, QTextCursor::KeepAnchor);
-        QTextCharFormat fmt;
-        fmt.setForeground(color);  // solo cambia el color; conserva href
-        fc.mergeCharFormat(fmt);
-    }
-    cursor.endEditBlock();
-    doc->setModified(wasModified);  // recolorear no cuenta como editar
 }

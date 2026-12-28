@@ -17,7 +17,6 @@ class QWidget;
 class FocusEditor;
 class FindReplaceBar;
 class OutlinePanel;
-class ThemeController;
 
 /// Controla la vista del código Markdown crudo: el modo fuente a pantalla
 /// completa, la vista dividida (WYSIWYG + fuente lado a lado, ambos editables) y
@@ -47,7 +46,6 @@ public:
     SplitViewController(FocusEditor *editor,
                         FindReplaceBar *findBar,
                         OutlinePanel *outline,
-                        ThemeController *theme,
                         QWidget *parent);
 
     /// Editor de fuente. MainWindow lo necesita para el zoom, el modo sin
@@ -174,7 +172,6 @@ private:
     QSplitter *m_splitView = nullptr;       // contiene WYSIWYG y fuente lado a lado
     FindReplaceBar *m_findBar = nullptr;
     OutlinePanel *m_outline = nullptr;
-    ThemeController *m_theme = nullptr;
     QAction *m_sourceModeAction = nullptr;
     QAction *m_splitAction = nullptr;
     QAction *m_lineNumbersAction = nullptr;

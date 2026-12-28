@@ -3,6 +3,7 @@
 
 #include "spellchecker.h"
 
+#include "legacytext.h"
 #include "spellscan.h"
 
 #include <QCoreApplication>
@@ -11,9 +12,11 @@
 #include <QFileInfo>
 #include <QHash>
 #include <QSet>
-#include <QStringConverter>
 
 #ifdef HAVE_HUNSPELL
+#include <optional>
+#include <string>
+
 #include <hunspell/hunspell.hxx>
 #endif
 
@@ -59,16 +62,6 @@ QHash<QString, QString> availableDictionaries()
     return result;
 }
 
-#ifdef HAVE_HUNSPELL
-QStringConverter::Encoding encodingFromName(const QString &name)
-{
-    const QString u = name.toUpper();
-    if (u.contains(QLatin1String("8859-1")) || u.contains(QLatin1String("LATIN1")))
-        return QStringConverter::Latin1;
-    return QStringConverter::Utf8;  // lo habitual en diccionarios modernos
-}
-#endif
-
 }  // namespace
 
 struct SpellChecker::Impl {
@@ -77,17 +70,51 @@ struct SpellChecker::Impl {
     QSet<QString> personal;
 #ifdef HAVE_HUNSPELL
     std::unique_ptr<Hunspell> hunspell;
-    QStringConverter::Encoding encoding = QStringConverter::Utf8;
+    // Un diccionario va en UTF-8 o en una codificación de un byte por letra, y espera las
+    // palabras en la suya. `alphabet` son los caracteres de esa codificación.
+    bool utf8 = true;
+    QString alphabet;
+    QHash<QChar, char> codes;
 
-    QByteArray encode(const QString &word) const
+    void setEncoding(const QString &name)
     {
-        QStringEncoder enc(encoding);
-        return QByteArray(enc.encode(word));
+        utf8 = name.isEmpty() || name.compare(QLatin1String("UTF-8"), Qt::CaseInsensitive) == 0;
+        alphabet = utf8 ? QString() : mdlegacy::alphabet(name);
+        codes.clear();
+        for (int i = 1; i < alphabet.size(); ++i)
+            if (!alphabet.at(i).isNull())
+                codes.insert(alphabet.at(i), char(i));
+        if (codes.contains(QLatin1Char('\'')) && !codes.contains(QChar(0x2019)))
+            codes.insert(QChar(0x2019), '\'');  // «l’amico», con el apóstrofo de imprenta
+    }
+    // Sin valor si la palabra lleva algo que esa codificación no tiene.
+    std::optional<std::string> encode(const QString &word) const
+    {
+        if (utf8)
+            return word.toStdString();
+        std::string bytes;
+        for (const QChar c : word) {
+            const auto code = codes.constFind(c);
+            if (code == codes.cend())
+                return std::nullopt;
+            bytes += *code;
+        }
+        return bytes;
     }
     QString decode(const std::string &s) const
     {
-        QStringDecoder dec(encoding);
-        return dec.decode(QByteArray::fromStdString(s));
+        if (utf8)
+            return QString::fromStdString(s);
+        QString word;
+        for (const char c : s)
+            if (const auto at = static_cast<unsigned char>(c); at < alphabet.size())
+                word += alphabet.at(at);
+        return word;
+    }
+    void add(const QString &word) const
+    {
+        if (const auto bytes = encode(word))
+            hunspell->add(*bytes);
     }
 #endif
 };
@@ -113,11 +140,11 @@ bool SpellChecker::setLanguage(const QString &lang)
     const QString dic = dir.filePath(pick + QStringLiteral(".dic"));
     d->hunspell = std::make_unique<Hunspell>(aff.toLocal8Bit().constData(),
                                              dic.toLocal8Bit().constData());
-    d->encoding = encodingFromName(QString::fromLatin1(d->hunspell->get_dic_encoding()));
+    d->setEncoding(QString::fromLatin1(d->hunspell->get_dic_encoding()));
     d->language = pick;
     // Repuebla el diccionario en memoria con las palabras personales.
     for (const QString &w : std::as_const(d->personal))
-        d->hunspell->add(d->encode(w).toStdString());
+        d->add(w);
     return true;
 #else
     Q_UNUSED(lang);
@@ -141,7 +168,10 @@ bool SpellChecker::isCorrect(const QString &word) const
 #ifdef HAVE_HUNSPELL
     if (!d->hunspell)
         return true;
-    return d->hunspell->spell(d->encode(word).toStdString());
+    if (!d->utf8 && d->alphabet.isEmpty())
+        return true;  // no se sabe leer este diccionario: mejor callar que marcarlo todo
+    const auto bytes = d->encode(word);
+    return bytes && d->hunspell->spell(*bytes);
 #else
     return true;  // sin motor no marcamos nada
 #endif
@@ -151,8 +181,8 @@ QStringList SpellChecker::suggestions(const QString &word) const
 {
     QStringList out;
 #ifdef HAVE_HUNSPELL
-    if (d->hunspell) {
-        for (const std::string &s : d->hunspell->suggest(d->encode(word).toStdString()))
+    if (const auto bytes = d->hunspell ? d->encode(word) : std::nullopt) {
+        for (const std::string &s : d->hunspell->suggest(*bytes))
             out << d->decode(s);
     }
 #else
@@ -174,7 +204,7 @@ void SpellChecker::addToPersonal(const QString &word)
     d->personal.insert(word);
 #ifdef HAVE_HUNSPELL
     if (d->hunspell)
-        d->hunspell->add(d->encode(word).toStdString());
+        d->add(word);
 #endif
 }
 
@@ -189,7 +219,7 @@ void SpellChecker::setPersonalWords(const QStringList &words)
 #ifdef HAVE_HUNSPELL
     if (d->hunspell)
         for (const QString &w : words)
-            d->hunspell->add(d->encode(w).toStdString());
+            d->add(w);
 #endif
 }
 

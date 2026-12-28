@@ -38,6 +38,7 @@ private slots:
     void dictionaryUrlsCoverInterfaceLanguages();
     void dictionaryUrlsEmptyForUnknownLanguage();
     void languagesWithoutAnyDictionary();
+    void lettersOutsideTheBasicPlane();
 };
 
 void TestSpellScan::tokenizeSplitsOnWhitespaceAndPunctuation()
@@ -230,6 +231,22 @@ void TestSpellScan::languagesWithoutAnyDictionary()
                                 QStringLiteral("ro"), QStringLiteral("ru"),
                                 QStringLiteral("tr")})
         QVERIFY2(mdspell::hasHunspellDictionary(lang), qPrintable(lang));
+}
+
+void TestSpellScan::lettersOutsideTheBasicPlane()
+{
+    const auto words = [](const QString &text) {
+        QStringList out;
+        for (const mdspell::Word &w : mdspell::tokenize(text))
+            out << text.mid(w.start, w.length);
+        return out;
+    };
+    // Una letra matemática no parte la palabra en dos trozos que parezcan erratas.
+    QCOMPARE(words(QStringLiteral("uno ca𝒞sa dos")), QStringList({"uno", "dos"}));
+    QCOMPARE(words(QStringLiteral("el conjunto 𝔸𝔹 y 𝒞.")), QStringList({"el", "conjunto", "y"}));
+    // Los ideogramas de los planos altos separan, como los demás, y un emoji también.
+    QCOMPARE(words(QStringLiteral("hola𠮷mundo")), QStringList({"hola", "mundo"}));
+    QCOMPARE(words(QStringLiteral("hola😀mundo")), QStringList({"hola", "mundo"}));
 }
 
 QTEST_MAIN(TestSpellScan)

@@ -25,6 +25,7 @@
 #include "legacyencodingdialog.h"
 #include "legacytext.h"
 #include "recoverymanager.h"
+#include "savepath.h"
 #include "splitviewcontroller.h"
 #include "tableedit.h"
 
@@ -65,9 +66,9 @@ QString FileController::currentBody() const
 
 void FileController::newFromTemplate(const QString &body)
 {
-    m_split->toggleSourceMode(false);  // la plantilla se edita en WYSIWYG
-    if (!maybeSave())
+    if (!maybeSave())  // antes de tocar la vista: si se cancela, no cambia nada
         return;
+    m_split->toggleSourceMode(false);  // la plantilla se edita en WYSIWYG
     rememberCursorPosition();  // guarda dónde estaba el documento que se reemplaza
     m_documentIo->loadFromString(body);
 }
@@ -164,7 +165,22 @@ void FileController::openContainingFolder()
 bool FileController::save()
 {
     const QString currentFile = m_documentIo->currentFile();
-    return currentFile.isEmpty() ? saveAs() : writeToFile(currentFile);
+    if (currentFile.isEmpty())
+        return saveAs();
+    // El aviso de que el archivo ha cambiado puede no haber llegado (o no haberse atendido) y
+    // aquí se perdería lo que haya escrito el otro programa.
+    if (m_diskChanged && m_diskChanged()) {
+        const auto answer = QMessageBox::warning(
+            m_parent, QCoreApplication::translate("MainWindow", "Archivo modificado"),
+            QCoreApplication::translate("MainWindow",
+                "Otro programa ha cambiado «%1» desde que lo abriste. Si guardas, se perderá "
+                "lo que haya escrito.\n¿Quieres guardar de todos modos?")
+                .arg(QFileInfo(currentFile).fileName()),
+            QMessageBox::Save | QMessageBox::Cancel, QMessageBox::Cancel);
+        if (answer != QMessageBox::Save)
+            return false;
+    }
+    return writeToFile(currentFile);
 }
 
 bool FileController::saveAs()
@@ -203,9 +219,11 @@ bool FileController::saveAs()
     if (QFileInfo(path).suffix().isEmpty()) {
         const bool toMarkdown = current.literal && chosenFilter == filterFor(markdown);
         const QStringList &extensions = (toMarkdown ? markdown : current).extensions;
-        path += QLatin1Char('.')
-                + (extensions.isEmpty() ? QFileInfo(currentFile).suffix()
-                                        : extensions.constFirst());
+        path = mdsavepath::withExtension(m_parent, path,
+                                         extensions.isEmpty() ? QFileInfo(currentFile).suffix()
+                                                              : extensions.constFirst());
+        if (path.isEmpty())
+            return false;
     }
 
     return writeToFile(path);

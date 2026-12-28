@@ -157,11 +157,10 @@ QString readScriptArg(const QString &s, int &i)
         if (i < n && s.at(i).isLetter())
             readCommand(s, i);
         else if (i < n)
-            ++i;
+            takeCharacter(s, i);
         return s.mid(start, i - start);
     }
-    ++i;
-    return QString(c);
+    return takeCharacter(s, i);
 }
 
 Box buildHList(const QString &tex, const QFont &font);
@@ -270,17 +269,67 @@ int matrixDelim(const QString &env)
     return DelimNone;  // matrix y entornos desconocidos: sin delimitador
 }
 
+// Filas y celdas de un entorno. `i` entra tras el `\begin{env}` y sale tras su `\end{…}`.
+// Lo que hay dentro de unas llaves o de otro entorno es de la celda, separadores incluidos.
+QList<QStringList> readMatrixCells(const QString &tex, int &i)
+{
+    const int n = tex.size();
+    QList<QStringList> rows(1);
+    int start = i;
+    int braces = 0;
+    int environments = 0;
+    const auto closeCell = [&](int end) {
+        rows.last().append(tex.mid(start, end - start).trimmed());
+    };
+    while (i < n) {
+        const QChar c = tex.at(i);
+        const bool top = braces == 0 && environments == 0;
+        if (c == QLatin1Char('\\')) {
+            const QStringView rest = QStringView(tex).sliced(i);
+            if (rest.startsWith(QLatin1String("\\begin{"))) {
+                ++environments;
+                i += 6;
+            } else if (rest.startsWith(QLatin1String("\\end{"))) {
+                if (environments == 0) {
+                    closeCell(i);
+                    i += 4;
+                    readGroup(tex, i);
+                    return rows;
+                }
+                --environments;
+                i += 4;
+            } else {
+                if (top && rest.startsWith(QLatin1String("\\\\"))) {
+                    closeCell(i);
+                    rows.append(QStringList());
+                    start = i + 2;
+                }
+                i += 2;
+            }
+            continue;
+        }
+        if (c == QLatin1Char('{')) {
+            ++braces;
+        } else if (c == QLatin1Char('}')) {
+            braces = std::max(0, braces - 1);
+        } else if (top && c == QLatin1Char('&')) {
+            closeCell(i);
+            start = i + 1;
+        }
+        ++i;
+    }
+    i = n;
+    closeCell(n);  // sin cerrar: todo lo que queda
+    return rows;
+}
+
 // `\begin{env} celda & celda \\ … \end{env}`. `after` apunta al `{env}`; `i`
 // sale tras el `\end{env}`. Construye una rejilla de celdas.
 Box makeMatrix(const QString &tex, int after, int &i, const QFont &font)
 {
-    const int n = tex.size();
     i = after;
     const QString env = readGroup(tex, i);
-    const QString endTok = QStringLiteral("\\end{") + env + QLatin1Char('}');
-    const int endPos = tex.indexOf(endTok, i);
-    const QString body = (endPos >= 0) ? tex.mid(i, endPos - i) : tex.mid(i);
-    i = (endPos >= 0) ? endPos + endTok.size() : n;
+    const QList<QStringList> cellTexts = readMatrixCells(tex, i);
 
     Box b;
     b.kind = Box::Matrix;
@@ -295,12 +344,12 @@ Box makeMatrix(const QString &tex, int after, int &i, const QFont &font)
     }
     QList<QList<Box>> grid;
     int cols = 0;
-    for (const QString &rowStr : body.split(QStringLiteral("\\\\"))) {
-        if (rowStr.trimmed().isEmpty())
+    for (const QStringList &row : cellTexts) {
+        if (row.size() == 1 && row.first().isEmpty())
             continue;  // fila vacía (p. ej. tras el último `\\`)
         QList<Box> cells;
-        for (const QString &cellStr : rowStr.split(QLatin1Char('&')))
-            cells.append(buildHList(cellStr.trimmed(), font));
+        for (const QString &cell : row)
+            cells.append(buildHList(cell, font));
         cols = std::max(cols, int(cells.size()));
         grid.append(cells);
     }
@@ -359,15 +408,14 @@ Box buildHList(const QString &tex, const QFont &font)
                 atom = glyph(QStringLiteral("\\"), font);
             } else if (!tex.at(i).isLetter()) {
                 // Espaciado `\,` `\;` `\:` `\ ` → espacio fino; `\!` → nada.
-                const QChar e = tex.at(i);
-                ++i;
-                if (e == QLatin1Char(',') || e == QLatin1Char(';') || e == QLatin1Char(':')
-                    || e == QLatin1Char(' '))
+                const QString e = takeCharacter(tex, i);
+                if (e == QLatin1String(",") || e == QLatin1String(";") || e == QLatin1String(":")
+                    || e == QLatin1String(" "))
                     atom = glyph(QString(QChar(0x2009)), font);
-                else if (e == QLatin1Char('!'))
+                else if (e == QLatin1String("!"))
                     continue;
                 else
-                    atom = glyph(QString(e), font);
+                    atom = glyph(e, font);
             } else {
                 const QString cmd = readCommand(tex, i);
                 int after = i;
@@ -451,8 +499,7 @@ Box buildHList(const QString &tex, const QFont &font)
                 }
             }
         } else {
-            atom = glyph(QString(c), font);
-            ++i;
+            atom = glyph(takeCharacter(tex, i), font);
         }
         list.kids.append(attachScripts(tex, i, atom, font));
     }

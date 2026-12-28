@@ -5,13 +5,23 @@
 #include "tableedit.h"
 
 #include "admonitions.h"
+#include "blockseparators.h"
+#include "codeblock.h"
 #include "codespanfix.h"
 #include "diagramdoc.h"
-#include "headingemphasis.h"
+#include "emphasis.h"
+#include "linewrap.h"
+#include "linktargets.h"
+#include "listprefix.h"
+#include "literalescapes.h"
 #include "markdownrender.h"
 #include "mathblocks.h"
+#include "nestedheadings.h"
+#include "sentinels.h"
 #include "supsub.h"
 
+#include <QHash>
+#include <QRegularExpression>
 #include <QStringList>
 
 #include <memory>
@@ -198,39 +208,127 @@ static void splitLineSeparators(QTextDocument *doc)
     }
 }
 
+// Las tablas de `doc`, en orden, celda a celda.
+template<typename Function>
+static void forEachCell(const QTextDocument *doc, Function visit)
+{
+    const QTextTable *last = nullptr;
+    for (QTextBlock b = doc->begin(); b.isValid(); b = b.next()) {
+        const QTextTable *table = QTextCursor(b).currentTable();
+        if (table && table != last)
+            for (int row = 0; row < table->rows(); ++row)
+                for (int col = 0; col < table->columns(); ++col) {
+                    const QTextTableCell cell = table->cellAt(row, col);
+                    if (cell.row() == row && cell.column() == col)
+                        visit(table, cell);
+                }
+        last = table;
+    }
+}
+
+// Cuántos espacios lleva detrás cada celda. Qt lo calcula con el texto que tenga delante, y con las
+// marcas dentro saldría otra cosa en cada guardado. Aquí, con el texto a secas.
+static QList<int> cellPaddings(const QTextDocument *doc)
+{
+    QList<int> lengths;
+    QList<QPair<const QTextTable *, int>> columns;  // de qué columna es cada una
+    QHash<QPair<const QTextTable *, int>, int> widths;
+    forEachCell(doc, [&](const QTextTable *table, const QTextTableCell &cell) {
+        int length = 0;
+        for (auto it = cell.begin(); !it.atEnd(); ++it)
+            length += int(it.currentBlock().text().size());
+        const auto column = qMakePair(table, cell.column());
+        if (cell.columnSpan() == 1)
+            widths[column] = qMax(widths.value(column), length);
+        lengths << length;
+        columns << column;
+    });
+    for (qsizetype i = 0; i < lengths.size(); ++i)
+        lengths[i] = qMax(0, widths.value(columns.at(i)) - lengths.at(i));
+    return lengths;
+}
+
+static void markCellEnds(QTextDocument *clone)
+{
+    QList<int> ends;
+    forEachCell(clone, [&](const QTextTable *, const QTextTableCell &cell) {
+        ends << cell.lastPosition();
+    });
+    QTextCursor c(clone);
+    for (qsizetype i = ends.size() - 1; i >= 0; --i) {
+        c.setPosition(ends.at(i));
+        c.insertText(QString(mdsentinel::kCellEnd), QTextCharFormat());
+    }
+}
+
+static QString padCells(const QString &markdown, const QList<int> &paddings)
+{
+    static const QRegularExpression re(QStringLiteral("[\\x{FDEE}] *"));
+    QString out;
+    qsizetype last = 0;
+    qsizetype cell = 0;
+    QRegularExpressionMatchIterator it = re.globalMatch(markdown);
+    while (it.hasNext()) {
+        const QRegularExpressionMatch m = it.next();
+        out += QStringView{markdown}.mid(last, m.capturedStart() - last);
+        out += QString(paddings.value(cell++), QLatin1Char(' '));
+        last = m.capturedEnd();
+    }
+    out += QStringView{markdown}.mid(last);
+    return out;
+}
+
 QString documentMarkdown(const QTextDocument *doc)
 {
     // Las fórmulas se almacenan en el documento como fragmentos «renderizados»:
     // texto visible en Unicode con el TeX en una propiedad del char-format.
     // toMarkdown() no entiende esa propiedad. Antes de serializar sustituimos
-    // cada fórmula por un centinela en el área de uso privado de Unicode
-    // (texto opaco que Qt no escapa). Tras toMarkdown reinyectamos `$tex$`
+    // cada fórmula por un centinela (mdsentinel, texto opaco que Qt no escapa). Tras toMarkdown reinyectamos `$tex$`
     // desde la tabla. Así sobreviven íntegros `\`, `_` y `*` dentro del TeX,
     // cosa que el camino antiguo (inline-code) no garantizaba.
     std::unique_ptr<QTextDocument> clone(doc->clone());
+    clone->setUndoRedoEnabled(false);  // nadie va a deshacer en la copia
+    mdseparator::restoreFirstItem(doc, clone.get());
     // Las imágenes de previsualización de diagramas son presentación: fuera del
     // clon antes de serializar (no aparecen en el Markdown ni cuentan para
     // «modificado», porque isModified compara la salida de esta función).
     mddiagram::removePreviewBlocks(clone.get());
     splitLineSeparators(clone.get());
-    const mdmath::MathSentinelTable table = mdmath::replaceMathWithSentinels(clone.get());
+    mdcodeblock::markFences(clone.get());
+    mdseparator::insert(clone.get());
+    const mdmath::MathSentinelTable table = mdmath::replaceMathWithSentinels(clone.get(), true);
+    const QList<int> paddings = cellPaddings(clone.get());
+    mdlink::escapeTargets(clone.get());
+    const QStringList codeSpans = mdcodespan::replaceWithSentinels(clone.get());
+    mdescape::replaceWithSentinels(clone.get());
     // Énfasis dentro de un encabezado: toMarkdown lo lee al cargar pero no lo emite al
     // guardar (`## a **b**` volvía a disco como `## a b`), así que a centinelas también.
     // DESPUÉS de las fórmulas: sus runs son cursiva, y si siguieran aquí se emitirían
     // como `*…*` alrededor de una fórmula que ya es su propia sentinela.
-    mdheademph::replaceWithSentinels(clone.get());
-    // Super/subíndice de texto: también a centinelas PUA antes de serializar (su
+    mdemphasis::replaceWithSentinels(clone.get());
+    // Super/subíndice de texto: también a centinelas antes de serializar (su
     // formato de vertical-align lo perdería toMarkdown, que no lo sabe emitir).
     mdsupsub::replaceWithSentinels(clone.get());
-    const QString md = injectAlignments(clone->toMarkdown(mdrender::kMarkdownFeatures),
-                                        columnAlignments(clone.get()));
-    // Reinyecta fórmulas, super/sub, el énfasis de los encabezados y deshace el escape
-    // `> \[!NOTE]` de las admoniciones.
-    const QString restored = mdadmonition::unescapeMarkers(mdheademph::restoreFromSentinels(
-        mdsupsub::restoreFromSentinels(mdmath::restoreMathFromSentinels(md, table))));
-    // Deshace el sobre-escapado de Qt dentro de los code spans en línea (`\`, `&`…
-    // se duplicarían en cada guardado si no; ver mdcodespan).
-    return mdcodespan::unescapeInlineCode(restored);
+    mdnestedheading::replaceWithSentinels(clone.get());
+    markCellEnds(clone.get());
+    const mdlistprefix::Blocks lists = mdlistprefix::insert(clone.get());
+    const QString hardSpaces = mdwrap::insert(clone.get());
+
+    // Primero lo que dice dónde empieza y acaba cada bloque; luego, lo de dentro.
+    QString md = clone->toMarkdown(mdrender::kMarkdownFeatures);
+    md = padCells(mdcodeblock::restoreFences(md), paddings);
+    md = mdwrap::remove(md, hardSpaces, lists);
+    md = mdseparator::remove(md);
+    md = mdnestedheading::restoreFromSentinels(md);
+    md = injectAlignments(md, columnAlignments(clone.get()));
+    md = mdmath::restoreMathFromSentinels(md, table);
+    md = mdsupsub::restoreFromSentinels(md);
+    md = mdemphasis::restoreFromSentinels(md);
+    // Deshace el escape `> \[!NOTE]` de las admoniciones, salvo el que era del autor.
+    md = mdadmonition::unescapeMarkers(md);
+    md = mdescape::restoreFromSentinels(md);
+    md = mdseparator::joinBlankLines(mdcodespan::restoreFromSentinels(md, codeSpans));
+    return mdwrap::wrap(md);
 }
 
 } // namespace mdtable

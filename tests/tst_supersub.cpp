@@ -6,6 +6,7 @@
 #include <QTextFragment>
 
 #include "markdownrender.h"
+#include "sentinels.h"
 #include "supsub.h"
 #include "tableedit.h"
 
@@ -106,7 +107,8 @@ void TestSuperSub::doesNotMangleFormula()
     const QString tex = QStringLiteral("T^2 = \\frac{4\\pi^2}{GM}\\,a^3");
     // protect (con la math ya protegida) no debe insertar centinelas de super/sub.
     const QString protectedMd = mdrender::protect(QStringLiteral("$") + tex + QStringLiteral("$"));
-    for (const QChar sentinel : {QChar(0xF8F0), QChar(0xF8F1), QChar(0xF8F2), QChar(0xF8F3)})
+    for (const QChar sentinel : {mdsentinel::kSupOpen, mdsentinel::kSupClose, mdsentinel::kSubOpen,
+                                 mdsentinel::kSubClose})
         QVERIFY2(!protectedMd.contains(sentinel), "protect metió un centinela en la fórmula");
     // Y el round-trip preserva el TeX íntegro.
     const QString out = roundtrip(QStringLiteral("$") + tex + QStringLiteral("$"));

@@ -21,6 +21,15 @@ DiskWatcher::DiskWatcher(QObject *parent)
     m_debounce->setSingleShot(true);
     m_debounce->setInterval(300);
     connect(m_debounce, &QTimer::timeout, this, &DiskWatcher::checkChange);
+
+    m_missing = new QTimer(this);
+    m_missing->setInterval(1000);
+    connect(m_missing, &QTimer::timeout, this, [this] {
+        if (!QFileInfo::exists(m_path))
+            return;
+        m_missing->stop();
+        m_debounce->start();  // quien lo recrea puede estar escribiéndolo todavía
+    });
 }
 
 void DiskWatcher::watch(const QString &path)
@@ -30,6 +39,7 @@ void DiskWatcher::watch(const QString &path)
     if (!watched.isEmpty())
         m_watcher->removePaths(watched);
     m_path = path;
+    m_missing->stop();
     if (!path.isEmpty() && QFileInfo::exists(path))
         m_watcher->addPath(path);
     // La instantánea se pone al día con lo que acabamos de cargar/guardar, de modo
@@ -39,12 +49,18 @@ void DiskWatcher::watch(const QString &path)
 
 void DiskWatcher::updateSnapshot()
 {
-    m_snapshot.clear();
-    if (m_path.isEmpty())
-        return;
+    m_snapshot = readDisk();
+}
+
+QByteArray DiskWatcher::readDisk() const
+{
     QFile file(m_path);
-    if (file.open(QIODevice::ReadOnly))
-        m_snapshot = file.readAll();
+    return !m_path.isEmpty() && file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+}
+
+bool DiskWatcher::differsFromDisk() const
+{
+    return !m_path.isEmpty() && QFileInfo::exists(m_path) && readDisk() != m_snapshot;
 }
 
 void DiskWatcher::onWatchedFileChanged(const QString &path)
@@ -81,14 +97,14 @@ void DiskWatcher::checkChange()
     }
 
     if (!QFileInfo::exists(m_path)) {
-        emit vanished();
+        if (!m_missing->isActive()) {
+            m_missing->start();
+            emit vanished();
+        }
         return;
     }
 
-    QByteArray disk;
-    QFile file(m_path);
-    if (file.open(QIODevice::ReadOnly))
-        disk = file.readAll();
+    const QByteArray disk = readDisk();
     if (disk == m_snapshot)
         return;  // sin cambios reales (o fue nuestro propio guardado)
 

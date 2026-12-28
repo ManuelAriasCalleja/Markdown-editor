@@ -3,10 +3,14 @@
 
 #include "mathblocks.h"
 #include "mathlayout.h"  // needsTwoDLayout
+#include "emphasis.h"
+#include "sentinels.h"
+#include "tablescan.h"
 
 #include <QChar>
 #include <QHash>
 #include <QRegularExpression>
+#include <QSet>
 #include <QStringList>
 #include <QTextBlock>
 #include <QTextCursor>
@@ -14,6 +18,7 @@
 #include <QTextFragment>
 
 #include <algorithm>
+#include <atomic>
 
 namespace mdmath {
 
@@ -101,6 +106,19 @@ bool isEscaped(const QString &s, int i)
     return (back % 2) == 1;
 }
 
+// ¿Puede abrir el `$` de `i` una fórmula en línea que cierre más adelante en la línea?
+bool opensInlineMath(const QString &line, int i)
+{
+    const qsizetype n = line.size();
+    if (i + 2 >= n || line.at(i + 1).isSpace() || line.at(i + 1) == QLatin1Char('$'))
+        return false;
+    for (qsizetype j = i + 2; j < n; ++j)
+        if (line.at(j) == QLatin1Char('$') && !line.at(j - 1).isSpace()
+            && !isEscaped(line, int(j)))
+            return true;
+    return false;
+}
+
 // Busca una fórmula que abre en `line[start]` (que es '$'). Devuelve el span
 // (con `start` en absoluto sumando `lineOffset`) y true, o false si no
 // reconoce un cierre razonable. `codeRanges` son los rangos de código en línea
@@ -135,11 +153,14 @@ bool matchAt(const QString &line, int start, int lineOffset,
             if (j + 1 >= n || line.at(j + 1) != QLatin1Char('$'))
                 continue;
         } else {
-            // Inline: el cierre no debe ir precedido por espacio, y no
-            // puede ser parte de un $$ (evita confundir $...$ con $$..$$).
+            // Inline: el cierre no debe ir precedido por espacio, y no puede ser parte
+            // de un $$ (evita confundir $...$ con $$..$$)... salvo que ese $$ sea el
+            // cierre de una y la apertura de otra: `$a$$b$` son dos fórmulas pegadas,
+            // que es como se guardan dos insertadas seguidas.
             if (j > contentStart && line.at(j - 1).isSpace())
                 continue;
-            if (j + 1 < n && line.at(j + 1) == QLatin1Char('$'))
+            if (j + 1 < n && line.at(j + 1) == QLatin1Char('$')
+                && !opensInlineMath(line, j + 1))
                 continue;
         }
         const int contentLen = j - contentStart;
@@ -161,6 +182,9 @@ QList<Span> findMath(const QString &text)
 {
     QList<Span> spans;
     const QStringList lines = text.split(QLatin1Char('\n'));
+    const QList<int> columns =
+        text.contains(QLatin1Char('|')) ? mdtablescan::columns(lines) : QList<int>(lines.size(), 0);
+    qsizetype index = -1;
     bool insideFence = false;
     int offset = 0;
     // Si >= 0, hay un `$$...$$` abierto cuya apertura está en la posición
@@ -168,6 +192,7 @@ QList<Span> findMath(const QString &text)
     // contenido entre medias preserva sus saltos de línea.
     int openStart = -1;
     for (const QString &line : lines) {
+        ++index;
         if (openStart >= 0) {
             const QList<QPair<int, int>> ranges = inlineCodeRanges(line);
             int closeAt = -1;
@@ -205,6 +230,12 @@ QList<Span> findMath(const QString &text)
         }
 
         const QList<QPair<int, int>> codeRanges = inlineCodeRanges(line);
+        // Una fórmula no pasa de una celda a otra. Pero si la fila tiene más barras de las que
+        // le tocan, las de más son de una: `$|x|$` se guardaba sin escaparlas.
+        const bool row = columns.at(index) > 0;
+        const QList<qsizetype> bars = row && mdtablescan::cellCount(line) <= columns.at(index)
+                                          ? mdtablescan::bars(line)
+                                          : QList<qsizetype>();
         int i = 0;
         while (i < line.size()) {
             if (line.at(i) != QLatin1Char('$') || isEscaped(line, i) || inRange(i, codeRanges)) {
@@ -212,7 +243,8 @@ QList<Span> findMath(const QString &text)
                 continue;
             }
             Span s;
-            if (matchAt(line, i, offset, codeRanges, s)) {
+            const auto bar = std::upper_bound(bars.begin(), bars.end(), qsizetype(i));
+            if (matchAt(bar == bars.end() ? line : line.left(*bar), i, offset, codeRanges, s)) {
                 spans.append(s);
                 // s.start es absoluto (lineOffset + i): saltamos justo detrás
                 // del cierre, en coordenadas de línea.
@@ -233,6 +265,10 @@ QList<Span> findMath(const QString &text)
                         break;
                     }
                 }
+                if (closePos < 0 && row) {
+                    i += 2;  // en una celda no caben varias líneas
+                    continue;
+                }
                 if (closePos < 0) {
                     openStart = offset + i;  // apertura multilínea genuina
                     break;
@@ -248,17 +284,28 @@ QList<Span> findMath(const QString &text)
     return spans;
 }
 
-// Carácter PUA placeholder para los saltos de línea dentro del contenido de
-// una fórmula multilínea. Inline-code de Markdown no puede llevar `\n`, así
+// Ocupa el sitio de los saltos de línea dentro del contenido de una fórmula
+// multilínea. Inline-code de Markdown no puede llevar `\n`, así
 // que sustituimos los saltos por este char (que Qt deja como texto opaco) y
 // los restauramos al extraer el TeX en renderMathInDocument.
-static constexpr QChar kNewlinePlaceholder(0xF8FD);
+static constexpr QChar kNewlinePlaceholder = mdsentinel::kMathNewline;
 
 QString protectMath(const QString &markdown)
 {
     const QList<Span> spans = findMath(markdown);
     if (spans.isEmpty())
         return markdown;
+    // Una tira de comillas invertidas de una longitud que no haya en el texto: si no, una suelta
+    // de antes se cerraría con la de la fórmula.
+    static const QRegularExpression ticksRe(QStringLiteral("`+"));
+    QSet<qsizetype> used;
+    QRegularExpressionMatchIterator ticks = ticksRe.globalMatch(markdown);
+    while (ticks.hasNext())
+        used.insert(ticks.next().capturedLength());
+    int length = 2;
+    while (used.contains(length))
+        ++length;
+    const QString fence(length, QLatin1Char('`'));
     QString out;
     out.reserve(markdown.size() + spans.size() * 4);
     int cur = 0;
@@ -269,10 +316,16 @@ QString protectMath(const QString &markdown)
         // sola línea de Markdown (requisito para que setMarkdown lo trate
         // como código en línea).
         content.replace(QLatin1Char('\n'), kNewlinePlaceholder);
-        out += QLatin1String("``");
+        // Pegadas a otras, las comillas invertidas serían una sola tira.
+        if (out.endsWith(QLatin1Char('`')))
+            out += mdsentinel::kMathJoint;
+        out += fence;
+        out += mdsentinel::kMathSpan;  // esto es una fórmula, no código escrito así
         out += wrapTex(content, s.block);
-        out += QLatin1String("``");
+        out += fence;
         cur = s.start + s.length;
+        if (cur < markdown.size() && markdown.at(cur) == QLatin1Char('`'))
+            out += mdsentinel::kMathJoint;
     }
     out += QStringView{markdown}.mid(cur);
     return out;
@@ -280,12 +333,12 @@ QString protectMath(const QString &markdown)
 
 QString unprotectMath(const QString &markdown)
 {
-    // Patrón: `…` o ``…`` (ya no más, suficiente). El contenido debe empezar y
-    // acabar por `$` (uno o dos). El cuerpo puede tener espacios opcionales
-    // entre la valla y el primer `$` (Qt los puede introducir si el contenido
-    // empezara/acabara por `).
+    // Patrón: `…` o ``…`` (ya no más, suficiente). El contenido debe empezar por la marca
+    // que puso protectMath y `$`, y acabar por `$` (uno o dos). El cuerpo puede tener
+    // espacios opcionales entre la valla y el primer `$` (Qt los puede introducir si el
+    // contenido empezara/acabara por `).
     static const QRegularExpression re(
-        QStringLiteral("(`{1,2})[ ]?(\\${1,2})([^`]*?)(\\${1,2})[ ]?\\1"));
+        QStringLiteral("(`{1,2})[ ]?[\\x{FDDA}](\\${1,2})([^`]*?)(\\${1,2})[ ]?\\1"));
     QString out;
     out.reserve(markdown.size());
     int last = 0;
@@ -305,6 +358,7 @@ QString unprotectMath(const QString &markdown)
         last = m.capturedEnd();
     }
     out += QStringView{markdown}.mid(last);
+    out.remove(mdsentinel::kMathJoint);
     return out;
 }
 
@@ -335,25 +389,45 @@ QTextCharFormat mathObjectFormat(const QString &tex, bool block)
     return fmt;
 }
 
+bool sameFormula(const QTextCharFormat &a, const QTextCharFormat &b)
+{
+    return a.boolProperty(IsMathProperty) && b.boolProperty(IsMathProperty)
+           && a.intProperty(MathIdProperty) == b.intProperty(MathIdProperty)
+           && a.boolProperty(MathBlockProperty) == b.boolProperty(MathBlockProperty)
+           && a.stringProperty(MathTexProperty) == b.stringProperty(MathTexProperty);
+}
+
 QList<MathRun> renderFormulaRuns(const QString &tex, bool block)
 {
+    // Cada fórmula lleva su número: dos iguales y pegadas comparten todo lo demás, y se
+    // tomarían por una sola (que es lo único que se guardaba).
+    static std::atomic<int> lastId{0};
+    const int id = ++lastId;
     if (needsTwoDLayout(tex)) {
         // Fórmula 2D: un único «run» con el carácter objeto. Lo pinta el
         // QTextObjectInterface registrado (MathObject). Comparte IsMath/MathTex
         // con los runs inline, así que la serialización y la edición atómica lo
         // tratan igual (un grupo de un solo fragmento).
-        return { { QString(QChar::ObjectReplacementCharacter), mathObjectFormat(tex, block) } };
+        QTextCharFormat fmt = mathObjectFormat(tex, block);
+        fmt.setProperty(MathIdProperty, id);
+        return { { QString(QChar::ObjectReplacementCharacter), fmt } };
     }
-    return renderTexAsRuns(tex, mathCharFormat(tex, block));
+    QTextCharFormat fmt = mathCharFormat(tex, block);
+    fmt.setProperty(MathIdProperty, id);
+    return renderTexAsRuns(tex, fmt);
 }
 
 namespace {
 
-// Helper: ¿el texto de un fragmento de inline-code es una fórmula con la
-// forma `$tex$` o `$$tex$$`? Devuelve también el TeX original (con los
-// saltos de línea restaurados desde el placeholder PUA).
-bool inlineCodeIsMath(const QString &text, QString &tex, bool &isBlock)
+// Helper: ¿el texto de un fragmento de inline-code es una fórmula que protegió
+// protectMath? No basta con que tenga la forma `$tex$`: un documento que explica TeX lleva
+// código escrito así, y convertido en fórmula perdía las comillas invertidas al guardar.
+// Devuelve también el TeX original (con los saltos de línea restaurados).
+bool inlineCodeIsMath(const QString &code, QString &tex, bool &isBlock)
 {
+    if (!code.startsWith(mdsentinel::kMathSpan))
+        return false;
+    const QString text = code.mid(1);
     if (text.size() < 3 || !text.startsWith(QLatin1Char('$')) || !text.endsWith(QLatin1Char('$')))
         return false;
     if (text.startsWith(QStringLiteral("$$")) && text.endsWith(QStringLiteral("$$"))) {
@@ -395,7 +469,7 @@ void applyReplacements(QTextDocument *doc, QList<Repl> repls)
 }
 
 // Recorre los grupos de fragmentos consecutivos con IsMathProperty que
-// comparten MathTex. `callback` recibe (start, end, tex, isBlock) en
+// son de la misma fórmula. `callback` recibe (start, end, tex, isBlock) en
 // coordenadas absolutas del documento.
 template <typename Fn>
 void forEachMathGroup(QTextDocument *doc, Fn callback)
@@ -404,6 +478,7 @@ void forEachMathGroup(QTextDocument *doc, Fn callback)
     int gEnd = -1;
     QString gTex;
     bool gBlock = false;
+    QTextCharFormat gFormat;
     auto flush = [&] {
         if (gStart >= 0) {
             callback(gStart, gEnd, gTex, gBlock);
@@ -424,12 +499,12 @@ void forEachMathGroup(QTextDocument *doc, Fn callback)
             const bool isBlock = cf.boolProperty(MathBlockProperty);
             const int fs = frag.position();
             const int fe = fs + frag.length();
-            // Agrupa si es contiguo al grupo abierto y comparte tex/isBlock.
-            if (gStart >= 0 && gEnd == fs && gTex == tex && gBlock == isBlock) {
+            // Agrupa si es contiguo al grupo abierto y de la misma fórmula.
+            if (gStart >= 0 && gEnd == fs && sameFormula(gFormat, cf)) {
                 gEnd = fe;
             } else {
                 flush();
-                gStart = fs; gEnd = fe; gTex = tex; gBlock = isBlock;
+                gStart = fs; gEnd = fe; gTex = tex; gBlock = isBlock; gFormat = cf;
             }
         }
         flush();  // cambio de bloque cierra el grupo
@@ -457,19 +532,23 @@ void renderMathInDocument(QTextDocument *doc)
             bool isBlock = false;
             if (!inlineCodeIsMath(frag.text(), tex, isBlock))
                 continue;
-            repls.append({frag.position(),
-                          frag.position() + frag.length(),
-                          renderFormulaRuns(tex, isBlock)});
+            QList<MathRun> runs = renderFormulaRuns(tex, isBlock);
+            if (const int style = mdemphasis::styleOf(cf, b.blockFormat().headingLevel() > 0))
+                for (MathRun &run : runs)
+                    run.fmt.setProperty(mdemphasis::StyleProperty, style);
+            repls.append({frag.position(), frag.position() + frag.length(), runs});
         }
     }
     applyReplacements(doc, repls);
+    for (const QChar mark : {mdsentinel::kMathJoint, mdsentinel::kMathSpan})
+        for (QTextCursor c = doc->find(QString(mark)); !c.isNull(); c = doc->find(QString(mark), c))
+            c.removeSelectedText();
 }
 
-// Caracteres centinela en el área de uso privado de Unicode. Qt los trata como
-// texto opaco al serializar a Markdown (no los escapa), así que sirven como
-// marcador estable que sobrevive a toMarkdown sin alteraciones.
-static constexpr QChar kSentinelOpen(0xF8FE);
-static constexpr QChar kSentinelClose(0xF8FF);
+// Qt los trata como texto opaco al serializar a Markdown (no los escapa), así que sirven
+// como marcador estable que sobrevive a toMarkdown sin alteraciones.
+static constexpr QChar kSentinelOpen = mdsentinel::kMathOpen;
+static constexpr QChar kSentinelClose = mdsentinel::kMathClose;
 
 QList<QPair<int, int>> mathGroupBounds(QTextDocument *doc)
 {
@@ -480,7 +559,7 @@ QList<QPair<int, int>> mathGroupBounds(QTextDocument *doc)
     return result;
 }
 
-MathSentinelTable replaceMathWithSentinels(QTextDocument *doc)
+MathSentinelTable replaceMathWithSentinels(QTextDocument *doc, bool escapeCells)
 {
     MathSentinelTable table;
     QList<Repl> repls;
@@ -488,11 +567,20 @@ MathSentinelTable replaceMathWithSentinels(QTextDocument *doc)
     // con super/sub vive como varios fragmentos contiguos.
     forEachMathGroup(doc, [&](int start, int end, const QString &tex, bool isBlock) {
         const int index = table.entries.size();
-        table.entries.append({tex, isBlock});
+        QString source = tex;
+        QTextCursor cell(doc);
+        cell.setPosition(start);
+        if (escapeCells && cell.currentTable())
+            source.replace(QLatin1Char('|'), QStringLiteral("\\|"));
+        table.entries.append({source, isBlock});
         const QString sentinel = kSentinelOpen + QString::number(index) + kSentinelClose;
         // Sin formato: texto plano. Así no acaba dentro de un span de
         // negrita/cursiva/código que Qt pudiera escapar.
         QTextCharFormat plain;
+        QTextCursor first(doc);
+        first.setPosition(start + 1);
+        if (const int style = first.charFormat().intProperty(mdemphasis::StyleProperty))
+            plain.setProperty(mdemphasis::StyleProperty, style);
         repls.append({start, end, {{sentinel, plain}}});
     });
     applyReplacements(doc, repls);
@@ -505,7 +593,7 @@ QString restoreMathFromSentinels(const QString &markdown,
     if (table.entries.isEmpty())
         return markdown;
     static const QRegularExpression re(
-        QStringLiteral("[\\x{F8FE}]([0-9]+)[\\x{F8FF}]"));
+        QStringLiteral("[\\x{FDD7}]([0-9]+)[\\x{FDD8}]"));
     QString out;
     out.reserve(markdown.size());
     int last = 0;
@@ -533,7 +621,7 @@ void unrenderMathInDocument(QTextDocument *doc)
     forEachMathGroup(doc, [&](int start, int end, const QString &tex, bool isBlock) {
         QTextCharFormat code;
         code.setFontFixedPitch(true);
-        repls.append({start, end, {{wrapTex(tex, isBlock), code}}});
+        repls.append({start, end, {{mdsentinel::kMathSpan + wrapTex(tex, isBlock), code}}});
     });
     applyReplacements(doc, repls);
 }

@@ -10,6 +10,7 @@
 
 #include "mainwindow.h"
 
+#include <QApplication>
 #include <QDir>
 #include <QFileInfo>
 #include <QMessageBox>
@@ -231,6 +232,14 @@ void MainWindow::onCurrentFileChanged(const QString &path)
 
 void MainWindow::onDiskExternalChange(const QByteArray &diskBytes)
 {
+    // Con un diálogo abierto (buscar un archivo, insertar una fórmula) no se cambia el
+    // documento por debajo: se vuelve a mirar después.
+    if (QApplication::activeModalWidget()) {
+        DiskWatcher *watcher = m_stack->diskWatcher();
+        QTimer::singleShot(500, watcher, [watcher] { watcher->recheck(); });
+        return;
+    }
+
     const QString path = m_stack->documentIo()->currentFile();
     const bool locallyModified =
         m_stack->documentIo()->isModified() || m_stack->split()->isSourceDirty();

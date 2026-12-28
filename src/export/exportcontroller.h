@@ -109,8 +109,9 @@ private:
     // números de página está activo, pagina a mano y añade el pie; si no, usa el
     // print() de Qt (conducta original).
     void renderToPrinter(QTextDocument *doc, QPrinter *printer) const;
-    // ¿Se puede crear el PDF en `path`? Si no, avisa (con la causa) y devuelve false.
-    bool checkWritable(const QString &path) const;
+    // Escribe `doc` como PDF en `path` y lo anuncia. Si no se puede crear, o se queda a
+    // medias, avisa (con la causa) y devuelve false.
+    bool writePdf(QTextDocument *doc, const QString &path);
 
     // Avisa si el documento lleva texto chino, japonés o coreano y en el sistema no
     // hay NINGUNA fuente que sepa dibujarlo: ese texto no aparece en el PDF ni en el

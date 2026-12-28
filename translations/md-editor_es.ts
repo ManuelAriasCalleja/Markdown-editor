@@ -4,7 +4,7 @@
 <context>
     <name>FindReplaceBar</name>
     <message numerus="yes">
-        <location filename="../../src/widgets/findreplacebar.cpp" line="181"/>
+        <location filename="../../src/widgets/findreplacebar.cpp" line="276"/>
         <source>%n coincidencia(s)</source>
         <translation>
             <numerusform>%n coincidencia</numerusform>
@@ -12,8 +12,8 @@
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../../src/widgets/findreplacebar.cpp" line="305"/>
-        <location filename="../../src/widgets/findreplacebar.cpp" line="330"/>
+        <location filename="../../src/widgets/findreplacebar.cpp" line="369"/>
+        <location filename="../../src/widgets/findreplacebar.cpp" line="396"/>
         <source>%n reemplazo(s)</source>
         <translation>
             <numerusform>%n reemplazo</numerusform>
@@ -24,7 +24,7 @@
 <context>
     <name>MainWindow</name>
     <message numerus="yes">
-        <location filename="../../src/app/mainwindow.cpp" line="520"/>
+        <location filename="../../src/app/mainwindow.cpp" line="550"/>
         <source>%1 palabra(s)</source>
         <translation>
             <numerusform>%1 palabra</numerusform>
@@ -32,7 +32,7 @@
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../../src/app/mainwindow.cpp" line="522"/>
+        <location filename="../../src/app/mainwindow.cpp" line="552"/>
         <source>%1 carácter(es)</source>
         <translation>
             <numerusform>%1 carácter</numerusform>
@@ -40,7 +40,7 @@
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../../src/app/mainwindow.cpp" line="594"/>
+        <location filename="../../src/app/mainwindow.cpp" line="624"/>
         <source>~%n min</source>
         <translation>
             <numerusform>~%n min</numerusform>
@@ -48,7 +48,7 @@
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../../src/export/exportcontroller.cpp" line="572"/>
+        <location filename="../../src/export/exportcontroller.cpp" line="567"/>
         <source>Se ha omitido %n carácter sin equivalente en LaTeX (símbolos o emoji).</source>
         <translation>
             <numerusform>Se ha omitido %n carácter sin equivalente en LaTeX (símbolos o emoji).</numerusform>

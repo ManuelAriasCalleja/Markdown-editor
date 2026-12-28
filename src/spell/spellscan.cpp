@@ -33,14 +33,21 @@ bool isUnsegmentedScript(char32_t c)
         || (c >= 0x4E00 && c <= 0x9FFF)     // ideogramas, bloque principal
         || (c >= 0xAC00 && c <= 0xD7AF)     // sílabas hangul
         || (c >= 0xF900 && c <= 0xFAFF)     // ideogramas de compatibilidad
-        || (c >= 0xFF00 && c <= 0xFFEF);    // formas de ancho completo
-    // Los ideogramas de los planos altos (extensión B en adelante) no hacen falta
-    // aquí: llegan como pareja de suplentes, y un suplente suelto no es «letra»
-    // para Qt, así que ya no entra en ninguna palabra.
+        || (c >= 0xFF00 && c <= 0xFFEF)     // formas de ancho completo
+        || (c >= 0x20000 && c <= 0x3FFFF);  // ideogramas, extensión B en adelante
 }
-bool isWordChar(QChar c)
+// El carácter que empieza en `i`, entero: los de fuera del plano básico ocupan dos.
+char32_t charAt(const QString &text, int i)
 {
-    return (c.isLetterOrNumber() || isApostrophe(c)) && !isUnsegmentedScript(c.unicode());
+    const QChar c = text.at(i);
+    if (c.isHighSurrogate() && i + 1 < text.size() && text.at(i + 1).isLowSurrogate())
+        return QChar::surrogateToUcs4(c, text.at(i + 1));
+    return c.unicode();
+}
+bool isWordChar(char32_t c)
+{
+    return (QChar::isLetterOrNumber(c) || (c < 0x10000 && isApostrophe(QChar(char16_t(c)))))
+        && !isUnsegmentedScript(c);
 }
 }  // namespace
 
@@ -50,24 +57,27 @@ QList<Word> tokenize(const QString &text)
     const int n = text.size();
     int i = 0;
     while (i < n) {
-        if (!isWordChar(text.at(i))) {
-            ++i;
+        if (const char32_t c = charAt(text, i); !isWordChar(c)) {
+            i += QChar::requiresSurrogates(c) ? 2 : 1;
             continue;
         }
         const int start = i;
         bool hasDigit = false;
         bool hasLetter = false;
-        while (i < n && isWordChar(text.at(i))) {
-            const QChar c = text.at(i);
-            if (c.isNumber())
+        bool hasSymbolLetter = false;
+        while (i < n && isWordChar(charAt(text, i))) {
+            const char32_t c = charAt(text, i);
+            if (QChar::requiresSurrogates(c))
+                hasSymbolLetter = true;
+            else if (QChar::isNumber(c))
                 hasDigit = true;
-            else if (c.isLetter())
+            else if (QChar::isLetter(c))
                 hasLetter = true;
-            ++i;
+            i += QChar::requiresSurrogates(c) ? 2 : 1;
         }
-        // Tokens con dígitos (h2o, v1) o sin letras (solo apóstrofos) no son
-        // palabras de un idioma natural.
-        if (hasDigit || !hasLetter)
+        // Tokens con dígitos (h2o, v1), con letras matemáticas (𝒞, 𝔸) o sin letras (solo
+        // apóstrofos) no son palabras de un idioma natural.
+        if (hasDigit || hasSymbolLetter || !hasLetter)
             continue;
         int ws = start;
         int we = i;

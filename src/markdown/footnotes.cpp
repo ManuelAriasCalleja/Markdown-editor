@@ -10,6 +10,7 @@
 #include <QTextDocument>
 
 #include "mathblocks.h"
+#include "sentinels.h"
 
 namespace {
 
@@ -21,9 +22,8 @@ const QRegularExpression &tokenRe()
     return re;
 }
 
-// Centinela que sustituye temporalmente al `:` de una definición durante la
-// carga (PUA; distinto de los de math en F8FD..F8FF).
-constexpr QChar kColonSentinel(0xF8FB);
+// Sustituye temporalmente al `:` de una definición durante la carga.
+constexpr QChar kColonSentinel = mdsentinel::kFootnoteColon;
 
 }  // namespace
 

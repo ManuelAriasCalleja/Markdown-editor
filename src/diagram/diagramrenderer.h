@@ -6,8 +6,13 @@
 #include <QObject>
 #include <QSet>
 #include <QString>
+#include <QStringList>
+
+#include <functional>
 
 #include "diagram.h"
+
+class QProcess;
 
 /// \file
 /// \brief Render asíncrono de diagramas Mermaid/PlantUML ejecutando la herramienta externa.
@@ -39,6 +44,9 @@ public:
     /// vuelo, no duplica el proceso. Sin herramienta, emite `failed`.
     void render(mddiagram::Kind kind, const QString &source);
 
+    /// Lo que se espera a la herramienta antes de darla por colgada (un minuto).
+    void setTimeout(int ms) { m_timeout = ms; }
+
 signals:
     /// Emitida con la imagen lista cuando el render termina con éxito (o desde caché).
     void rendered(mddiagram::Kind kind, const QString &source, const QImage &image);
@@ -46,10 +54,16 @@ signals:
     void failed(mddiagram::Kind kind, const QString &source, const QString &error);
 
 private:
+    // Ejecuta la herramienta con `input` por la entrada estándar; `result` saca la imagen del
+    // proceso terminado.
+    void run(mddiagram::Kind kind, const QString &key, const QString &source,
+             const QStringList &arguments, const QByteArray &input,
+             const std::function<QImage(QProcess *)> &result);
     void startPlantUml(const QString &key, const QString &source);
     void startMermaid(const QString &key, const QString &source);
 
     QHash<QString, QImage> m_cache;  // clave: hash de (kind, source)
+    int m_timeout = 60000;
     QSet<QString> m_inFlight;        // peticiones en curso (evita duplicar procesos)
 };
 

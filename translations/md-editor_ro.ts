@@ -53,22 +53,22 @@
         <translation type="vanished">Nu s-a putut previzualiza diagrama %1: %2</translation>
     </message>
     <message>
-        <location filename="../src/diagram/diagramcontroller.cpp" line="130"/>
+        <location filename="../src/diagram/diagramcontroller.cpp" line="136"/>
         <source>%1 no está instalado, así que este diagrama no se puede previsualizar. Instálalo con «%2» (necesita Node.js) o desactiva «Ver → Previsualizar diagramas».</source>
         <translation>%1 nu este instalat, așa că această diagramă nu poate fi previzualizată. Instalează-l cu „%2” (necesită Node.js) sau dezactivează „Vizualizare → Previzualizează diagramele”.</translation>
     </message>
     <message>
-        <location filename="../src/diagram/diagramcontroller.cpp" line="133"/>
+        <location filename="../src/diagram/diagramcontroller.cpp" line="139"/>
         <source>%1 no está instalado, así que este diagrama no se puede previsualizar. Instálalo con «%2» o desactiva «Ver → Previsualizar diagramas».</source>
         <translation>%1 nu este instalat, așa că această diagramă nu poate fi previzualizată. Instalează-l cu „%2” sau dezactivează „Vizualizare → Previzualizează diagramele”.</translation>
     </message>
     <message>
-        <location filename="../src/diagram/diagramcontroller.cpp" line="262"/>
+        <location filename="../src/diagram/diagramcontroller.cpp" line="286"/>
         <source>No se pudo previsualizar el diagrama %1: revisa su sintaxis.</source>
         <translation>Nu s-a putut previzualiza diagrama %1: verifică-i sintaxa.</translation>
     </message>
     <message>
-        <location filename="../src/diagram/diagramcontroller.cpp" line="264"/>
+        <location filename="../src/diagram/diagramcontroller.cpp" line="288"/>
         <source>No se pudo previsualizar el diagrama %1: revisa su sintaxis (%2).</source>
         <translation>Nu s-a putut previzualiza diagrama %1: verifică-i sintaxa (%2).</translation>
     </message>
@@ -76,17 +76,22 @@
 <context>
     <name>DiagramRenderer</name>
     <message>
-        <location filename="../src/diagram/diagramrenderer.cpp" line="74"/>
+        <location filename="../src/diagram/diagramrenderer.cpp" line="75"/>
         <source>herramienta no encontrada</source>
         <translation>unealtă negăsită</translation>
     </message>
     <message>
-        <location filename="../src/diagram/diagramrenderer.cpp" line="132"/>
+        <location filename="../src/diagram/diagramrenderer.cpp" line="121"/>
+        <source>sin respuesta en %1 s</source>
+        <translation>niciun răspuns după %1 s</translation>
+    </message>
+    <message>
+        <location filename="../src/diagram/diagramrenderer.cpp" line="152"/>
         <source>no se pudo crear un directorio temporal</source>
         <translation>nu s-a putut crea un director temporar</translation>
     </message>
     <message>
-        <location filename="../src/diagram/diagramrenderer.cpp" line="141"/>
+        <location filename="../src/diagram/diagramrenderer.cpp" line="151"/>
         <source>no se pudo escribir la fuente</source>
         <translation>nu s-a putut scrie sursa</translation>
     </message>
@@ -112,53 +117,53 @@
 <context>
     <name>EditorStack</name>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="79"/>
-        <location filename="../src/view/splitviewcontroller.cpp" line="204"/>
+        <location filename="../src/editor/editorstack.cpp" line="81"/>
+        <location filename="../src/view/splitviewcontroller.cpp" line="202"/>
         <source>Editor del documento</source>
         <translation>Editor de document</translation>
     </message>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="82"/>
+        <location filename="../src/editor/editorstack.cpp" line="84"/>
         <source>Editor visual: el formato se aplica sobre el texto renderizado, sin ver la sintaxis Markdown.</source>
         <translation>Editor vizual: formatarea se aplică pe textul randat, fără a afișa sintaxa Markdown.</translation>
     </message>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="86"/>
+        <location filename="../src/editor/editorstack.cpp" line="88"/>
         <source>Empieza a escribir. Da formato con la barra o tecleando Markdown.</source>
         <translation>Începe să scrii. Formatează cu bara de instrumente sau tastând Markdown.</translation>
     </message>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="448"/>
+        <location filename="../src/editor/editorstack.cpp" line="465"/>
         <source>Línea %1: %2</source>
         <translation>Linia %1: %2</translation>
     </message>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="559"/>
+        <location filename="../src/editor/editorstack.cpp" line="576"/>
         <source>No se puede comentar: dentro ya hay un comentario o «%1»</source>
         <translation>Nu se poate comenta: selecția conține deja un comentariu sau „%1”</translation>
     </message>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="575"/>
+        <location filename="../src/editor/editorstack.cpp" line="592"/>
         <source>Antes hay que corregir el error. %1</source>
         <translation>Mai întâi trebuie corectată eroarea. %1</translation>
     </message>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="587"/>
+        <location filename="../src/editor/editorstack.cpp" line="604"/>
         <source>No se le puede dar formato: tiene demasiados niveles</source>
         <translation>Nu se poate formata: are prea multe niveluri</translation>
     </message>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="591"/>
+        <location filename="../src/editor/editorstack.cpp" line="608"/>
         <source>No hay nada que cambiar</source>
         <translation>Nu este nimic de schimbat</translation>
     </message>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="617"/>
+        <location filename="../src/editor/editorstack.cpp" line="634"/>
         <source>No se pudo abrir el navegador.</source>
         <translation>Browserul nu a putut fi deschis.</translation>
     </message>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="1087"/>
+        <location filename="../src/editor/editorstack.cpp" line="1197"/>
         <source>Fórmula: %1</source>
         <translation>Formulă: %1</translation>
     </message>
@@ -166,94 +171,94 @@
 <context>
     <name>FindReplaceBar</name>
     <message>
-        <location filename="../src/widgets/findreplacebar.cpp" line="38"/>
-        <location filename="../src/widgets/findreplacebar.cpp" line="51"/>
+        <location filename="../src/widgets/findreplacebar.cpp" line="42"/>
+        <location filename="../src/widgets/findreplacebar.cpp" line="60"/>
         <source>Buscar</source>
         <translation>Caută</translation>
     </message>
     <message>
-        <location filename="../src/widgets/findreplacebar.cpp" line="48"/>
+        <location filename="../src/widgets/findreplacebar.cpp" line="57"/>
         <source>Buscar: </source>
         <translation>Caută: </translation>
     </message>
     <message>
-        <location filename="../src/widgets/findreplacebar.cpp" line="55"/>
+        <location filename="../src/widgets/findreplacebar.cpp" line="64"/>
         <source>◀ Anterior</source>
         <translation>◀ Anterior</translation>
     </message>
     <message>
-        <location filename="../src/widgets/findreplacebar.cpp" line="57"/>
+        <location filename="../src/widgets/findreplacebar.cpp" line="66"/>
         <source>Siguiente ▶</source>
         <translation>Următor ▶</translation>
     </message>
     <message>
-        <location filename="../src/widgets/findreplacebar.cpp" line="62"/>
+        <location filename="../src/widgets/findreplacebar.cpp" line="71"/>
         <source>Reemplazar: </source>
         <translation>Înlocuiește: </translation>
     </message>
     <message>
-        <location filename="../src/widgets/findreplacebar.cpp" line="65"/>
-        <location filename="../src/widgets/findreplacebar.cpp" line="69"/>
+        <location filename="../src/widgets/findreplacebar.cpp" line="74"/>
+        <location filename="../src/widgets/findreplacebar.cpp" line="78"/>
         <source>Reemplazar</source>
         <translation>Înlocuiește</translation>
     </message>
     <message>
-        <location filename="../src/widgets/findreplacebar.cpp" line="71"/>
+        <location filename="../src/widgets/findreplacebar.cpp" line="80"/>
         <source>Todo</source>
         <translation>Tot</translation>
     </message>
     <message>
-        <location filename="../src/widgets/findreplacebar.cpp" line="75"/>
+        <location filename="../src/widgets/findreplacebar.cpp" line="84"/>
         <source>May/min</source>
         <translation>Maj/min</translation>
     </message>
     <message>
-        <location filename="../src/widgets/findreplacebar.cpp" line="76"/>
+        <location filename="../src/widgets/findreplacebar.cpp" line="85"/>
         <source>Distinguir mayúsculas y minúsculas</source>
         <translation>Diferențiază majuscule și minuscule</translation>
     </message>
     <message>
-        <location filename="../src/widgets/findreplacebar.cpp" line="79"/>
+        <location filename="../src/widgets/findreplacebar.cpp" line="88"/>
         <source>Palabra completa</source>
         <translation>Cuvânt întreg</translation>
     </message>
     <message>
-        <location filename="../src/widgets/findreplacebar.cpp" line="80"/>
+        <location filename="../src/widgets/findreplacebar.cpp" line="89"/>
         <source>Buscar solo palabras completas</source>
         <translation>Caută doar cuvinte întregi</translation>
     </message>
     <message>
-        <location filename="../src/widgets/findreplacebar.cpp" line="83"/>
+        <location filename="../src/widgets/findreplacebar.cpp" line="92"/>
         <source>Regex</source>
         <translation>Regex</translation>
     </message>
     <message>
-        <location filename="../src/widgets/findreplacebar.cpp" line="84"/>
+        <location filename="../src/widgets/findreplacebar.cpp" line="93"/>
         <source>Usar expresiones regulares</source>
         <translation>Folosește expresii regulate</translation>
     </message>
     <message>
-        <location filename="../src/widgets/findreplacebar.cpp" line="89"/>
+        <location filename="../src/widgets/findreplacebar.cpp" line="98"/>
         <source>Coincidencias</source>
         <translation>Potriviri</translation>
     </message>
     <message>
-        <location filename="../src/widgets/findreplacebar.cpp" line="92"/>
+        <location filename="../src/widgets/findreplacebar.cpp" line="101"/>
         <source>✕</source>
         <translation>✕</translation>
     </message>
     <message>
-        <location filename="../src/widgets/findreplacebar.cpp" line="175"/>
+        <location filename="../src/widgets/findreplacebar.cpp" line="270"/>
         <source>Sin coincidencias</source>
         <translation>Nicio potrivire</translation>
     </message>
     <message>
-        <location filename="../src/widgets/findreplacebar.cpp" line="180"/>
+        <location filename="../src/widgets/findreplacebar.cpp" line="275"/>
         <source>%1 de %2</source>
         <translation>%1 din %2</translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/widgets/findreplacebar.cpp" line="181"/>
+        <location filename="../src/widgets/findreplacebar.cpp" line="276"/>
         <source>%n coincidencia(s)</source>
         <translation>
             <numerusform>%n potrivire</numerusform>
@@ -262,18 +267,18 @@
         </translation>
     </message>
     <message>
-        <location filename="../src/widgets/findreplacebar.cpp" line="194"/>
+        <location filename="../src/widgets/findreplacebar.cpp" line="290"/>
         <source>Expresión regular no válida: %1</source>
         <translation>Expresie regulată nevalidă: %1</translation>
     </message>
     <message>
-        <location filename="../src/widgets/findreplacebar.cpp" line="242"/>
+        <location filename="../src/widgets/findreplacebar.cpp" line="309"/>
         <source>No se encontró: %1</source>
         <translation>Nu s-a găsit: %1</translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/widgets/findreplacebar.cpp" line="305"/>
-        <location filename="../src/widgets/findreplacebar.cpp" line="330"/>
+        <location filename="../src/widgets/findreplacebar.cpp" line="369"/>
+        <location filename="../src/widgets/findreplacebar.cpp" line="396"/>
         <source>%n reemplazo(s)</source>
         <translation>
             <numerusform>%n înlocuire</numerusform>
@@ -417,7 +422,7 @@
 <context>
     <name>MainWindow</name>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="325"/>
+        <location filename="../src/app/mainwindow.cpp" line="332"/>
         <source>Editor Markdown WYSIWYG — escribe y da formato con la barra superior</source>
         <translation>Editor Markdown WYSIWYG — scrie și formatează cu bara de sus</translation>
     </message>
@@ -939,9 +944,9 @@
     </message>
     <message>
         <location filename="../src/app/mainwindowmenus.cpp" line="641"/>
-        <location filename="../src/editor/insertcontroller.cpp" line="189"/>
-        <location filename="../src/editor/insertcontroller.cpp" line="206"/>
-        <location filename="../src/editor/insertcontroller.cpp" line="250"/>
+        <location filename="../src/editor/insertcontroller.cpp" line="188"/>
+        <location filename="../src/editor/insertcontroller.cpp" line="205"/>
+        <location filename="../src/editor/insertcontroller.cpp" line="249"/>
         <source>Pegar imagen</source>
         <translation>Lipește imaginea</translation>
     </message>
@@ -1367,57 +1372,57 @@
         <translation>Colorează fundalul editorului în chihlimbar în funcție de oră, mai cald noaptea</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="1126"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="1127"/>
         <source>A&amp;yuda</source>
         <translation>A&amp;jutor</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="1127"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="1128"/>
         <source>&amp;Manual</source>
         <translation>&amp;Manual</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="1131"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="1132"/>
         <source>&amp;Acerca de</source>
         <translation>&amp;Despre</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="457"/>
+        <location filename="../src/app/mainwindow.cpp" line="487"/>
         <source>Acerca de</source>
         <translation>Despre</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="449"/>
+        <location filename="../src/app/mainwindow.cpp" line="479"/>
         <source>Desarrollado por Manuel Arias Calleja</source>
         <translation>Dezvoltat de Manuel Arias Calleja</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="450"/>
+        <location filename="../src/app/mainwindow.cpp" line="480"/>
         <source>Editor WYSIWYG de Markdown en Qt6 + C++17.</source>
         <translation>Editor WYSIWYG Markdown în Qt6 + C++17.</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="1137"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="1138"/>
         <source>Formato</source>
         <translation>Format</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="529"/>
+        <location filename="../src/app/mainwindow.cpp" line="559"/>
         <source>Selección: </source>
         <translation>Selecție: </translation>
     </message>
     <message>
-        <location filename="../src/editor/formatcontroller.cpp" line="256"/>
+        <location filename="../src/editor/formatcontroller.cpp" line="257"/>
         <source>Coloca el cursor dentro de un bloque de código</source>
         <translation>Plasează cursorul într-un bloc de cod</translation>
     </message>
     <message>
-        <location filename="../src/editor/formatcontroller.cpp" line="274"/>
+        <location filename="../src/editor/formatcontroller.cpp" line="275"/>
         <source>Lenguaje del bloque</source>
         <translation>Limbajul blocului</translation>
     </message>
     <message>
-        <location filename="../src/editor/formatcontroller.cpp" line="275"/>
+        <location filename="../src/editor/formatcontroller.cpp" line="276"/>
         <source>Lenguaje (vacío = ninguno):</source>
         <translation>Limbaj (gol = niciunul):</translation>
     </message>
@@ -1432,38 +1437,38 @@
         <translation>URL:</translation>
     </message>
     <message>
-        <location filename="../src/editor/insertcontroller.cpp" line="153"/>
+        <location filename="../src/editor/insertcontroller.cpp" line="152"/>
         <source>imagen</source>
         <translation>imagine</translation>
     </message>
     <message>
-        <location filename="../src/editor/insertcontroller.cpp" line="155"/>
+        <location filename="../src/editor/insertcontroller.cpp" line="154"/>
         <source>Insertar imagen</source>
         <translation>Inserează imagine</translation>
     </message>
     <message>
-        <location filename="../src/editor/insertcontroller.cpp" line="156"/>
-        <location filename="../src/editor/insertcontroller.cpp" line="207"/>
+        <location filename="../src/editor/insertcontroller.cpp" line="155"/>
+        <location filename="../src/editor/insertcontroller.cpp" line="206"/>
         <source>Texto alternativo:</source>
         <translation>Text alternativ:</translation>
     </message>
     <message>
-        <location filename="../src/editor/insertcontroller.cpp" line="157"/>
+        <location filename="../src/editor/insertcontroller.cpp" line="156"/>
         <source>Ruta o URL:</source>
         <translation>Cale sau URL:</translation>
     </message>
     <message>
-        <location filename="../src/editor/insertcontroller.cpp" line="190"/>
+        <location filename="../src/editor/insertcontroller.cpp" line="189"/>
         <source>El portapapeles no contiene ninguna imagen.</source>
         <translation>Clipboardul nu conține nicio imagine.</translation>
     </message>
     <message>
-        <location filename="../src/editor/insertcontroller.cpp" line="238"/>
+        <location filename="../src/editor/insertcontroller.cpp" line="237"/>
         <source>Guardar imagen pegada</source>
         <translation>Salvează imaginea lipită</translation>
     </message>
     <message>
-        <location filename="../src/editor/insertcontroller.cpp" line="240"/>
+        <location filename="../src/editor/insertcontroller.cpp" line="239"/>
         <source>Imagen PNG (*.png)</source>
         <translation>Imagine PNG (*.png)</translation>
     </message>
@@ -1472,18 +1477,18 @@
         <translation type="vanished">Imaginea nu a putut fi salvată în „%1”.</translation>
     </message>
     <message>
-        <location filename="../src/editor/insertcontroller.cpp" line="275"/>
+        <location filename="../src/editor/insertcontroller.cpp" line="274"/>
         <source>No se puede insertar una tabla dentro de otra. Coloca el cursor fuera de la tabla.</source>
         <translation>Nu poți insera un tabel în interiorul altuia. Plasează cursorul în afara tabelului.</translation>
     </message>
     <message>
-        <location filename="../src/editor/insertcontroller.cpp" line="332"/>
+        <location filename="../src/editor/insertcontroller.cpp" line="331"/>
         <source>Insertar índice</source>
         <translation>Inserează cuprins</translation>
     </message>
     <message>
         <location filename="../src/app/mainwindowinput.cpp" line="591"/>
-        <location filename="../src/editor/insertcontroller.cpp" line="333"/>
+        <location filename="../src/editor/insertcontroller.cpp" line="332"/>
         <source>El documento no tiene encabezados.</source>
         <translation>Documentul nu conține titluri.</translation>
     </message>
@@ -1528,99 +1533,99 @@
         <translation>Faceți dublu clic pe formulă pentru a o edita (Ctrl+Shift+F pentru a insera alta).</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="279"/>
+        <location filename="../src/export/exportcontroller.cpp" line="288"/>
         <source>Imprimir</source>
         <translation>Tipărire</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="285"/>
+        <location filename="../src/export/exportcontroller.cpp" line="294"/>
         <source>Documento enviado a la impresora.</source>
         <translation>Document trimis la imprimantă.</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="95"/>
+        <location filename="../src/export/exportcontroller.cpp" line="96"/>
         <source>Idioma del documento</source>
         <translation>Limba documentului</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="96"/>
+        <location filename="../src/export/exportcontroller.cpp" line="97"/>
         <source>Idioma para la exportación:</source>
         <translation>Limba pentru export:</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="202"/>
-        <location filename="../src/export/exportcontroller.cpp" line="227"/>
+        <location filename="../src/export/exportcontroller.cpp" line="199"/>
+        <location filename="../src/export/exportcontroller.cpp" line="240"/>
         <source>No se pudo exportar</source>
         <translation>Exportul a eșuat</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="228"/>
+        <location filename="../src/export/exportcontroller.cpp" line="241"/>
         <source>No se pudo exportar a PDF «%1».</source>
         <translation>Nu s-a putut exporta în PDF „%1”.</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="317"/>
-        <location filename="../src/export/exportcontroller.cpp" line="336"/>
+        <location filename="../src/export/exportcontroller.cpp" line="326"/>
+        <location filename="../src/export/exportcontroller.cpp" line="345"/>
         <source>No hay texto seleccionado.</source>
         <translation>Nu este selectat niciun text.</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="322"/>
+        <location filename="../src/export/exportcontroller.cpp" line="331"/>
         <source>Imprimir selección</source>
         <translation>Tipărește selecția</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="326"/>
+        <location filename="../src/export/exportcontroller.cpp" line="335"/>
         <source>Selección enviada a la impresora.</source>
         <translation>Selecția a fost trimisă la imprimantă.</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="340"/>
+        <location filename="../src/export/exportcontroller.cpp" line="349"/>
         <source>Exportar selección a PDF</source>
         <translation>Exportă selecția în PDF</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="359"/>
+        <location filename="../src/export/exportcontroller.cpp" line="360"/>
         <source>Vista previa de impresión</source>
         <translation>Previzualizare tipărire</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="386"/>
+        <location filename="../src/export/exportcontroller.cpp" line="387"/>
         <source>Copiado como HTML al portapapeles.</source>
         <translation>Copiat ca HTML în clipboard.</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="401"/>
+        <location filename="../src/export/exportcontroller.cpp" line="402"/>
         <source>Copiado como Markdown al portapapeles.</source>
         <translation>Copiat ca Markdown în clipboard.</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="431"/>
+        <location filename="../src/export/exportcontroller.cpp" line="426"/>
         <source>No se pudo exportar a HTML «%1».</source>
         <translation>Nu s-a putut exporta în HTML „%1”.</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="446"/>
+        <location filename="../src/export/exportcontroller.cpp" line="441"/>
         <source>Exportar a ODF</source>
         <translation>Exportă în ODF</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="447"/>
+        <location filename="../src/export/exportcontroller.cpp" line="442"/>
         <source>Documento ODF (*.odt)</source>
         <translation>Document ODF (*.odt)</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="449"/>
+        <location filename="../src/export/exportcontroller.cpp" line="444"/>
         <source>No se pudo exportar a ODF «%1».</source>
         <translation>Nu s-a putut exporta în ODF „%1”.</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="462"/>
+        <location filename="../src/export/exportcontroller.cpp" line="457"/>
         <source>No se pudo exportar a DOCX «%1».</source>
         <translation>Nu s-a putut exporta în DOCX „%1”.</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="475"/>
+        <location filename="../src/export/exportcontroller.cpp" line="470"/>
         <source>No se pudo exportar a EPUB «%1».</source>
         <translation>Nu s-a putut exporta în EPUB „%1”.</translation>
     </message>
@@ -1635,17 +1640,17 @@
 %2</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="450"/>
+        <location filename="../src/export/exportcontroller.cpp" line="445"/>
         <source>Exportado a ODF: %1</source>
         <translation>Exportat în ODF: %1</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="459"/>
+        <location filename="../src/export/exportcontroller.cpp" line="454"/>
         <source>Exportar a DOCX</source>
         <translation>Exportă în DOCX</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="460"/>
+        <location filename="../src/export/exportcontroller.cpp" line="455"/>
         <source>Documento Word (*.docx)</source>
         <translation>Document Word (*.docx)</translation>
     </message>
@@ -1660,17 +1665,17 @@
 %2</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="463"/>
+        <location filename="../src/export/exportcontroller.cpp" line="458"/>
         <source>Exportado a DOCX: %1</source>
         <translation>Exportat în DOCX: %1</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="472"/>
+        <location filename="../src/export/exportcontroller.cpp" line="467"/>
         <source>Exportar a EPUB</source>
         <translation>Exportă în EPUB</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="473"/>
+        <location filename="../src/export/exportcontroller.cpp" line="468"/>
         <source>Libro EPUB (*.epub)</source>
         <translation>Carte EPUB (*.epub)</translation>
     </message>
@@ -1685,58 +1690,58 @@
 %2</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="476"/>
+        <location filename="../src/export/exportcontroller.cpp" line="471"/>
         <source>Exportado a EPUB: %1</source>
         <translation>Exportat în EPUB: %1</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="485"/>
+        <location filename="../src/export/exportcontroller.cpp" line="480"/>
         <source>Exportar a texto plano</source>
         <translation>Exportă în text simplu</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="486"/>
+        <location filename="../src/export/exportcontroller.cpp" line="481"/>
         <source>Texto plano (*.txt)</source>
         <translation>Text simplu (*.txt)</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="488"/>
+        <location filename="../src/export/exportcontroller.cpp" line="483"/>
         <source>No se pudo exportar a texto plano «%1».</source>
         <translation>Nu s-a putut exporta în text simplu „%1”.</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="489"/>
+        <location filename="../src/export/exportcontroller.cpp" line="484"/>
         <source>Exportado a texto plano: %1</source>
         <translation>Exportat în text simplu: %1</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="502"/>
-        <location filename="../src/export/exportcontroller.cpp" line="580"/>
+        <location filename="../src/export/exportcontroller.cpp" line="497"/>
+        <location filename="../src/export/exportcontroller.cpp" line="575"/>
         <source>Exportar a LaTeX</source>
         <translation>Exportă în LaTeX</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="503"/>
+        <location filename="../src/export/exportcontroller.cpp" line="498"/>
         <source>Documento LaTeX (*.tex)</source>
         <translation>Document LaTeX (*.tex)</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="505"/>
+        <location filename="../src/export/exportcontroller.cpp" line="500"/>
         <source>No se pudo exportar a LaTeX «%1».</source>
         <translation>Nu s-a putut exporta în LaTeX „%1”.</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="506"/>
+        <location filename="../src/export/exportcontroller.cpp" line="501"/>
         <source>Exportado a LaTeX: %1</source>
         <translation>Exportat în LaTeX: %1</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="548"/>
+        <location filename="../src/export/exportcontroller.cpp" line="543"/>
         <source>Fuente no disponible</source>
         <translation>Font indisponibil</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="549"/>
+        <location filename="../src/export/exportcontroller.cpp" line="544"/>
         <source>El documento tiene texto en chino, japonés o coreano y en este sistema no hay ninguna fuente instalada que sepa dibujarlo: ese texto NO aparecerá en el resultado (ni siquiera como recuadros vacíos). El resto del documento sale correctamente.
 
 Instala una fuente con esas escrituras —por ejemplo «Noto Sans CJK»— y vuelve a exportar.</source>
@@ -1745,12 +1750,12 @@ Instala una fuente con esas escrituras —por ejemplo «Noto Sans CJK»— y vue
 Instalează un font cu aceste scrieri — de exemplu «Noto Sans CJK» — și exportă din nou.</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="565"/>
+        <location filename="../src/export/exportcontroller.cpp" line="560"/>
         <source>El documento contiene texto en chino, japonés o coreano. El archivo ya incluye la configuración necesaria, pero hay que compilarlo con «xelatex» o «lualatex»: «pdflatex» no puede componer esas escrituras.</source>
         <translation>Documentul conține text în chineză, japoneză sau coreeană. Fișierul include deja configurația necesară, dar trebuie compilat cu „xelatex” sau „lualatex”: „pdflatex” nu poate compune aceste scrieri.</translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/export/exportcontroller.cpp" line="572"/>
+        <location filename="../src/export/exportcontroller.cpp" line="567"/>
         <source>Se ha omitido %n carácter sin equivalente en LaTeX (símbolos o emoji).</source>
         <translation>
             <numerusform>A fost omis %n caracter fără echivalent în LaTeX (simboluri sau emoji).</numerusform>
@@ -1759,27 +1764,27 @@ Instalează un font cu aceste scrieri — de exemplu «Noto Sans CJK» — și e
         </translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="293"/>
+        <location filename="../src/app/mainwindow.cpp" line="300"/>
         <source>Contador de palabras</source>
         <translation>Număr de cuvinte</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="299"/>
+        <location filename="../src/app/mainwindow.cpp" line="306"/>
         <source>Línea y columna</source>
         <translation>Linie și coloană</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="378"/>
+        <location filename="../src/app/mainwindow.cpp" line="385"/>
         <source>El archivo se eliminó o movió en disco.</source>
         <translation>Fișierul a fost șters sau mutat pe disc.</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="448"/>
+        <location filename="../src/app/mainwindow.cpp" line="478"/>
         <source>Versión %1</source>
         <translation>Versiunea %1</translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/app/mainwindow.cpp" line="594"/>
+        <location filename="../src/app/mainwindow.cpp" line="624"/>
         <source>~%n min</source>
         <translation>
             <numerusform>~%n min</numerusform>
@@ -1788,12 +1793,12 @@ Instalează un font cu aceste scrieri — de exemplu «Noto Sans CJK» — și e
         </translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="539"/>
+        <location filename="../src/app/mainwindow.cpp" line="569"/>
         <source>Ln %1, Col %2</source>
         <translation>Lin %1, Col %2</translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/app/mainwindow.cpp" line="520"/>
+        <location filename="../src/app/mainwindow.cpp" line="550"/>
         <source>%1 palabra(s)</source>
         <translation>
             <numerusform>%1 cuvânt</numerusform>
@@ -1802,7 +1807,7 @@ Instalează un font cu aceste scrieri — de exemplu «Noto Sans CJK» — și e
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/app/mainwindow.cpp" line="522"/>
+        <location filename="../src/app/mainwindow.cpp" line="552"/>
         <source>%1 carácter(es)</source>
         <translation>
             <numerusform>%1 caracter</numerusform>
@@ -1811,77 +1816,77 @@ Instalează un font cu aceste scrieri — de exemplu «Noto Sans CJK» — și e
         </translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="559"/>
+        <location filename="../src/app/mainwindow.cpp" line="589"/>
         <source>%1. Pulsa para ir ahí.</source>
         <translation>%1. Clic pentru a merge acolo.</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="571"/>
+        <location filename="../src/app/mainwindow.cpp" line="601"/>
         <source>Estadísticas del documento</source>
         <translation>Statisticile documentului</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="573"/>
+        <location filename="../src/app/mainwindow.cpp" line="603"/>
         <source>Palabras:</source>
         <translation>Cuvinte:</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="574"/>
+        <location filename="../src/app/mainwindow.cpp" line="604"/>
         <source>Caracteres:</source>
         <translation>Caractere:</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="575"/>
+        <location filename="../src/app/mainwindow.cpp" line="605"/>
         <source>Caracteres (sin espacios):</source>
         <translation>Caractere (fără spații):</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="577"/>
+        <location filename="../src/app/mainwindow.cpp" line="607"/>
         <source>Párrafos:</source>
         <translation>Paragrafe:</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="578"/>
+        <location filename="../src/app/mainwindow.cpp" line="608"/>
         <source>Frases:</source>
         <translation>Propoziții:</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="579"/>
+        <location filename="../src/app/mainwindow.cpp" line="609"/>
         <source>Tiempo de lectura:</source>
         <translation>Timp de citire:</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="603"/>
+        <location filename="../src/app/mainwindow.cpp" line="633"/>
         <source>~%1 h</source>
         <translation>~%1 h</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="604"/>
+        <location filename="../src/app/mainwindow.cpp" line="634"/>
         <source>~%1 h %2 min</source>
         <translation>~%1 h %2 min</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="803"/>
+        <location filename="../src/app/mainwindow.cpp" line="833"/>
         <source>Copiar nombre del archivo</source>
         <translation>Copiază numele fișierului</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="804"/>
+        <location filename="../src/app/mainwindow.cpp" line="834"/>
         <source>Copiar ruta completa</source>
         <translation>Copiază calea completă</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="812"/>
+        <location filename="../src/app/mainwindow.cpp" line="842"/>
         <source>Abrir en una nueva ventana</source>
         <translation>Deschide într-o fereastră nouă</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="856"/>
+        <location filename="../src/app/mainwindow.cpp" line="886"/>
         <source>No se pudo abrir una nueva ventana.</source>
         <translation>Nu s-a putut deschide o fereastră nouă.</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="912"/>
+        <location filename="../src/app/mainwindow.cpp" line="942"/>
         <source>Abrir</source>
         <translation>Deschide</translation>
     </message>
@@ -1890,52 +1895,52 @@ Instalează un font cu aceste scrieri — de exemplu «Noto Sans CJK» — și e
         <translation type="vanished">Fișiere Markdown (*.md *.markdown *.txt);;Toate fișierele (*)</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="921"/>
+        <location filename="../src/app/mainwindow.cpp" line="951"/>
         <source>Importar HTML</source>
         <translation>Importă HTML</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="922"/>
+        <location filename="../src/app/mainwindow.cpp" line="952"/>
         <source>Páginas HTML (*.html *.htm);;Todos los archivos (*)</source>
         <translation>Pagini HTML (*.html *.htm);;Toate fișierele (*)</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="928"/>
-        <location filename="../src/app/mainwindow.cpp" line="952"/>
-        <location filename="../src/app/mainwindow.cpp" line="959"/>
-        <location filename="../src/app/mainwindow.cpp" line="1019"/>
-        <location filename="../src/app/mainwindow.cpp" line="1044"/>
+        <location filename="../src/app/mainwindow.cpp" line="958"/>
+        <location filename="../src/app/mainwindow.cpp" line="982"/>
+        <location filename="../src/app/mainwindow.cpp" line="989"/>
+        <location filename="../src/app/mainwindow.cpp" line="1049"/>
+        <location filename="../src/app/mainwindow.cpp" line="1074"/>
         <source>No se pudo importar</source>
         <translation>Importul a eșuat</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="929"/>
-        <location filename="../src/app/mainwindow.cpp" line="953"/>
+        <location filename="../src/app/mainwindow.cpp" line="959"/>
+        <location filename="../src/app/mainwindow.cpp" line="983"/>
         <source>No se pudo leer «%1».</source>
         <translation>Nu s-a putut citi „%1”.</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="960"/>
+        <location filename="../src/app/mainwindow.cpp" line="990"/>
         <source>No se pudo sacar texto de «%1».</source>
         <translation>Nu s-a putut extrage text din „%1”.</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="965"/>
+        <location filename="../src/app/mainwindow.cpp" line="995"/>
         <source>Puede que el libro esté protegido con DRM (los comprados en tiendas suelen estarlo), que esté dañado o que no sea realmente un EPUB. Prueba con una copia sin DRM o ábrelo y vuelve a exportarlo desde un programa como Calibre.</source>
         <translation>Cartea poate fi protejată cu DRM (cele cumpărate din magazine de obicei sunt), deteriorată sau să nu fie de fapt un EPUB. Încearcă o copie fără DRM sau deschide-o și export-o din nou dintr-un program precum Calibre.</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="980"/>
+        <location filename="../src/app/mainwindow.cpp" line="1010"/>
         <source>Falta Pandoc</source>
         <translation>Lipsește Pandoc</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="981"/>
+        <location filename="../src/app/mainwindow.cpp" line="1011"/>
         <source>Para importar DOCX, ODT, RTF, LaTeX y otros formatos hace falta Pandoc, un programa aparte que no está instalado.</source>
         <translation>Pentru a importa DOCX, ODT, RTF, LaTeX și alte formate este nevoie de Pandoc, un program separat care nu este instalat.</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="985"/>
+        <location filename="../src/app/mainwindow.cpp" line="1015"/>
         <source>Instálalo con:
 
     %1
@@ -1948,12 +1953,12 @@ o descárgalo de https://pandoc.org/installing.html. No hace falta reiniciar md-
 sau descarcă-l de la https://pandoc.org/installing.html. Nu trebuie să repornești md-editor: importă din nou.</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="1020"/>
+        <location filename="../src/app/mainwindow.cpp" line="1050"/>
         <source>Pandoc no pudo convertir «%1».</source>
         <translation>Pandoc nu a putut converti „%1”.</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="1023"/>
+        <location filename="../src/app/mainwindow.cpp" line="1053"/>
         <source>La conversión tardó más de 30 segundos y se canceló. Si el documento es muy grande, conviértelo desde una terminal, sin límite de tiempo:
 
     pandoc &quot;%1&quot; -t gfm -o documento.md</source>
@@ -1962,22 +1967,22 @@ sau descarcă-l de la https://pandoc.org/installing.html. Nu trebuie să reporne
     pandoc &quot;%1&quot; -t gfm -o document.md</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="1027"/>
+        <location filename="../src/app/mainwindow.cpp" line="1057"/>
         <source>Puede que el archivo esté dañado, protegido con contraseña, o que su extensión no corresponda a su formato real. Prueba a abrirlo con su programa original y guardarlo de nuevo.</source>
         <translation>Fișierul poate fi deteriorat sau protejat cu parolă, ori extensia lui nu corespunde formatului real. Încearcă să-l deschizi în programul original și să-l salvezi din nou.</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="1031"/>
+        <location filename="../src/app/mainwindow.cpp" line="1061"/>
         <source>Motivo que da Pandoc: %1</source>
         <translation>Motivul indicat de Pandoc: %1</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="1045"/>
+        <location filename="../src/app/mainwindow.cpp" line="1075"/>
         <source>«%1» no contiene texto que importar.</source>
         <translation>„%1” nu conține text de importat.</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="1048"/>
+        <location filename="../src/app/mainwindow.cpp" line="1078"/>
         <source>Pandoc lo leyó sin errores, pero el resultado está vacío. Suele pasar con documentos que solo tienen imágenes (por ejemplo, páginas escaneadas), cuyo texto no se puede extraer.</source>
         <translation>Pandoc l-a citit fără erori, dar rezultatul este gol. Se întâmplă de obicei cu documente care conțin doar imagini (de exemplu, pagini scanate), al căror text nu poate fi extras.</translation>
     </message>
@@ -1988,12 +1993,12 @@ sau descarcă-l de la https://pandoc.org/installing.html. Nu trebuie să reporne
 %1</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="945"/>
+        <location filename="../src/app/mainwindow.cpp" line="975"/>
         <source>Importar EPUB</source>
         <translation>Importă EPUB</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="946"/>
+        <location filename="../src/app/mainwindow.cpp" line="976"/>
         <source>Libros EPUB (*.epub);;Todos los archivos (*)</source>
         <translation>Cărți EPUB (*.epub);;Toate fișierele (*)</translation>
     </message>
@@ -2014,13 +2019,13 @@ sau descarcă-l de la https://pandoc.org/installing.html. Nu trebuie să reporne
 %1</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="995"/>
+        <location filename="../src/app/mainwindow.cpp" line="1025"/>
         <source>Importar con Pandoc</source>
         <translation>Importă cu Pandoc</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="913"/>
-        <location filename="../src/app/mainwindow.cpp" line="996"/>
+        <location filename="../src/app/mainwindow.cpp" line="943"/>
+        <location filename="../src/app/mainwindow.cpp" line="1026"/>
         <source>Documentos compatibles (%1);;Todos los archivos (*)</source>
         <translation>Documente acceptate (%1);;Toate fișierele (*)</translation>
     </message>
@@ -2033,12 +2038,12 @@ sau descarcă-l de la https://pandoc.org/installing.html. Nu trebuie să reporne
         <translation type="vanished">Fișierul nu a produs niciun conținut.</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="1061"/>
+        <location filename="../src/app/mainwindow.cpp" line="1091"/>
         <source>Imágenes extraídas a: %1</source>
         <translation>Imagini extrase în: %1</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="1161"/>
+        <location filename="../src/app/mainwindow.cpp" line="1191"/>
         <source>No hay pestañas cerradas para reabrir.</source>
         <translation>Nu există file închise de redeschis.</translation>
     </message>
@@ -2210,12 +2215,12 @@ Cum se rezolvă:
         <translation>Nota [^%1] nu are definiție</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowsession.cpp" line="150"/>
+        <location filename="../src/app/mainwindowsession.cpp" line="151"/>
         <source>Recuperar documentos</source>
         <translation>Recuperează documentele</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowsession.cpp" line="151"/>
+        <location filename="../src/app/mainwindowsession.cpp" line="152"/>
         <source>Se encontraron documentos con cambios sin guardar de una sesión anterior:
 %1
 
@@ -2226,42 +2231,42 @@ Cum se rezolvă:
 Vrei să le recuperezi?</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowsession.cpp" line="241"/>
+        <location filename="../src/app/mainwindowsession.cpp" line="250"/>
         <source>El archivo cambió en disco: recargado.</source>
         <translation>Fișierul s-a schimbat pe disc: reîncărcat.</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowsession.cpp" line="248"/>
+        <location filename="../src/app/mainwindowsession.cpp" line="257"/>
         <source>Archivo modificado en disco</source>
         <translation>Fișier modificat pe disc</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowsession.cpp" line="249"/>
+        <location filename="../src/app/mainwindowsession.cpp" line="258"/>
         <source>«%1» ha cambiado en disco y tienes cambios sin guardar.</source>
         <translation>„%1” s-a schimbat pe disc și ai modificări nesalvate.</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowsession.cpp" line="252"/>
+        <location filename="../src/app/mainwindowsession.cpp" line="261"/>
         <source>¿Recargar la versión del disco (perderás tus cambios) o conservar los tuyos?</source>
         <translation>Reîncărcați versiunea de pe disc (veți pierde modificările) sau le păstrați pe ale dvs.?</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowsession.cpp" line="253"/>
+        <location filename="../src/app/mainwindowsession.cpp" line="262"/>
         <source>Recargar</source>
         <translation>Reîncarcă</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowsession.cpp" line="255"/>
+        <location filename="../src/app/mainwindowsession.cpp" line="264"/>
         <source>Conservar los míos</source>
         <translation>Păstrează-le pe ale mele</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowsession.cpp" line="286"/>
+        <location filename="../src/app/mainwindowsession.cpp" line="295"/>
         <source>No se pudo recargar</source>
         <translation>Reîncărcarea a eșuat</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowsession.cpp" line="287"/>
+        <location filename="../src/app/mainwindowsession.cpp" line="296"/>
         <source>No se pudo recargar «%1» desde el disco.</source>
         <translation>Nu s-a putut reîncărca „%1” de pe disc.</translation>
     </message>
@@ -2276,70 +2281,69 @@ Vrei să le recuperezi?</translation>
 %2</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowsession.cpp" line="321"/>
+        <location filename="../src/app/mainwindowsession.cpp" line="330"/>
         <source>Revertir a lo guardado</source>
         <translation>Revino la versiunea salvată</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowsession.cpp" line="322"/>
+        <location filename="../src/app/mainwindowsession.cpp" line="331"/>
         <source>Se descartarán los cambios sin guardar de «%1» y se recargará la versión del disco. ¿Continuar?</source>
         <translation>Modificările nesalvate din „%1” vor fi eliminate și se va reîncărca versiunea de pe disc. Continuați?</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowsession.cpp" line="330"/>
+        <location filename="../src/app/mainwindowsession.cpp" line="339"/>
         <source>Revertido a la versión guardada.</source>
         <translation>S-a revenit la versiunea salvată.</translation>
     </message>
     <message>
-        <location filename="../src/editor/insertcontroller.cpp" line="208"/>
+        <location filename="../src/editor/insertcontroller.cpp" line="207"/>
         <source>imagen pegada</source>
         <translation>imagine lipită</translation>
     </message>
     <message>
-        <location filename="../src/editor/insertcontroller.cpp" line="251"/>
+        <location filename="../src/editor/insertcontroller.cpp" line="250"/>
         <source>No se pudo guardar la imagen pegada en «%1», así que no se ha insertado.</source>
         <translation>Nu s-a putut salva imaginea lipită în „%1”, așa că nu a fost inserată.</translation>
     </message>
     <message>
-        <location filename="../src/editor/insertcontroller.cpp" line="274"/>
-        <location filename="../src/editor/insertcontroller.cpp" line="283"/>
+        <location filename="../src/editor/insertcontroller.cpp" line="273"/>
+        <location filename="../src/editor/insertcontroller.cpp" line="282"/>
         <source>Insertar tabla</source>
         <translation>Inserează tabel</translation>
     </message>
     <message>
-        <location filename="../src/editor/insertcontroller.cpp" line="291"/>
+        <location filename="../src/editor/insertcontroller.cpp" line="290"/>
         <source>Columnas:</source>
         <translation>Coloane:</translation>
     </message>
     <message>
-        <location filename="../src/editor/insertcontroller.cpp" line="292"/>
+        <location filename="../src/editor/insertcontroller.cpp" line="291"/>
         <source>Filas de datos:</source>
         <translation>Rânduri de date:</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="407"/>
+        <location filename="../src/export/exportcontroller.cpp" line="408"/>
         <source>Exportar a PDF</source>
         <translation>Exportă în PDF</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="341"/>
-        <location filename="../src/export/exportcontroller.cpp" line="407"/>
+        <location filename="../src/export/exportcontroller.cpp" line="350"/>
+        <location filename="../src/export/exportcontroller.cpp" line="408"/>
         <source>PDF (*.pdf)</source>
         <translation>PDF (*.pdf)</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="349"/>
-        <location filename="../src/export/exportcontroller.cpp" line="420"/>
+        <location filename="../src/export/exportcontroller.cpp" line="234"/>
         <source>Exportado a PDF: %1</source>
         <translation>Exportat în PDF: %1</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="428"/>
+        <location filename="../src/export/exportcontroller.cpp" line="423"/>
         <source>Exportar a HTML</source>
         <translation>Exportă în HTML</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="429"/>
+        <location filename="../src/export/exportcontroller.cpp" line="424"/>
         <source>HTML (*.html *.htm)</source>
         <translation>HTML (*.html *.htm)</translation>
     </message>
@@ -2358,7 +2362,7 @@ Vrei să le recuperezi?</translation>
 %2</translation>
     </message>
     <message>
-        <location filename="../src/export/exportcontroller.cpp" line="432"/>
+        <location filename="../src/export/exportcontroller.cpp" line="427"/>
         <source>Exportado a HTML: %1</source>
         <translation>Exportat în HTML: %1</translation>
     </message>
@@ -2378,18 +2382,18 @@ Vrei să le recuperezi?</translation>
 %2</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="802"/>
-        <location filename="../src/io/filecontroller.cpp" line="155"/>
+        <location filename="../src/app/mainwindow.cpp" line="832"/>
+        <location filename="../src/io/filecontroller.cpp" line="156"/>
         <source>Abrir carpeta contenedora</source>
         <translation>Deschide folderul documentului</translation>
     </message>
     <message>
-        <location filename="../src/io/filecontroller.cpp" line="156"/>
+        <location filename="../src/io/filecontroller.cpp" line="157"/>
         <source>Guarda el documento primero para abrir su carpeta.</source>
         <translation>Salvează mai întâi documentul pentru a deschide folderul său.</translation>
     </message>
     <message>
-        <location filename="../src/io/filecontroller.cpp" line="197"/>
+        <location filename="../src/io/filecontroller.cpp" line="213"/>
         <source>Guardar como</source>
         <translation>Salvează ca</translation>
     </message>
@@ -2408,66 +2412,78 @@ Vrei să le recuperezi?</translation>
 %2</translation>
     </message>
     <message>
-        <location filename="../src/io/filecontroller.cpp" line="86"/>
-        <location filename="../src/io/filecontroller.cpp" line="236"/>
+        <location filename="../src/io/filecontroller.cpp" line="87"/>
+        <location filename="../src/io/filecontroller.cpp" line="254"/>
         <source>No se pudo abrir</source>
         <translation>Deschiderea a eșuat</translation>
     </message>
     <message>
-        <location filename="../src/io/filecontroller.cpp" line="87"/>
-        <location filename="../src/io/filecontroller.cpp" line="237"/>
+        <location filename="../src/io/filecontroller.cpp" line="88"/>
+        <location filename="../src/io/filecontroller.cpp" line="255"/>
         <source>No se pudo abrir «%1».</source>
         <translation>Nu s-a putut deschide „%1”.</translation>
     </message>
     <message>
-        <location filename="../src/io/filecontroller.cpp" line="100"/>
+        <location filename="../src/io/filecontroller.cpp" line="101"/>
         <source>%1 — convertido a UTF-8: guárdalo para conservar el cambio</source>
         <translation>%1 — convertit în UTF-8: salvează-l pentru a păstra modificarea</translation>
     </message>
     <message>
-        <location filename="../src/io/filecontroller.cpp" line="104"/>
+        <location filename="../src/io/filecontroller.cpp" line="105"/>
         <source>%1 — mezcla finales de línea: se unificarán al guardar</source>
         <translation>%1 — amestecă terminații de linie: vor fi uniformizate la salvare</translation>
     </message>
     <message>
-        <location filename="../src/io/filecontroller.cpp" line="188"/>
+        <location filename="../src/io/filecontroller.cpp" line="174"/>
+        <source>Archivo modificado</source>
+        <translation>Fișier modificat</translation>
+    </message>
+    <message>
+        <location filename="../src/io/filecontroller.cpp" line="175"/>
+        <source>Otro programa ha cambiado «%1» desde que lo abriste. Si guardas, se perderá lo que haya escrito.
+¿Quieres guardar de todos modos?</source>
+        <translation>Alt program a modificat „%1” de când l-ați deschis. Dacă salvați, se va pierde ce a scris acesta.
+Doriți să salvați oricum?</translation>
+    </message>
+    <message>
+        <location filename="../src/io/filecontroller.cpp" line="204"/>
         <source>Todos los archivos (*)</source>
         <translation>Toate fișierele (*)</translation>
     </message>
     <message>
-        <location filename="../src/io/filecontroller.cpp" line="222"/>
+        <location filename="../src/io/filecontroller.cpp" line="240"/>
         <source>No se pudo guardar</source>
         <translation>Salvarea a eșuat</translation>
     </message>
     <message>
-        <location filename="../src/io/filecontroller.cpp" line="223"/>
+        <location filename="../src/io/filecontroller.cpp" line="241"/>
         <source>No se pudo guardar «%1». Tus cambios siguen en el editor: no cierres el documento hasta guardarlo.</source>
         <translation>Nu s-a putut salva „%1”. Modificările tale sunt încă în editor: nu închide documentul până nu îl salvezi.</translation>
     </message>
     <message>
-        <location filename="../src/io/filecontroller.cpp" line="239"/>
+        <location filename="../src/io/filecontroller.cpp" line="257"/>
         <source>Guardado: %1</source>
         <translation>Salvat: %1</translation>
     </message>
     <message>
-        <location filename="../src/io/filecontroller.cpp" line="250"/>
+        <location filename="../src/io/filecontroller.cpp" line="268"/>
         <source>md-editor</source>
         <translation>md-editor</translation>
     </message>
     <message>
-        <location filename="../src/io/filecontroller.cpp" line="251"/>
+        <location filename="../src/io/filecontroller.cpp" line="269"/>
         <source>El documento tiene cambios sin guardar.
 ¿Quieres guardarlos?</source>
         <translation>Documentul are modificări nesalvate.
 Doriți să le salvați?</translation>
     </message>
     <message>
-        <location filename="../src/io/filecontroller.cpp" line="348"/>
+        <location filename="../src/io/filecontroller.cpp" line="366"/>
         <source>Documento recuperado de la sesión anterior</source>
         <translation>Document recuperat din sesiunea anterioară</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowsession.cpp" line="146"/>
+        <location filename="../src/app/mainwindowsession.cpp" line="147"/>
         <source>(sin título)</source>
         <translation>(fără titlu)</translation>
     </message>
@@ -2486,26 +2502,26 @@ Doriți să le salvați?</translation>
 Dorești să îl recuperezi?</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowsession.cpp" line="154"/>
+        <location filename="../src/app/mainwindowsession.cpp" line="155"/>
         <source>Recuperar</source>
         <translation>Recuperează</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowsession.cpp" line="155"/>
+        <location filename="../src/app/mainwindowsession.cpp" line="156"/>
         <source>Descartar</source>
         <translation>Renunță</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="676"/>
-        <location filename="../src/app/mainwindow.cpp" line="759"/>
-        <location filename="../src/app/mainwindow.cpp" line="1175"/>
-        <location filename="../src/app/mainwindowsession.cpp" line="226"/>
+        <location filename="../src/app/mainwindow.cpp" line="706"/>
+        <location filename="../src/app/mainwindow.cpp" line="789"/>
+        <location filename="../src/app/mainwindow.cpp" line="1205"/>
+        <location filename="../src/app/mainwindowsession.cpp" line="227"/>
         <source>Sin título</source>
         <translation>Fără titlu</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindow.cpp" line="758"/>
-        <location filename="../src/app/mainwindowsession.cpp" line="228"/>
+        <location filename="../src/app/mainwindow.cpp" line="788"/>
+        <location filename="../src/app/mainwindowsession.cpp" line="229"/>
         <source>%1[*] — md-editor</source>
         <translation>%1[*] — md-editor</translation>
     </message>
@@ -2560,7 +2576,7 @@ Dorești să îl recuperezi?</translation>
         <translation>Limbă</translation>
     </message>
     <message>
-        <location filename="../src/io/filecontroller.cpp" line="97"/>
+        <location filename="../src/io/filecontroller.cpp" line="98"/>
         <source>%1 — front matter conservado</source>
         <translation>%1 — front matter păstrat</translation>
     </message>
@@ -3401,57 +3417,57 @@ Acesta este un editor Markdown **vizual**: scrii și formatezi pe textul deja ra
         <translation>Configurare (%1)</translation>
     </message>
     <message>
-        <location filename="../src/io/legacytext.cpp" line="81"/>
+        <location filename="../src/io/legacytext.cpp" line="107"/>
         <source>Europa occidental (Windows-1252, Latin-1)</source>
         <translation>Europa de Vest (Windows-1252, Latin-1)</translation>
     </message>
     <message>
-        <location filename="../src/io/legacytext.cpp" line="82"/>
+        <location filename="../src/io/legacytext.cpp" line="108"/>
         <source>Europa occidental con euro (ISO-8859-15)</source>
         <translation>Europa de Vest cu euro (ISO-8859-15)</translation>
     </message>
     <message>
-        <location filename="../src/io/legacytext.cpp" line="83"/>
+        <location filename="../src/io/legacytext.cpp" line="109"/>
         <source>Europa occidental, MS-DOS (CP850)</source>
         <translation>Europa de Vest, MS-DOS (CP850)</translation>
     </message>
     <message>
-        <location filename="../src/io/legacytext.cpp" line="85"/>
+        <location filename="../src/io/legacytext.cpp" line="111"/>
         <source>Europa central y oriental (Windows-1250)</source>
         <translation>Europa Centrală și de Est (Windows-1250)</translation>
     </message>
     <message>
-        <location filename="../src/io/legacytext.cpp" line="87"/>
+        <location filename="../src/io/legacytext.cpp" line="113"/>
         <source>Europa central y oriental (ISO-8859-2)</source>
         <translation>Europa Centrală și de Est (ISO-8859-2)</translation>
     </message>
     <message>
-        <location filename="../src/io/legacytext.cpp" line="89"/>
+        <location filename="../src/io/legacytext.cpp" line="115"/>
         <source>Cirílico (Windows-1251)</source>
         <translation>Chirilic (Windows-1251)</translation>
     </message>
     <message>
-        <location filename="../src/io/legacytext.cpp" line="91"/>
+        <location filename="../src/io/legacytext.cpp" line="117"/>
         <source>Chino simplificado (GB18030)</source>
         <translation>Chineză simplificată (GB18030)</translation>
     </message>
     <message>
-        <location filename="../src/io/legacytext.cpp" line="92"/>
+        <location filename="../src/io/legacytext.cpp" line="118"/>
         <source>Chino tradicional (Big5)</source>
         <translation>Chineză tradițională (Big5)</translation>
     </message>
     <message>
-        <location filename="../src/io/legacytext.cpp" line="93"/>
+        <location filename="../src/io/legacytext.cpp" line="119"/>
         <source>Japonés (Shift_JIS)</source>
         <translation>Japoneză (Shift_JIS)</translation>
     </message>
     <message>
-        <location filename="../src/io/legacytext.cpp" line="94"/>
+        <location filename="../src/io/legacytext.cpp" line="120"/>
         <source>Coreano (EUC-KR)</source>
         <translation>Coreeană (EUC-KR)</translation>
     </message>
     <message>
-        <location filename="../src/io/legacytext.cpp" line="195"/>
+        <location filename="../src/io/legacytext.cpp" line="239"/>
         <source>Unicode de 16 o 32 bits (UTF-16, UTF-32)</source>
         <translation>Unicode pe 16 sau 32 de biți (UTF-16, UTF-32)</translation>
     </message>
@@ -3531,6 +3547,18 @@ Acesta este un editor Markdown **vizual**: scrii și formatezi pe textul deja ra
         <location filename="../src/io/datacheck.cpp" line="230"/>
         <source>%1 (etiqueta abierta: &lt;%2&gt;, línea %3)</source>
         <translation>%1 (etichetă deschisă: &lt;%2&gt;, linia %3)</translation>
+    </message>
+    <message>
+        <location filename="../src/io/savepath.cpp" line="18"/>
+        <source>El archivo ya existe</source>
+        <translation>Fișierul există deja</translation>
+    </message>
+    <message>
+        <location filename="../src/io/savepath.cpp" line="19"/>
+        <source>«%1» ya existe.
+¿Quieres reemplazarlo?</source>
+        <translation>„%1” există deja.
+Doriți să îl înlocuiți?</translation>
     </message>
 </context>
 <context>
@@ -3704,8 +3732,8 @@ Acesta este un editor Markdown **vizual**: scrii și formatezi pe textul deja ra
 <context>
     <name>SplitViewController</name>
     <message>
-        <location filename="../src/view/splitviewcontroller.cpp" line="39"/>
-        <location filename="../src/view/splitviewcontroller.cpp" line="206"/>
+        <location filename="../src/view/splitviewcontroller.cpp" line="37"/>
+        <location filename="../src/view/splitviewcontroller.cpp" line="204"/>
         <source>Código fuente Markdown</source>
         <translation>Sursă Markdown</translation>
     </message>

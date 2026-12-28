@@ -33,6 +33,8 @@ private slots:
     void matrixGrowsWithRowsAndCols();
     void measurePositiveForVariety();
     void paintDoesNotCrash();
+    void nestedMatrices();
+    void charactersOutsideTheBasicPlane();
 };
 
 void TestMathLayout::needsTwoDDetectsFracAndLimitedBigOps()
@@ -149,6 +151,38 @@ void TestMathLayout::paintDoesNotCrash()
         for (int x = 0; x < img.width(); ++x)
             if (img.pixelColor(x, y) != QColor(Qt::white)) { drewSomething = true; break; }
     QVERIFY(drewSomething);
+}
+
+void TestMathLayout::nestedMatrices()
+{
+    const auto size = [this](const char *tex) {
+        return mdmath::measureFormula(QString::fromUtf8(tex), baseFont());
+    };
+    // Dos filas por fuera; la primera, con una matriz de tres. Si la de dentro cerrara la de
+    // fuera, el resto quedaría suelto a su derecha, y la altura sería la de tres filas.
+    const QSizeF inner = size("\\begin{pmatrix}a\\\\b\\\\c\\end{pmatrix}");
+    const QSizeF nested = size("\\begin{pmatrix}\\begin{pmatrix}a\\\\b\\\\c\\end{pmatrix}"
+                               "\\\\x\\\\y\\end{pmatrix}");
+    const QSizeF flat = size("\\begin{pmatrix}a\\\\b\\\\c\\\\x\\\\y\\end{pmatrix}");
+    QVERIFY(nested.height() > inner.height() * 1.3);
+    QVERIFY(qAbs(nested.height() - flat.height()) < flat.height() * 0.2);
+
+    // Un `&` entre llaves, o escapado, es texto de la celda.
+    const QSizeF text = size("\\begin{matrix}\\text{a & b}\\\\c\\end{matrix}");
+    const QFontMetricsF metrics(baseFont());
+    QVERIFY(text.width() >= metrics.horizontalAdvance(QStringLiteral("a & b")));
+    QVERIFY(text.width() < metrics.horizontalAdvance(QStringLiteral("a & b")) + metrics.height());
+    // Sin cerrar no se pierde nada ni se bloquea.
+    QVERIFY(size("\\begin{matrix}a & \\begin{matrix}b").width() > size("a").width());
+}
+
+void TestMathLayout::charactersOutsideTheBasicPlane()
+{
+    // Partido en dos mitades, cada una ocuparía su propio hueco.
+    const QSizeF one = mdmath::measureFormula(QStringLiteral("\\sqrt{😀}"), baseFont());
+    const QFontMetricsF metrics(baseFont());
+    QVERIFY(one.width() < metrics.horizontalAdvance(QStringLiteral("😀")) + 4 * metrics.height());
+    QVERIFY(mdmath::measureFormula(QStringLiteral("\\frac{x^😀}{2}"), baseFont()).width() > 0);
 }
 
 QTEST_MAIN(TestMathLayout)

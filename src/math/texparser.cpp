@@ -428,6 +428,15 @@ QChar accentCombiningChar(const QString &cmd)
     return m.value(cmd, QChar());
 }
 
+QString takeCharacter(const QString &tex, int &i)
+{
+    const bool pair = tex.at(i).isHighSurrogate() && i + 1 < tex.size()
+                      && tex.at(i + 1).isLowSurrogate();
+    const QString character = tex.mid(i, pair ? 2 : 1);
+    i += int(character.size());
+    return character;
+}
+
 QString readTokenAsUnicode(const QString &tex, int &i)
 {
     const int n = tex.size();
@@ -437,16 +446,11 @@ QString readTokenAsUnicode(const QString &tex, int &i)
         ++i;
         if (i < n && tex.at(i).isLetter())
             return commandToUnicode(readCommand(tex, i));
-        if (i < n) {
-            const QChar e = tex.at(i);
-            ++i;
-            return QString(e);   // \{ \} \| \/ y demás delimitadores con escape
-        }
+        if (i < n)
+            return takeCharacter(tex, i);  // \{ \} \| \/ y demás delimitadores con escape
         return QStringLiteral("\\");
     }
-    const QChar e = tex.at(i);
-    ++i;
-    return QString(e);
+    return takeCharacter(tex, i);
 }
 
 bool isStyledAlphabetCommand(const QString &cmd)
@@ -726,14 +730,12 @@ static void parseScript(const QString &tex, int &i, bool sup,
         if (i < n && tex.at(i).isLetter()) {
             arg = commandToUnicode(readCommand(tex, i));
         } else if (i < n) {
-            arg = QString(tex.at(i));
-            ++i;
+            arg = takeCharacter(tex, i);
         } else {
             arg = QStringLiteral("\\");
         }
     } else {
-        arg = QString(tex.at(i));
-        ++i;
+        arg = takeCharacter(tex, i);
     }
     flushBuffer(runs, buffer, baseFmt);
     QTextCharFormat f = baseFmt;

@@ -1,5 +1,9 @@
 #include <QtTest>
 
+#include <QDir>
+#include <QFile>
+#include <QStandardPaths>
+
 #include "spellchecker.h"
 
 // Pruebas del motor (Hunspell). Dependen de que haya diccionarios del sistema
@@ -23,6 +27,7 @@ private slots:
     void checksEnglishWords();
     void suggestsForMisspelling();
     void ignoreAndPersonalMakeWordCorrect();
+    void dictionariesInOldEncodings();
 };
 
 void TestSpellChecker::unavailableWhenNoLanguageLoaded()
@@ -74,6 +79,47 @@ void TestSpellChecker::ignoreAndPersonalMakeWordCorrect()
     c.addToPersonal(p);
     QVERIFY(c.isCorrect(p));
     QVERIFY(c.personalWords().contains(p));
+}
+
+void TestSpellChecker::dictionariesInOldEncodings()
+{
+    if (!SpellChecker::isEngineAvailable())
+        QSKIP("sin Hunspell");
+    QStandardPaths::setTestModeEnabled(true);  // la carpeta del usuario, de pruebas
+    const QDir dir(SpellChecker::userDictionaryDir());
+    QVERIFY(QDir().mkpath(dir.path()));
+    const auto write = [&dir](const QString &name, const QByteArray &bytes) {
+        QFile file(dir.filePath(name));
+        return file.open(QIODevice::WriteOnly) && file.write(bytes) == bytes.size();
+    };
+    QVERIFY(write(QStringLiteral("qa.aff"), "SET ISO8859-2\nTRY o\xF3\xB3\n"));
+    QVERIFY(write(QStringLiteral("qa.dic"), "2\n\xBF\xF3\xB3w\nkot\n"));  // żółw
+    QVERIFY(write(QStringLiteral("qb.aff"), "SET ISO8859-15\nWORDCHARS '\n"));
+    QVERIFY(write(QStringLiteral("qb.dic"), "3\nc\xBDur\nperch\xE9\nl'amico\n"));  // cœur
+    QVERIFY(write(QStringLiteral("qc.aff"), "SET INVENTADA\n"));
+    QVERIFY(write(QStringLiteral("qc.dic"), "1\nuno\n"));
+
+    SpellChecker c;
+    QVERIFY(c.setLanguage(QStringLiteral("qa")));
+    QVERIFY(c.isCorrect(QStringLiteral("żółw")));
+    QVERIFY(c.isCorrect(QStringLiteral("kot")));
+    QVERIFY(!c.isCorrect(QStringLiteral("żolw")));
+    QVERIFY(!c.isCorrect(QStringLiteral("niño")));  // la ñ no está en esa codificación
+    QVERIFY(c.suggestions(QStringLiteral("żółww")).contains(QStringLiteral("żółw")));
+    c.addToPersonal(QStringLiteral("łąka"));
+    QVERIFY(c.isCorrect(QStringLiteral("łąka")));
+
+    QVERIFY(c.setLanguage(QStringLiteral("qb")));
+    QVERIFY(c.isCorrect(QStringLiteral("cœur")));
+    QVERIFY(c.isCorrect(QStringLiteral("perché")));
+    QVERIFY(c.isCorrect(QStringLiteral("l’amico")));
+
+    // Uno que no se sabe leer no marca nada.
+    QVERIFY(c.setLanguage(QStringLiteral("qc")));
+    QVERIFY(c.isCorrect(QStringLiteral("niño")));
+    for (const char *name : {"qa", "qb", "qc"})
+        for (const char *ext : {".aff", ".dic"})
+            QFile::remove(dir.filePath(QLatin1String(name) + QLatin1String(ext)));
 }
 
 QTEST_MAIN(TestSpellChecker)

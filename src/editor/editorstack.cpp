@@ -118,6 +118,8 @@ EditorStack::EditorStack(FindReplaceBar *findBar, OutlinePanel *outline,
     // reaparece en el próximo movimiento del ratón.
     connect(m_editor->verticalScrollBar(), &QScrollBar::valueChanged, this,
             [this] { hideCodeBlockOverlay(); });
+    connect(m_editor->document(), &QTextDocument::contentsChange, this,
+            [this] { hideCodeBlockOverlay(); });
 
     // Fila de herramientas de tabla: aparece encima del editor cuando el cursor está
     // en una tabla. NO flota sobre el documento (antes sí, y tapaba la última línea
@@ -177,7 +179,7 @@ EditorStack::EditorStack(FindReplaceBar *findBar, OutlinePanel *outline,
 
     // Vista de código fuente / dividida (posee el editor de fuente y el QSplitter
     // central). Usa la barra de búsqueda y el esquema compartidos de la ventana.
-    m_split = new SplitViewController(m_editor, m_findBar, m_outline, m_theme, this);
+    m_split = new SplitViewController(m_editor, m_findBar, m_outline, this);
     connect(m_split->sourceEditor(), &QTextEdit::cursorPositionChanged,
             this, &EditorStack::wordCountShouldUpdate);
     connect(m_split->sourceEditor(), &QTextEdit::cursorPositionChanged,
@@ -305,6 +307,7 @@ EditorStack::EditorStack(FindReplaceBar *findBar, OutlinePanel *outline,
     m_recovery = new RecoveryManager(this);
     m_file = new FileController(m_editor, m_documentIo, m_split, m_recovery, this);
     m_file->setRenderBody([this](const QString &body) { setBodyMarkdown(body); });
+    m_file->setDiskChanged([this] { return m_diskWatcher->differsFromDisk(); });
     connect(m_file, &FileController::statusMessage, this, &EditorStack::statusMessage);
     connect(m_file, &FileController::windowModifiedChanged,
             this, &EditorStack::windowModifiedChanged);
@@ -354,12 +357,10 @@ EditorStack::EditorStack(FindReplaceBar *findBar, OutlinePanel *outline,
             this, &EditorStack::diskExternalChange);
     connect(m_diskWatcher, &DiskWatcher::vanished, this, &EditorStack::diskVanished);
 
-    // Al cargar: recolorear enlaces, avisar a la ventana (reconstruye el esquema),
-    // dar borde a las tablas, aplicar interlineado y tipografía, y reajustar el idioma
-    // del corrector. El orden importa (recolor › esquema › tablas › interlineado ›
-    // tipografía › corrector), por eso van en esta secuencia.
-    connect(m_documentIo, &DocumentIo::documentLoaded, this,
-            [this] { m_theme->recolorLinks(m_editor); });
+    // Al cargar: avisar a la ventana (reconstruye el esquema), dar borde a las tablas,
+    // aplicar interlineado y tipografía, y reajustar el idioma del corrector. El orden
+    // importa (esquema › tablas › interlineado › tipografía › corrector), por eso van en
+    // esta secuencia.
     connect(m_documentIo, &DocumentIo::documentLoaded, this, &EditorStack::documentLoaded);
     connect(m_documentIo, &DocumentIo::documentLoaded, this, [this] { styleTables(); });
     connect(m_documentIo, &DocumentIo::documentLoaded, this,
@@ -373,6 +374,9 @@ EditorStack::EditorStack(FindReplaceBar *findBar, OutlinePanel *outline,
     connect(m_documentIo, &DocumentIo::documentLoaded, this, [this] {
         rebuildExtraSelections(m_editor);
         rebuildExtraSelections(m_split->sourceEditor());
+        // Cargar no es una edición: sin esto, Ctrl+Z nada más abrir un archivo deshacía la
+        // carga, y el documento se quedaba en blanco.
+        m_editor->document()->clearUndoRedoStacks();
     });
 }
 
@@ -815,22 +819,54 @@ void EditorStack::setContentScale(qreal scale)
 void EditorStack::setBodyMarkdown(const QString &body)
 {
     // El flag anti-bucle del controlador envuelve la sustitución para que los
-    // contentsChanged que provoca (incluido el de recolorLinks) no realimenten la
+    // contentsChanged que provoca no realimenten la
     // sincronización de la vista dividida. Se guarda/restaura por reentrancia.
     const bool wasSyncing = m_split->beginProgrammaticChange();
     // Suspendemos el repintado mientras se reconstruye: setMarkdown, las pasadas
-    // de render, el estilo de tablas y el recoloreado de enlaces repintarían cada
-    // uno por separado (parpadeo al volver al WYSIWYG desde la vista de fuente).
+    // de render y el estilo de tablas repintarían cada uno por separado (parpadeo al
+    // volver al WYSIWYG desde la vista de fuente).
     const bool wasUpdating = m_editor->updatesEnabled();
     m_editor->setUpdatesEnabled(false);
     mdrender::setMarkdownWithExtensions(m_editor, body);
     styleTables();
     applyLineSpacing(m_editor);
     mdtypography::apply(m_editor->document());
-    m_theme->recolorLinks(m_editor);
+    m_editor->document()->clearUndoRedoStacks();  // como al cargar: ver documentLoaded
     m_editor->setUpdatesEnabled(wasUpdating);
     m_outline->rebuild(m_editor->document());
     m_split->endProgrammaticChange(wasSyncing);
+}
+
+void EditorStack::replaceBody(const QString &body)
+{
+    QTextDocument fresh;
+    fresh.setBaseUrl(m_editor->document()->baseUrl());
+    fresh.setMarkdown(mdrender::protect(body), mdrender::kMarkdownFeatures);
+    mdrender::renderPasses(&fresh);
+    const QString wanted = mdtable::documentMarkdown(&fresh);
+
+    const bool wasUpdating = m_editor->updatesEnabled();
+    m_editor->setUpdatesEnabled(false);
+    QTextDocument *doc = m_editor->document();
+    QTextCursor c(doc);
+    c.beginEditBlock();
+    c.select(QTextCursor::Document);
+    c.removeSelectedText();
+    c.setBlockFormat(QTextBlockFormat());
+    c.setBlockCharFormat(QTextCharFormat());
+    c.insertFragment(QTextDocumentFragment(&fresh));
+    // Al insertar, el primer párrafo pierde su formato: se junta con el que había.
+    QTextBlockFormat first = fresh.begin().blockFormat();
+    first.setObjectIndex(-1);
+    QTextCursor(doc->begin()).mergeBlockFormat(first);
+    styleTables();
+    applyLineSpacing(m_editor);
+    mdtypography::apply(doc);
+    c.endEditBlock();
+    const bool faithful = mdtable::documentMarkdown(doc) == wanted;
+    m_editor->setUpdatesEnabled(wasUpdating);
+    if (!faithful)
+        setBodyMarkdown(body);  // sin deshacer, pero sin cambiar nada más
 }
 
 QString EditorStack::formulaAtCursor(int *start) const
@@ -861,16 +897,11 @@ QString EditorStack::formulaAtCursor(int *start) const
     if (!f.property(mdmath::IsMathProperty).toBool())
         return QString();
     const QString tex = f.property(mdmath::MathTexProperty).toString();
-    // Retrocede hasta el inicio del grupo (mismos IsMath + MathTex) para tener un
-    // ancla estable con la que deduplicar el anuncio.
+    // Retrocede hasta el inicio de la fórmula para tener un ancla estable con la que
+    // deduplicar el anuncio.
     int s = anchor;
-    while (s > 0) {
-        const QTextCharFormat pf = fmtAt(s - 1);
-        if (!pf.property(mdmath::IsMathProperty).toBool()
-            || pf.property(mdmath::MathTexProperty).toString() != tex)
-            break;
+    while (s > 0 && mdmath::sameFormula(fmtAt(s - 1), f))
         --s;
-    }
     if (start)
         *start = s;
     return tex;
@@ -1077,7 +1108,7 @@ void EditorStack::cleanMarkdown()
         const QString md = mdtable::documentMarkdown(m_editor->document());
         const QString cleaned = mdtidy::tidy(md);
         if (cleaned != md)
-            setBodyMarkdown(cleaned);  // re-render desde el Markdown normalizado
+            replaceBody(cleaned);  // re-render desde el Markdown normalizado
     }
 }
 

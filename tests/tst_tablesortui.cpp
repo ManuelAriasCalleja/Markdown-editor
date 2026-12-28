@@ -26,6 +26,7 @@ private slots:
     void sortsBodyAscendingKeepingHeader();
     void sortsDescending();
     void preservesInlineFormatting();
+    void mergedCellsKeepTheirContent();
 
 private:
     static QTextTable *firstTable(const QTextDocument *doc);
@@ -122,6 +123,27 @@ void TestTableSortUi::preservesInlineFormatting()
     // El formato en negrita viaja con la fila reordenada (serializa como **…**).
     const QString md = mdtable::documentMarkdown(w.m_stack->editor()->document());
     QVERIFY(md.contains(QStringLiteral("**negrita**")));
+}
+
+void TestTableSortUi::mergedCellsKeepTheirContent()
+{
+    // Markdown no tiene celdas combinadas, pero al pegar HTML entran.
+    MainWindow w;
+    w.show();
+    w.m_stack->editor()->setHtml(QStringLiteral(
+        "<table><tr><th>n</th><th>x</th><th>y</th></tr>"
+        "<tr><td rowspan=2>c</td><td>c1</td><td>c2</td></tr>"
+        "<tr><td>d1</td><td>d2</td></tr>"
+        "<tr><td>a</td><td colspan=2>junto</td></tr></table>"));
+    QTextTable *table = firstTable(w.m_stack->editor()->document());
+    QVERIFY(table);
+    cursorInCell(w, table, 1, 0);
+    w.m_stack->table()->sortByColumn(true);
+    QCOMPARE(columnBody(table, 0), QStringList({"a", "c", "c"}));
+    QCOMPARE(columnBody(table, 1), QStringList({"junto", "c1", "d1"}));
+    QCOMPARE(columnBody(table, 2), QStringList({"", "c2", "d2"}));
+    w.m_stack->editor()->undo();
+    QCOMPARE(cellText(table, 1, 1), QStringLiteral("c1"));
 }
 
 QTEST_MAIN(TestTableSortUi)

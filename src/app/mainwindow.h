@@ -42,6 +42,7 @@ class FormulaController;
 class InsertController;
 class DistractionFreeController;
 class HelpDialog;
+class SymbolPicker;
 class OutlinePanel;
 class RecoveryManager;
 class CodeBlockHighlighter;
@@ -77,6 +78,7 @@ class MainWindow : public QMainWindow
     friend class TestInputRules;
     friend class TestTabDrag;
     friend class TestPlainText;
+    friend class TestWindowGestures;
 
 public:
     explicit MainWindow(QWidget *parent = nullptr);
@@ -303,6 +305,7 @@ private:
     // Abre la ventana de ayuda (manual de la app + guía de Markdown). Es
     // no modal y única: si ya está abierta, la trae al frente en vez de
     // crear otra.
+    void showSymbolPicker();
     void showHelpDialog();
     // Enlace pulsado en la vista previa de una página web.
     void openPreviewLink(const QUrl &url);
@@ -423,6 +426,7 @@ private:
     QMetaObject::Connection m_outlineEditConn;
     QMetaObject::Connection m_outlineSourceConn;
     HelpDialog *m_helpDialog = nullptr;  // se crea perezoso al pulsar F1
+    SymbolPicker *m_symbolPicker = nullptr;  // también perezoso
     qreal m_baseFontPointSize = 0;  // tamaño de fuente base, para "Tamaño normal"
     // Tamaños base de las superficies que siguen al zoom y el desfase (en
     // puntos) que se les aplica para escalar junto con el texto del editor.
@@ -479,6 +483,7 @@ private:
     QAction *m_compactAction = nullptr;
     QAction *m_pageNumbersAction = nullptr;
     QActionGroup *m_lineSpacingGroup = nullptr;
+    QActionGroup *m_languageGroup = nullptr;
     // Abre la ventana de Preferencias (reúne ajustes de Ver en un diálogo con pestañas).
     void openPreferences();
     QMenu *m_snippetsMenu = nullptr;          // submenú dinámico Insertar → Snippet

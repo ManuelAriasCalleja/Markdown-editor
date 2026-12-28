@@ -16,6 +16,7 @@ private slots:
     void initTestCase();
     void cleanup();
     void darkThemeRoundTrips();
+    void absurdSizesAreNotUsed();
     void darkThemeDefaultsFalse();
     void themeKeyRoundTrips();
     void themeKeyDefaultsLight();
@@ -189,6 +190,23 @@ void TestAppSettings::cursorPositionIgnoresEmptyPath()
     // Una ruta vacía (documento sin título) no se guarda ni se consulta.
     AppSettings::setCursorPosition(QString(), 5);
     QCOMPARE(AppSettings::cursorPosition(QString()), -1);
+}
+
+void TestAppSettings::absurdSizesAreNotUsed()
+{
+    // El archivo de ajustes se puede editar a mano, o quedar a medio escribir.
+    AppSettings::setZoomLevel(1000000);
+    QVERIFY(AppSettings::zoomLevel() <= 100);
+    AppSettings::setZoomLevel(-1000000);
+    QVERIFY(AppSettings::zoomLevel() >= -100);
+    AppSettings::setZoomLevel(5);
+    QCOMPARE(AppSettings::zoomLevel(), 5);
+    for (int percent : {0, -5, 99, 100000}) {
+        AppSettings::setLineSpacing(percent);
+        QCOMPARE(AppSettings::lineSpacing(), 100);
+    }
+    AppSettings::setLineSpacing(150);
+    QCOMPARE(AppSettings::lineSpacing(), 150);
 }
 
 QTEST_GUILESS_MAIN(TestAppSettings)

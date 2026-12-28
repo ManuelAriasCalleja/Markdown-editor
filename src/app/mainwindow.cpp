@@ -38,6 +38,7 @@
 #include "recentfilesmanager.h"
 #include "recoverymanager.h"
 #include "spellcontroller.h"
+#include "symbolpicker.h"
 #include "splitviewcontroller.h"
 #include "tableedit.h"
 #include "tabmenu.h"
@@ -50,6 +51,7 @@
 #include <QStatusBar>
 #include <QAccessible>
 #include <QAction>
+#include <QActionGroup>
 #include <QApplication>
 #include <QCloseEvent>
 #include <QDesktopServices>
@@ -204,11 +206,14 @@ MainWindow::MainWindow(QWidget *parent)
         if (m_stack->split()->sourceMode())
             return;
         QTimer::singleShot(0, this, [this, from, to, placeAfter] {
-            const QString body = mdtable::documentMarkdown(m_stack->editor()->document());
-            const QString moved = mdoutline::moveSection(body, from, to, placeAfter);
+            const QTextDocument *doc = m_stack->editor()->document();
+            const QString body = mdtable::documentMarkdown(doc);
+            const QString moved = mdoutline::moveSection(
+                body, mdoutline::headingLines(doc), from, to, placeAfter);
             if (moved == body)
                 return;
-            m_stack->setBodyMarkdown(moved);
+            m_stack->replaceBody(moved);
+            m_outline->rebuild(doc);
             setWindowModified(true);
         });
     });
@@ -399,8 +404,12 @@ void MainWindow::setLanguage(const QString &code)
         if (!s)
             continue;
         m_tabs->setCurrentIndex(i);
-        if (!s->file()->maybeSave())
+        if (!s->file()->maybeSave()) {
+            // El menú ya ha marcado el idioma pulsado: que vuelva a decir el que hay.
+            for (QAction *action : m_languageGroup->actions())
+                action->setChecked(action->data().toString() == AppSettings::language());
             return;
+        }
     }
 
     AppSettings::setLanguage(code);
@@ -433,6 +442,25 @@ void MainWindow::setLanguage(const QString &code)
 }
 
 // relaunchSession vive en mainwindowsession.cpp.
+
+void MainWindow::showSymbolPicker()
+{
+    // No modal y uno para toda la ventana: se queda abierto para insertar varios símbolos, y
+    // cada uno va al documento que se esté viendo en ese momento, no al de cuando se abrió.
+    if (!m_symbolPicker) {
+        m_symbolPicker = new SymbolPicker(this);
+        connect(m_symbolPicker, &SymbolPicker::symbolChosen, this, [this](const QString &symbol) {
+            // Con el diálogo delante, el panel de la vista dividida en el que se escribía ya
+            // no tiene el foco, pero la ventana lo recuerda.
+            QTextEdit *source = m_stack->split()->sourceEditor();
+            QTextEdit *editor = focusWidget() == source ? source : m_stack->activeEditor();
+            editor->insertPlainText(symbol);
+        });
+    }
+    m_symbolPicker->show();
+    m_symbolPicker->raise();
+    m_symbolPicker->activateWindow();
+}
 
 void MainWindow::showHelpDialog()
 {

@@ -279,6 +279,10 @@ void paintDocumentPage(QPainter *painter, QTextDocument *doc, const QRectF &page
 /// pageSize de `doc` (pásale un clon, como hacen las rutas de exportación).
 void paintPaginated(QPrinter *printer, QTextDocument *doc, bool footerPageNumbers);
 
+/// \brief ¿Está entero el PDF de `path`? Es lo único que se puede comprobar: QPrinter da por
+/// bueno lo que escribe aunque el disco se llene a la mitad.
+bool isCompletePdf(const QString &path);
+
 } // namespace mdexport
 
 #endif // EXPORTERS_H

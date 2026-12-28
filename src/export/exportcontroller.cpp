@@ -37,6 +37,7 @@
 #include "htmlpage.h"
 #include "focuseditor.h"
 #include "richpaste.h"
+#include "savepath.h"
 #include "splitviewcontroller.h"
 #include "tableedit.h"
 
@@ -114,13 +115,9 @@ QString ExportController::suggestedExportPath(const QString &ext) const
 QString ExportController::promptSavePath(const QString &title, const QString &filter,
                                          const QString &ext)
 {
-    QString path = QFileDialog::getSaveFileName(
-        m_parent, title, suggestedExportPath(ext), filter);
-    if (path.isEmpty())
-        return QString();
-    if (QFileInfo(path).suffix().isEmpty())
-        path += QLatin1Char('.') + ext;
-    return path;
+    return mdsavepath::withExtension(
+        m_parent,
+        QFileDialog::getSaveFileName(m_parent, title, suggestedExportPath(ext), filter), ext);
 }
 
 bool ExportController::writeUtf8File(const QString &path, const QString &contents,
@@ -215,26 +212,38 @@ bool ExportController::runExport(const FileExporter &exp)
     return true;
 }
 
-bool ExportController::checkWritable(const QString &path) const
+bool ExportController::writePdf(QTextDocument *doc, const QString &path)
 {
     // QPrinter no avisa si no puede crear el PDF: pinta sobre nada y el programa
     // anunciaba «Exportado a PDF» sin que existiera archivo alguno. Se prueba antes a
     // abrirlo (en modo añadir, para no truncar uno que ya estuviera ahí).
     const bool existed = QFileInfo::exists(path);
     QFile probe(path);
-    if (!probe.open(QIODevice::WriteOnly | QIODevice::Append)) {
-        mdfileerr::showError(m_parent,
-                             QCoreApplication::translate("MainWindow", "No se pudo exportar"),
-                             QCoreApplication::translate("MainWindow",
-                                 "No se pudo exportar a PDF «%1».")
-                                 .arg(QDir::toNativeSeparators(path)),
-                             path, probe.errorString(), mdfileerr::Op::Write);
-        return false;
+    const bool writable = probe.open(QIODevice::WriteOnly | QIODevice::Append);
+    if (writable) {
+        probe.close();
+        if (!existed)
+            QFile::remove(path);
+        QPrinter printer(QPrinter::HighResolution);
+        printer.setOutputFormat(QPrinter::PdfFormat);
+        printer.setOutputFileName(path);
+        applyPdfMetadata(&printer);
+        renderToPrinter(doc, &printer);
+        // Tampoco avisa si se acaba el disco a la mitad: se mira si el PDF llega al final.
+        if (mdexport::isCompletePdf(path)) {
+            emit statusMessage(QCoreApplication::translate("MainWindow",
+                                                           "Exportado a PDF: %1").arg(path), 4000);
+            return true;
+        }
     }
-    probe.close();
-    if (!existed)
-        QFile::remove(path);
-    return true;
+    mdfileerr::showError(m_parent,
+                         QCoreApplication::translate("MainWindow", "No se pudo exportar"),
+                         QCoreApplication::translate("MainWindow",
+                             "No se pudo exportar a PDF «%1».")
+                             .arg(QDir::toNativeSeparators(path)),
+                         path, writable ? QString() : probe.errorString(),
+                         mdfileerr::Op::Write);
+    return false;
 }
 
 void ExportController::applyPdfMetadata(QPrinter *printer) const
@@ -339,15 +348,7 @@ bool ExportController::exportSelectionPdf()
     const QString path = promptSavePath(
         QCoreApplication::translate("MainWindow", "Exportar selección a PDF"),
         QCoreApplication::translate("MainWindow", "PDF (*.pdf)"), QStringLiteral("pdf"));
-    if (path.isEmpty() || !checkWritable(path))
-        return false;
-    QPrinter printer(QPrinter::HighResolution);
-    printer.setOutputFormat(QPrinter::PdfFormat);
-    printer.setOutputFileName(path);
-    applyPdfMetadata(&printer);
-    renderToPrinter(doc.get(), &printer);
-    emit statusMessage(QCoreApplication::translate("MainWindow", "Exportado a PDF: %1").arg(path), 4000);
-    return true;
+    return !path.isEmpty() && writePdf(doc.get(), path);
 }
 
 bool ExportController::printPreview()
@@ -406,18 +407,12 @@ bool ExportController::exportPdf()
     m_split->commitSourceToDocument();
     const QString path = promptSavePath(QCoreApplication::translate("MainWindow", "Exportar a PDF"), QCoreApplication::translate("MainWindow", "PDF (*.pdf)"),
                                         QStringLiteral("pdf"));
-    if (path.isEmpty() || !checkWritable(path))
+    if (path.isEmpty())
         return false;
-
-    QPrinter printer(QPrinter::HighResolution);
-    printer.setOutputFormat(QPrinter::PdfFormat);
-    printer.setOutputFileName(path);
-    applyPdfMetadata(&printer);
     std::unique_ptr<QTextDocument> flat(
         exportClone());
-    renderToPrinter(flat.get(), &printer);
-
-    emit statusMessage(QCoreApplication::translate("MainWindow", "Exportado a PDF: %1").arg(path), 4000);
+    if (!writePdf(flat.get(), path))
+        return false;
     reportMissingCjkFont(flat.get());  // el PDF ya está escrito: esto solo informa
     return true;
 }

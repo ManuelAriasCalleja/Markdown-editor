@@ -11,6 +11,7 @@
 #include <QTextList>
 
 #include "blockconstructs.h"
+#include "codeblock.h"
 #include "codehighlighter.h"
 #include "outline.h"  // mdoutline::shiftedLevel
 #include "supsub.h"        // mdsupsub::SupSubProperty
@@ -277,23 +278,20 @@ void FormatController::setCodeLanguage()
     if (!ok)
         return;
 
-    // Aplica el lenguaje a todos los bloques contiguos del bloque de código.
+    // Aplica el lenguaje a todas las líneas del bloque de código. El número nuevo evita que se
+    // funda con el bloque de al lado si ahora coinciden en el lenguaje.
     QTextDocument *doc = m_editor->document();
-    int first = cursor.block().blockNumber();
-    int last = first;
-    while (first > 0 && doc->findBlockByNumber(first - 1).blockFormat()
-                            .hasProperty(QTextFormat::BlockCodeFence))
-        --first;
-    while (last < doc->blockCount() - 1 && doc->findBlockByNumber(last + 1).blockFormat()
-                                               .hasProperty(QTextFormat::BlockCodeFence))
-        ++last;
+    const mdcodeblock::Group group =
+        mdcodeblock::groupAt(doc, cursor.block().blockNumber());
 
     QTextCursor edit(doc);
     edit.beginEditBlock();
-    for (int i = first; i <= last; ++i) {
+    const int fence = mdcodeblock::nextFenceId();
+    for (int i = group.firstBlock; i <= group.lastBlock; ++i) {
         QTextCursor bc(doc->findBlockByNumber(i));
         QTextBlockFormat add;
         add.setProperty(QTextFormat::BlockCodeLanguage, lang);
+        add.setProperty(mdcodeblock::FenceIdProperty, fence);
         bc.mergeBlockFormat(add);
     }
     edit.endEditBlock();

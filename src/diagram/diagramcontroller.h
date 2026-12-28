@@ -6,6 +6,8 @@
 #include <QSet>
 #include <QString>
 
+#include <functional>
+
 #include "diagram.h"
 
 /// \file
@@ -64,6 +66,12 @@ private:
     void onFailed(mddiagram::Kind kind, const QString &source, const QString &error);
     void notifyPendingFailure();  // lo dispara m_failNotify cuando el fallo se asienta
     void removeOrphanPreviews(const QList<Region> &regions);
+    // Hace un cambio en las previews sin que cuente como una edición del usuario: se apunta en
+    // el mismo paso del historial que lo último que hizo, así que Ctrl+Z deshace eso.
+    void editPreviews(const std::function<void()> &change);
+    // Pone la misma preview bajo todos los diagramas con esa fuente.
+    void setPreviews(const QString &source, bool placeholder, const QImage &image,
+                     const QString &text);
     // Coloca/actualiza el bloque de preview bajo el grupo (imagen o marcador de
     // texto). No hace nada si ya está al día (mismo hash y mismo tipo).
     void setPreviewBlock(int lastBlockNumber, const QString &hash, bool placeholder,

@@ -6,6 +6,7 @@
 #include <QPalette>
 #include <QSettings>
 #include <QTextBlock>
+#include <QTextLayout>
 #include <QTextDocument>
 #include <QTextEdit>
 #include <QTextFragment>
@@ -48,14 +49,12 @@ void TestThemeController::cleanup()
 
 QColor TestThemeController::firstAnchorColor(QTextEdit &edit)
 {
-    QTextDocument *doc = edit.document();
-    for (QTextBlock b = doc->begin(); b.isValid(); b = b.next()) {
-        for (auto it = b.begin(); !it.atEnd(); ++it) {
-            const QTextFragment frag = it.fragment();
-            if (frag.isValid() && frag.charFormat().isAnchor())
-                return frag.charFormat().foreground().color();
-        }
-    }
+    // Con el que se pinta: el del documento es el que hubiera al cargarlo.
+    const QTextDocument *doc = edit.document();
+    for (QTextBlock b = doc->begin(); b.isValid(); b = b.next())
+        for (const QTextLayout::FormatRange &range : b.layout()->formats())
+            if (range.format.hasProperty(QTextFormat::ForegroundBrush))
+                return range.format.foreground().color();
     return QColor();
 }
 

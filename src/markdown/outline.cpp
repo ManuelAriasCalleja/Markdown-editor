@@ -4,12 +4,16 @@
 #include "outline.h"
 
 #include <algorithm>
+#include <memory>
 
-#include <QRegularExpression>
 #include <QStringList>
 #include <QTextBlock>
+#include <QTextCursor>
 #include <QTextDocument>
 #include <QVector>
+
+#include "sentinels.h"
+#include "tableedit.h"
 
 QList<OutlineHeading> mdoutline::headingsOf(const QTextDocument *doc)
 {
@@ -73,71 +77,63 @@ QString mdoutline::tableOfContentsMarkdown(const QList<OutlineHeading> &headings
     return md;
 }
 
-namespace {
-
-// Encabezados ATX (`#`..`######` + espacio o fin de línea) a principio de línea,
-// ignorando el interior de los bloques de código vallados (``` o ~~~). Replica la
-// secuencia de headingsOf sobre el Markdown serializado para que los ordinales
-// coincidan. Devuelve, por cada encabezado, su índice de línea y su nivel.
-struct HeadingLine { int line; int level; };
-
-QVector<HeadingLine> scanHeadings(const QStringList &lines)
+QList<int> mdoutline::headingLines(const QTextDocument *doc)
 {
-    static const QRegularExpression fenceRe(QStringLiteral(R"(^\s{0,3}(`{3,}|~{3,}))"));
-    static const QRegularExpression atxRe(QStringLiteral(R"(^(#{1,6})(?: |$))"));
-    QVector<HeadingLine> out;
-    bool inFence = false;
-    QString fenceMarker;  // p. ej. "```": cierra con la misma valla
-    for (int i = 0; i < lines.size(); ++i) {
-        const QString &line = lines.at(i);
-        const QRegularExpressionMatch fm = fenceRe.match(line);
-        if (fm.hasMatch()) {
-            const QString marker = fm.captured(1);
-            if (!inFence) {
-                inFence = true;
-                fenceMarker = marker.left(1);  // ` o ~
-            } else if (marker.startsWith(fenceMarker)) {
-                inFence = false;
-            }
+    QList<int> out;
+    if (!doc)
+        return out;
+    // Se busca cada encabezado por una marca puesta en él, y no por su aspecto en el
+    // Markdown: los que van en una lista o en una cita (`- # Título`) no empiezan la línea.
+    std::unique_ptr<QTextDocument> clone(doc->clone());
+    int headings = 0;
+    for (QTextBlock b = clone->begin(); b.isValid(); b = b.next()) {
+        if (b.blockFormat().headingLevel() < 1)
             continue;
-        }
-        if (inFence)
-            continue;
-        const QRegularExpressionMatch hm = atxRe.match(line);
-        if (hm.hasMatch())
-            out.append({i, int(hm.capturedLength(1))});
+        QTextCursor(b).insertText(QString(mdsentinel::kOutlineMark), QTextCharFormat());
+        ++headings;
     }
+    const QStringList lines = mdtable::documentMarkdown(clone.get()).split(QLatin1Char('\n'));
+    for (int i = 0; i < lines.size(); ++i)
+        if (lines.at(i).contains(mdsentinel::kOutlineMark))
+            out.append(lines.at(i).startsWith(QLatin1Char('#')) ? i : -1);
+    if (out.size() != headings)
+        out.clear();
     return out;
 }
 
-}  // namespace
-
-QString mdoutline::moveSection(const QString &markdown, int fromOrdinal,
-                               int toOrdinal, bool placeAfter)
+QString mdoutline::moveSection(const QString &markdown, const QList<int> &headings,
+                               int fromOrdinal, int toOrdinal, bool placeAfter)
 {
     if (fromOrdinal == toOrdinal && !placeAfter)
         return markdown;
-    QStringList lines = markdown.split(QLatin1Char('\n'));
-    const QVector<HeadingLine> hs = scanHeadings(lines);
-    if (fromOrdinal < 0 || fromOrdinal >= hs.size()
-        || toOrdinal < 0 || toOrdinal >= hs.size())
+    if (fromOrdinal < 0 || fromOrdinal >= headings.size() || headings.at(fromOrdinal) < 0
+        || toOrdinal < 0 || toOrdinal >= headings.size() || headings.at(toOrdinal) < 0)
         return markdown;
+    QStringList lines = markdown.split(QLatin1Char('\n'));
+    const auto levelAt = [&lines](int line) {
+        const QString &text = lines.at(line);
+        int level = 0;
+        while (level < text.size() && text.at(level) == QLatin1Char('#'))
+            ++level;
+        return level;
+    };
 
-    // Fin (exclusivo, en líneas) de la sección del ordinal k: el siguiente
-    // encabezado de nivel igual o menor, o el final del documento.
+    // Fin (exclusivo, en líneas) de la sección del ordinal k: el siguiente encabezado de
+    // nivel igual o menor, o el final del documento. Los de dentro de una lista o una cita
+    // son contenido.
     const auto sectionEnd = [&](int k) {
-        const int lvl = hs.at(k).level;
-        for (int m = k + 1; m < hs.size(); ++m)
-            if (hs.at(m).level <= lvl)
-                return hs.at(m).line;
+        const int level = levelAt(headings.at(k));
+        for (int m = k + 1; m < headings.size(); ++m)
+            if (headings.at(m) >= 0 && levelAt(headings.at(m)) <= level)
+                return headings.at(m);
         return int(lines.size());
     };
 
-    const int sStart = hs.at(fromOrdinal).line;
+    const int sStart = headings.at(fromOrdinal);
     const int sEnd = sectionEnd(fromOrdinal);
 
     // No mover una sección dentro de sí misma.
-    const int destLine = hs.at(toOrdinal).line;
+    const int destLine = headings.at(toOrdinal);
     if (destLine >= sStart && destLine < sEnd)
         return markdown;
 

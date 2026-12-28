@@ -58,6 +58,8 @@ protected:
     void resizeEvent(QResizeEvent *event) override;
     bool canInsertFromMimeData(const QMimeData *source) const override;
     void insertFromMimeData(const QMimeData *source) override;
+    // Lo copiado lleva también las fórmulas, que en el HTML de Qt se perderían.
+    QMimeData *createMimeDataFromSelection() const override;
     // Reaplica el color de los márgenes cuando cambia la paleta (cambio de tema o
     // de luz cálida): así el surround sigue derivándose del tema vigente.
     void changeEvent(QEvent *event) override;

@@ -10,6 +10,7 @@
 #include <QTextDocument>
 #include <QTextEdit>
 
+#include "codeblock.h"
 #include "markdownrender.h"
 #include "tableedit.h"
 
@@ -63,11 +64,13 @@ void expandSelection(QTextCursor &cursor, const BlockConstruct *c)
     int last = doc->findBlock(cursor.selectionEnd()).blockNumber();
 
     if (c) {
-        while (first > 0 &&
-               c->contains(doc->findBlockByNumber(first - 1).blockFormat()))
+        const auto together = [doc, c](int a, int b) {
+            return c->continues(doc->findBlockByNumber(a).blockFormat(),
+                                doc->findBlockByNumber(b).blockFormat());
+        };
+        while (first > 0 && together(first - 1, first))
             --first;
-        while (last < doc->blockCount() - 1 &&
-               c->contains(doc->findBlockByNumber(last + 1).blockFormat()))
+        while (last < doc->blockCount() - 1 && together(last, last + 1))
             ++last;
     }
 
@@ -193,6 +196,11 @@ bool CodeBlock::contains(const QTextBlockFormat &bf) const
     return bf.hasProperty(QTextFormat::BlockCodeFence);
 }
 
+bool CodeBlock::continues(const QTextBlockFormat &a, const QTextBlockFormat &b) const
+{
+    return mdcodeblock::sameFence(a, b);
+}
+
 QTextDocumentFragment CodeBlock::buildReplacement(const QTextCursor &selection,
                                                   bool removing) const
 {
@@ -218,7 +226,10 @@ QTextBlockFormat CodeBlock::blockFormat() const
         tmp.setMarkdown(QStringLiteral("```\nx\n```"));
         return tmp.firstBlock().blockFormat();
     }();
-    return fmt;
+    // Con número propio, para que no se junte con otro que tenga pegado.
+    QTextBlockFormat numbered = fmt;
+    numbered.setProperty(mdcodeblock::FenceIdProperty, mdcodeblock::nextFenceId());
+    return numbered;
 }
 
 QTextCharFormat CodeBlock::blockCharFormat() const

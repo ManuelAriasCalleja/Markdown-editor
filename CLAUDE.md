@@ -86,15 +86,19 @@ en su carpeta):
   `DistractionFreeController`, `ThemeController`, `themespec`/`mdtheme`.
 - `io/` — E/S y persistencia en disco: `docformat` (catálogo de formatos),
   `literaltext` (texto sin pérdidas), `DocumentIo`, `FileController`,
-  `DiskWatcher`, `RecoveryManager`, `RecentFilesManager`.
+  `DiskWatcher`, `RecoveryManager`, `RecentFilesManager`, `savepath` (la extensión que falta
+  al guardar, con su pregunta).
 - `markdown/` — lógica Markdown pura compartida: `markdownrender` (pipeline de
   carga), `tableedit` (serialización canónica), y las extensiones ligeras
   (`footnotes`, `tasklist`, `shortcodes`, `admonitions`, `texttransform`,
-  `markdowntidy`, `codespanfix`, `charformatfix`, `headingemphasis`, `urldetect`, `richpaste`,
-  `doctemplates`, `docstats`, `symbolcatalog`, `snippets`).
+  `markdowntidy`, `charformatfix`, `urldetect`, `richpaste`, `doctemplates`, `docstats`,
+  `symbolcatalog`, `snippets`), y lo que rodea los fallos de Qt al guardar (`sentinels`,
+  `fencescan`, `codeblock`, `codespanfix`, `blockseparators`, `nestedheadings`, `literalescapes`,
+  `emphasis`, `linewrap`, `listprefix`, `linktargets`, `tablescan`; ver «Rodeos al lector y al escritor de Qt»).
 - `highlight/` — resaltado: `CodeBlockHighlighter`, `languageregistry`.
 - `math/` — motor TeX (`mathblocks`/`texparser`/`mathlayout`/`mathobject`) +
-  `FormulaController`.
+  `FormulaController` y `mathclipboard` (copiar y pegar fórmulas: en el HTML de Qt no caben, así
+  que lo copiado lleva además un formato propio con su TeX).
 - `diagram/` — Mermaid/PlantUML: `diagram`, `diagramdoc`, `DiagramRenderer`,
   `DiagramController`.
 - `spell/` — corrector: `spellscan`, `SpellChecker`, `SpellController`.
@@ -246,40 +250,70 @@ añadir lógica nueva: hay un `tst_*` por módulo.
   `MainWindow` (vista de fuente, `currentBody` de recuperación, recarga). Si añades
   otra ruta de serialización, usa `mdtable::documentMarkdown()`. Esta misma función
   es además la que reinyecta las fórmulas (ver «Fórmulas TeX»), deshace el escape
-  `> \[!NOTE]` de las admoniciones (`mdadmonition::unescapeMarkers`, ver abajo) y
-  revierte el sobre-escapado de Qt dentro de los code spans en línea
-  (`mdcodespan::unescapeInlineCode`: Qt antepone `\` a `\ & < * [ !` dentro del
-  código, que `setMarkdown` re-lee literal y se duplicaría en cada guardado), y
-  reinyecta el énfasis de los encabezados (`mdheademph`, abajo).
-- **Énfasis dentro de un encabezado (`mdheademph`).** Otro «lo lee al abrir y lo
-  descarta al guardar» de Qt, este con **pérdida de contenido**: `## uno **negrita**
-  y *cursiva* fin` volvía a disco como `## uno negrita y cursiva fin` (negrita,
-  cursiva y tachado; el código en línea y los enlaces sí los emite). Solo pasa en
-  encabezados: en párrafos, citas, listas, tareas y celdas de tabla Qt emite las
-  marcas bien. El arreglo va en dos mitades porque la información se destruye entre
-  una y otra:
+  `> \[!NOTE]` de las admoniciones (`mdadmonition::unescapeMarkers`, ver abajo) y pone lo
+  que Qt escribe mal: casi todo salvo el orden de los bloques (abajo).
+- **Rodeos al lector y al escritor de Qt.** `tst_savefidelity` guarda y reabre todas las parejas
+  de 27 clases de bloque, el manual en los diez idiomas y cientos de documentos al azar: es lo que
+  hay que ejecutar tras tocar cualquiera de estos. Lo que se marca se marca en el clon que se va a
+  serializar, nunca en el documento.
+  - Las marcas (`sentinels.h`, `mdsentinel`) son **no caracteres** de Unicode, U+FDD2–U+FDEF:
+    ningún texto los lleva, y Qt no los escapa. No quedan libres; U+FDD0 y U+FDD1 los usa Qt.
+  - `mdseparator`: Qt no termina bien un bloque de código o una cita si lo siguiente es una tabla u
+    otro bloque de código. Se pone un párrafo marcado entre los dos y se quita del Markdown.
+  - `FenceIdProperty` (`codeblock`): Qt no distingue dos vallas seguidas. `sameFence` es la única
+    forma de saber si dos bloques son del mismo; no vale comparar el lenguaje. Quien cree un
+    bloque de código le pone `nextFenceId()`.
+  - `MathIdProperty`: lo mismo para las fórmulas (`sameFormula`), que iguales y seguidas se unían.
+  - `mdnestedheading`: `- # Título` y `> # Título` se leen y se escriben aparte.
+  - `mdescape`: lo que venía escapado conserva su barra, y la gana lo que se tecleó como texto y al
+    reabrir sería otra cosa (`` ` ``, `|` en una celda, una entidad, dos `*` que se emparejan).
+  - `mdcodespan`: el código en línea entero va en una tabla aparte, con tantos acentos graves como
+    haga falta. Qt no lo ve.
+  - `mdwrap`: Qt parte a 80 columnas también donde no hay un espacio, y al partir una palabra larga
+    se come una letra. Se marca cada espacio, se quitan todos los saltos y se vuelven a poner al
+    final con sus mismas cuentas, para que un archivo ya guardado no cambie. El guardado de un
+    documento de 90 000 caracteres tarda el doble que con Qt solo (unos 70 ms).
+  - `mdlink`: los destinos con espacios o paréntesis van entre `<>`, y el texto alternativo de una
+    imagen se lee en una pieza (Qt insertaba una imagen por cada trozo).
+  - `mdtablescan`: quien busque en el fuente parejas de signos (`$…$`, `^…^`) tiene que parar en
+    cada celda. Va por `mdcodespan::outsideCode`, que ya las separa, o por `columns`/`bars`. El
+    relleno de las celdas lo escribe `mdtable`: Qt lo medía con las marcas dentro.
+  - `mdseparator::joinBlankLines`: con dos líneas en blanco en un elemento de lista, md4c (el lector
+    que usa Qt) lee como cabecera de bloque lo que es una posición, y una de cada 256 veces acaba
+    ahí la lista. No escribir nunca dos.
+  - El código **sangrado** de una lista o una cita se guarda con valla (`fenceIndentedCode`): Qt no
+    lo sabe escribir. Fuera de ellas se queda como estaba.
+  - `mdlistprefix`: la sangría de las listas se escribe de nuevo a partir de lo que hay en el
+    documento. Qt la calcula mal si una lista de viñetas y una numerada están una dentro de otra.
+  - `mdfence` es el único reconocedor de vallas línea a línea (con citas y anchuras).
+- **Deshacer.** Cargar y volver de la vista de código vacían el historial: Qt apunta la carga como
+  una edición, y deshacerla dejaba el documento en blanco. Las órdenes que reescriben el documento
+  entero (mover una sección, limpiar el Markdown) van por `EditorStack::replaceBody`, que es un solo
+  paso de deshacer; `setBodyMarkdown` es para lo que no es una edición. Lo que dependa del tema va en
+  el resaltador, no en el formato del texto: cambiarlo ahí entraría en el historial. Por eso el
+  color de los enlaces es `SyntaxColors::link`, y `cloneForExport` les pone el del tema claro. Lo que sí
+  toca el documento sin ser una edición, como las imágenes de los diagramas, se une al último paso
+  del usuario (`DiagramController::editPreviews`) y no se hace mientras haya algo que rehacer.
+- **Énfasis (`mdemphasis`).** Todas las marcas de negrita, cursiva, tachado y subrayado las escribe
+  este módulo, no Qt: en un encabezado Qt no las escribe, y en lo demás las cruza (`**a *b** c*`) o
+  las pega donde no valen. Va en dos mitades:
   - Al **cargar**, `markExplicitBold` anota con `ExplicitBoldProperty` los runs que
-    venían en negrita del fuente. Hay que hacerlo **antes** de que
+    venían en negrita del fuente en un encabezado. Hay que hacerlo **antes** de que
     `mdcharfix::repairHeadingRuns` ponga la negrita ESTRUCTURAL en todo el bloque
     (arriba), porque después las dos negritas son la misma; por eso lo llama esa
     función y no el pipeline, para que no dependa de que nadie reordene las pasadas.
     Se distinguen por el tamaño: Qt le pone `FontSizeAdjustment` al run del
     encabezado y no al span de énfasis (y lo pone en los seis niveles, también el
-    paso 0 del h4). La cursiva y el tachado no necesitan anotarse: un encabezado no
-    los lleva de suyo.
-  - Al **guardar**, `replaceWithSentinels`/`restoreFromSentinels` en
-    `documentMarkdown`, con la misma técnica de centinelas PUA que las fórmulas.
-    Corre **después** de las fórmulas: sus runs son cursiva, y antes saldrían
-    envueltos en `*…*`. Los centinelas van en formato plano (dentro de un span de
-    código Qt escaparía las marcas), los runs contiguos con el mismo énfasis
-    comparten un par (`**x****y**` no es negrita para ningún lector) y no abarcan los
-    espacios de los extremos (`*x *` tampoco lo es).
+    paso 0 del h4). Además, `protect`/`render` le ponen al código el énfasis en el que está
+    (`` **`x`** ``), que el lector de Qt olvida, y las fórmulas llevan el suyo en `StyleProperty`.
+  - Al **guardar**, `replaceWithSentinels` pone las marcas (centinelas) bien anidadas y le quita el
+    énfasis al formato, para que Qt no escriba las suyas. Corre **después** de las fórmulas: sus
+    runs son cursiva. `Nesting` decide dónde pueden ir según las reglas de CommonMark (no junto a
+    un espacio, ni un `*` que abre pegado a otro que cierra). Donde no se puede, dentro de una
+    palabra, se quedan sin énfasis una o varias letras: nunca aparecen asteriscos en el texto.
 
-  *Limitaciones:* la negrita que el usuario aplique a mano dentro de un encabezado no
-  se guarda (el encabezado ya está en negrita, así que no hay nada que la distinga de
-  la estructural; la cursiva y el tachado sí). Y `**` sobre PARTE de un enlace
-  (`[a **b**](u)`) sale como dos enlaces: eso lo parte Qt por su cuenta, también en
-  un párrafo y ya antes de este arreglo.
+  *Limitación:* la negrita que el usuario aplique a mano dentro de un encabezado, o de la primera
+  fila de una tabla, no se guarda: ya están en negrita, y nada la distingue de la estructural.
 - **Formatos de documento (`mdformat`) y documentos literales.** `io/docformat` es el
   ÚNICO sitio que relaciona extensiones con formatos: una tabla (Markdown, texto plano, HTML)
   de la que salen los filtros de los diálogos y qué se puede hacer con cada uno. El
@@ -406,7 +440,7 @@ añadir lógica nueva: hay un `tst_*` por módulo.
   catálogo declarativo `mdtheme`/`ThemeSpec` (Claro, Oscuro, GitHub Light, GitHub
   Dark, Monokai, Alto contraste, Solarized Light, Solarized Dark), persiste la
   clave `theme` (con migración del
-  antiguo booleano `darkTheme`) y recolorea enlaces + resaltado al cambiar. Sobre
+  antiguo booleano `darkTheme`) y recolorea el resaltado (enlaces incluidos) al cambiar. Sobre
   cualquier tema se superpone, **ortogonalmente**, la **luz cálida nocturna**
   (toggle `warmLight`, **activo por defecto**): un tinte cálido **automático y
   gradual según la hora del reloj** del sistema. `warmthForTime` define la
@@ -416,8 +450,7 @@ añadir lógica nueva: hay un `tst_*` por módulo.
   Un `QTimer` refresca cada 60 s y solo repinta si `w` cambió ≥0.02. No afecta a
   enlaces ni resaltado. El controlador es **único de la ventana** (no uno por
   pestaña, que se pisarían sobre la paleta global): `setActiveStack` lo reapunta al
-  editor activo (`retarget`); reaplicar el tema al activar una pestaña es barato
-  porque `recolorLinks` no edita si los enlaces ya están al día y
+  editor activo (`retarget`); reaplicar el tema al activar una pestaña es barato porque
   `CodeBlockHighlighter::setSyntaxColors` es idempotente (no rehace el resaltado si
   los colores no cambian). El menú es *Ver → Tema → «Luz cálida nocturna»*.
 - **«Modificado».** `DocumentIo::isModified()` compara la serialización canónica
@@ -562,7 +595,9 @@ añadir lógica nueva: hay un `tst_*` por módulo.
 - **Vigilancia del archivo en disco.** `QFileSystemWatcher` sobre el archivo
   abierto, con debounce (`QTimer`) e instantánea de bytes para distinguir el propio
   guardado de un cambio externo: si no hay cambios locales recarga solo; si los
-  hay, pregunta.
+  hay, pregunta. Un archivo borrado no se puede vigilar: mientras falta se mira cada segundo. Y
+  como el aviso puede no haber llegado, `FileController::save` compara con el disco antes de
+  escribir. Con un diálogo modal abierto, `onDiskExternalChange` lo deja para después.
 - **Pipeline de carga (`mdrender`).** La secuencia «proteger el fuente →
   `setMarkdown` → pasadas de render (fórmulas, notas al pie, admoniciones)» vive en
   un único sitio: `mdrender::setMarkdownWithExtensions` (con `protect` y
@@ -603,8 +638,8 @@ añadir lógica nueva: hay un `tst_*` por módulo.
     (`QTextBlockFormat::marker()`); el módulo solo aporta el gesto de marcar/
     desmarcar con clic sobre la casilla.
   - `mdfootnote` — referencias `[^id]` y definiciones `[^id]:`. **Sí** toca la
-    carga: `protectFootnotes` sustituye el `:` del rótulo por un centinela de la
-    PUA antes de `setMarkdown` (si no, md4c se comería `[^1]: Ibíd.` por una
+    carga: `protectFootnotes` sustituye el `:` del rótulo por una marca
+    antes de `setMarkdown` (si no, md4c se comería `[^1]: Ibíd.` por una
     definición de enlace de referencia), y `renderFootnotesInDocument` lo restaura
     y da estilo de superíndice a las referencias. No toca el guardado (el `[^id]`
     sobrevive como texto literal). Clic en una referencia salta a su definición.
@@ -758,8 +793,8 @@ una fórmula muy anidada (`\frac{\frac{…}}`, `x^{y^{…}}`) desbordaba la pila
   inicio del grupo (`formulaAtCursor`) para sonar una vez al entrar, no al moverse
   dentro.
 - *Serialización fiel.* `mdtable::documentMarkdown` clona el documento, reemplaza
-  cada grupo de fórmula por una **sentinela** en la PUA de Unicode
-  (`U+F8FE…U+F8FF` envolviendo el índice en `MathSentinelTable`) — texto opaco que
+  cada grupo de fórmula por una **sentinela**
+  (`mdsentinel::kMathOpen`…`kMathClose` envolviendo el índice en `MathSentinelTable`) — texto opaco que
   `QTextDocument::toMarkdown()` no escapa — y reinyecta `$tex$`/`$$tex$$` con
   `restoreMathFromSentinels`. Resultado: los `\sum`, `\frac`, `_`, `*` del TeX
   sobreviven íntegros al round-trip. `unprotectMath` sigue existiendo pero no se usa
@@ -817,8 +852,8 @@ una fórmula muy anidada (`\frac{\frac{…}}`, `x^{y^{…}}`) desbordaba la pila
   código exporta con color (no-op si no hay resaltador, p. ej. en tests).
 - *Multilínea.* `$$...$$` de bloque puede cruzar varias líneas en la fuente
   (estilo Pandoc/Obsidian): `findMath` rastrea la apertura entre líneas y
-  `protectMath` codifica los saltos internos en un placeholder PUA
-  (`kNewlinePlaceholder`) para que el inline-code quepa en una sola línea de
+  `protectMath` codifica los saltos internos en una marca
+  (`mdsentinel::kMathNewline`) para que el inline-code quepa en una sola línea de
   Markdown; `renderMathInDocument` los restaura. Las inline (`$...$`) no cruzan
   líneas (regla habitual). Lo verifican `findFindsMultilineBlockMath` y
   `roundTripPreservesMultilineMath` (+ casos límite: contenido en las líneas

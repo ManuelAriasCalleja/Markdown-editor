@@ -67,19 +67,11 @@ public:
     /// desactivarlo conserva el tema vigente.
     void setFollowSystem(bool on);
 
-    /// Recolorea los enlaces de `editor` con el color del tema actual (no-op si es
-    /// nulo). Útil tras cargar un archivo, cuyos enlaces traen un color fijo del
-    /// Markdown. Recibe el editor explícito: cada pestaña recolorea el suyo, no
-    /// necesariamente el objetivo activo.
-    void recolorLinks(QTextEdit *editor);
-
 signals:
     /// \brief El tema cambió al indicado por `id`.
     void themeChanged(mdtheme::ThemeId id);
 
 private:
-    QColor linkColor() const;
-
     // Mapea un esquema de color del SO a un tema (Oscuro/Claro; Unknown -> Claro).
     static mdtheme::ThemeId themeForScheme(Qt::ColorScheme scheme);
 

@@ -49,7 +49,7 @@ QList<Footnote> definitions(const QString &text);
 /// con un destino de una sola palabra (p. ej. `[^1]: Ibíd.`) la tomaría md4c por
 /// una *definición de enlace de referencia* (`[label]: url`) y se la comería,
 /// rompiendo el round-trip; con espacios no pasa. Para evitarlo de forma uniforme,
-/// sustituye el `:` que sigue al rótulo por un centinela de la PUA, que setMarkdown
+/// sustituye el `:` que sigue al rótulo por un centinela, que setMarkdown
 /// deja pasar como texto. renderFootnotesInDocument() lo restaura a `:` en el
 /// documento, así que el centinela nunca llega ni a la pantalla ni al disco.
 QString protectFootnotes(const QString &markdown);

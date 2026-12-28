@@ -23,6 +23,10 @@ namespace chromezoom {
 /// llame no escale ese widget.
 qreal scaledPointSize(qreal base, int delta);
 
+/// \brief Lo más que se puede ampliar (en puntos). El ajuste sale de un archivo que se puede
+/// editar a mano, y Qt no comprueba que una letra de un millón de puntos quepa en algún sitio.
+constexpr int kMaxDelta = 72;
+
 /// \brief Tamaño que debe tener una ventana de lectura cuya fuente ha crecido en el
 /// factor `scale`, partiendo del tamaño `base` (el cómodo con la fuente sin zoom) y
 /// sin pasar de `limit` (la pantalla disponible; si no es válido, no hay tope).

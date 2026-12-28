@@ -5,21 +5,84 @@
 #include "markdownrender.h"
 
 #include <QFileInfo>
+#include <QRegularExpression>
+#include <QTextBlock>
 #include <QTextCursor>
 #include <QTextDocument>
 #include <QTextEdit>
+#include <QTextFragment>
 
 #include "admonitions.h"
+#include "blockseparators.h"
 #include "charformatfix.h"
+#include "codeblock.h"
+#include "codespanfix.h"
+#include "emphasis.h"
 #include "footnotes.h"
+#include "linktargets.h"
+#include "literalescapes.h"
 #include "mathblocks.h"
+#include "nestedheadings.h"
+#include "sentinels.h"
 #include "supsub.h"
+
+namespace {
+
+// Las marcas que hayan caído en la dirección de un enlace o en los datos de una imagen, donde
+// `find` no llega.
+void removeMarksFromFormats(QTextDocument *doc)
+{
+    static const QRegularExpression re(QStringLiteral("[\\x{FDEA}]\\x{B7}|\\x{B7}[\\x{FDE8}]"));
+    QList<QPair<QPair<int, int>, QTextCharFormat>> changes;
+    for (QTextBlock b = doc->begin(); b.isValid(); b = b.next()) {
+        for (auto it = b.begin(); !it.atEnd(); ++it) {
+            const QTextFragment fragment = it.fragment();
+            QTextCharFormat format = fragment.charFormat();
+            if (!format.isAnchor() && !format.isImageFormat())
+                continue;
+            bool changed = false;
+            const QMap<int, QVariant> properties = format.properties();
+            for (auto p = properties.cbegin(); p != properties.cend(); ++p) {
+                if (p.value().typeId() != QMetaType::QString)
+                    continue;
+                QString value = p.value().toString();
+                if (!value.contains(re))
+                    continue;
+                format.setProperty(p.key(), value.remove(re));
+                changed = true;
+            }
+            if (changed)
+                changes << qMakePair(qMakePair(fragment.position(), fragment.length()), format);
+        }
+    }
+    QTextCursor c(doc);
+    for (const auto &change : std::as_const(changes)) {
+        c.setPosition(change.first.first);
+        c.setPosition(change.first.first + change.first.second, QTextCursor::KeepAnchor);
+        c.setCharFormat(change.second);
+    }
+}
+
+}  // namespace
 
 QString mdrender::protect(const QString &markdown)
 {
-    // Notas al pie primero, luego fórmulas; el super/subíndice al final (sus `^`/`~`
+    // Notas al pie primero, luego fórmulas; el super/subíndice después (sus `^`/`~`
     // no interfieren con `$`/`[^id]`, y así sus centinelas ya no se ven como delimitadores).
-    QString out = mdsupsub::protect(mdmath::protectMath(mdfootnote::protectFootnotes(markdown)));
+    // Los encabezados anidados antes que nada, mientras las líneas son las del usuario. Las
+    // barras de escape, cuando las de las fórmulas ya están a salvo; y lo último, el código en
+    // línea, que para entonces incluye las fórmulas.
+    QString out = mdmath::protectMath(
+        mdfootnote::protectFootnotes(mdnestedheading::protect(mdlink::protect(markdown))));
+    out = mdemphasis::protect(mdsupsub::protect(mdescape::protect(out)));
+    out = mdseparator::protectItemCode(mdseparator::joinBlankLines(out));
+    out = mdcodeblock::protectAdjacentFences(out);
+
+    // Qt toma por metadatos, y descarta, lo que haya entre un `---` inicial y el siguiente.
+    // Los metadatos de verdad ya los ha separado DocumentIo: aquí son dos rayas, con texto
+    // del usuario entre ellas. La línea en blanco hace que no los reconozca.
+    if (out.startsWith(QLatin1String("---")))
+        out.prepend(QLatin1Char('\n'));
 
     // Salto de línea final: RODEO a un fallo de Qt, no una preferencia de estilo.
     // `QTextDocument::setMarkdown` **mata el proceso** en Windows (0xC0000005:
@@ -55,7 +118,16 @@ void mdrender::renderPasses(QTextDocument *doc)
     // (parpadeo visible al cargar un archivo grande) y las fusiona en un solo undo.
     QTextCursor cursor(doc);
     cursor.beginEditBlock();
-    // Antes que nada: reponer el formato de carácter que el importador de Qt deja
+    mdseparator::removeStrayCellBlocks(doc);
+    mdseparator::clearItemFillers(doc);
+    removeMarksFromFormats(doc);
+    mdlink::render(doc);
+    mdescape::render(doc);
+    mdemphasis::render(doc);
+    mdcodespan::unescapeCellPipes(doc);
+    mdcodeblock::numberFences(doc);
+    mdnestedheading::render(doc);
+    // Antes que las demás: reponer el formato de carácter que el importador de Qt deja
     // mal (encabezados cortados tras un span, tamaño de código clavado). Va primero
     // para que las demás pasadas partan del formato bueno: los runs de una fórmula
     // heredan el del code span protegido, que en un encabezado ya viene arreglado.

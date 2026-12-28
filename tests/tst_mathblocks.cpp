@@ -10,6 +10,7 @@
 
 #include "mathblocks.h"
 #include "mathlayout.h"
+#include "sentinels.h"
 #include "tableedit.h"
 
 // Pruebas del módulo mdmath: localización de fórmulas en el Markdown fuente,
@@ -21,6 +22,7 @@ class TestMathBlocks : public QObject
 
 private slots:
     void findFindsInlineAndBlock();
+    void charactersOutsideTheBasicPlane();
     void findIgnoresInsideInlineCode();
     void findIgnoresInsideFencedCode();
     void findIgnoresEscapedDollars();
@@ -51,6 +53,19 @@ private slots:
     void renderFormulaRunsPicksObjectFor2D();
     void unicodeToLatexMapsTechnicalChars();
 };
+
+void TestMathBlocks::charactersOutsideTheBasicPlane()
+{
+    for (const QString &tex : {QStringLiteral("x^😀"), QStringLiteral("x_𝒞 + 1"),
+                               QStringLiteral("\\left😀 a \\not𝒞"), QStringLiteral("x^\\😀")}) {
+        const QList<mdmath::MathRun> runs = mdmath::renderTexAsRuns(tex, QTextCharFormat());
+        QVERIFY(!runs.isEmpty());
+        for (const mdmath::MathRun &run : runs)
+            QVERIFY2(run.text.isValidUtf16(), qPrintable(tex));
+    }
+    QCOMPARE(mdmath::renderTexAsRuns(QStringLiteral("x^😀"), QTextCharFormat()).last().text,
+             QStringLiteral("😀"));
+}
 
 void TestMathBlocks::findFindsInlineAndBlock()
 {
@@ -96,7 +111,7 @@ void TestMathBlocks::findIgnoresPricesWithLeadingSpace()
 void TestMathBlocks::protectWrapsAllMath()
 {
     const QString out = mdmath::protectMath(QStringLiteral("a $x_1$ b"));
-    QCOMPARE(out, QStringLiteral("a ``$x_1$`` b"));
+    QCOMPARE(out, QStringLiteral("a ``") + mdsentinel::kMathSpan + QStringLiteral("$x_1$`` b"));
 }
 
 void TestMathBlocks::unprotectIsInverseOfProtect()

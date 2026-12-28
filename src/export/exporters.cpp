@@ -7,10 +7,14 @@
 
 #include "exportutil.h"
 #include "langtag.h"
+#include "literalescapes.h"
 #include "mathblocks.h"
 #include "printdecor.h"
+#include "themespec.h"
 
 #include <QAbstractTextDocumentLayout>
+#include <QFile>
+#include <QFileInfo>
 #include <QImage>
 #include <QPixmap>
 #include <QTextImageFormat>
@@ -198,6 +202,26 @@ void bakeCodeHighlighting(const QTextDocument *src, QTextDocument *out)
         }
     }
 }
+
+// El color de los enlaces lo pinta el resaltador, según el tema. En el documento queda el
+// que hubiera al cargarlo, que puede ser el de un tema oscuro: ilegible sobre papel.
+void bakeLinkColor(QTextDocument *out)
+{
+    const QColor color = mdtheme::specFor(mdtheme::ThemeId::Light).link;
+    QList<QPair<int, int>> links;
+    for (QTextBlock b = out->begin(); b.isValid(); b = b.next())
+        for (auto it = b.begin(); !it.atEnd(); ++it)
+            if (it.fragment().charFormat().isAnchor())
+                links.append({it.fragment().position(), it.fragment().length()});
+    QTextCharFormat fmt;
+    fmt.setForeground(color);
+    QTextCursor cursor(out);
+    for (const auto &[position, length] : std::as_const(links)) {
+        cursor.setPosition(position);
+        cursor.setPosition(position + length, QTextCursor::KeepAnchor);
+        cursor.mergeCharFormat(fmt);
+    }
+}
 } // namespace
 
 QTextDocument *cloneForExport(const QTextDocument *src, bool keepFontSizes)
@@ -234,6 +258,8 @@ QTextDocument *cloneForExport(const QTextDocument *src, bool keepFontSizes)
     out->setDefaultFont(df);
 
     bakeCodeHighlighting(src, out);  // conserva el color del código (overlay -> char format)
+    bakeLinkColor(out);
+    mdescape::clearMarks(out);
     QTextCursor c(out);
     struct MathEdit { int start; int end; bool isObject; QString tex; QTextCharFormat cleared; };
     QList<MathEdit> edits;
@@ -252,6 +278,7 @@ QTextDocument *cloneForExport(const QTextDocument *src, bool keepFontSizes)
                 cf.clearProperty(mdmath::IsMathProperty);
                 cf.clearProperty(mdmath::MathTexProperty);
                 cf.clearProperty(mdmath::MathBlockProperty);
+                cf.clearProperty(mdmath::MathIdProperty);
                 edits.append({frag.position(), frag.position() + frag.length(), false,
                               QString(), cf});
             }
@@ -396,6 +423,16 @@ void paintDocumentPage(QPainter *painter, QTextDocument *doc, const QRectF &page
     painter->setClipRect(pageBody, Qt::IntersectClip);
     doc->documentLayout()->draw(painter, ctx);
     painter->restore();
+}
+
+bool isCompletePdf(const QString &path)
+{
+    QFile file(path);
+    const qint64 size = QFileInfo(path).size();
+    if (size <= 0 || !file.open(QIODevice::ReadOnly))
+        return false;
+    file.seek(qMax<qint64>(0, size - 64));
+    return file.read(64).trimmed().endsWith("%%EOF");
 }
 
 void paintPaginated(QPrinter *printer, QTextDocument *doc, bool footerPageNumbers)

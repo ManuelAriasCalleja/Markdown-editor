@@ -17,6 +17,7 @@
 #include <QTextDocument>
 #include <QTextLayout>
 
+#include "mathclipboard.h"
 #include "typography.h"
 
 namespace {
@@ -128,6 +129,9 @@ void FocusEditor::paintEvent(QPaintEvent *event)
     // inicio del documento) mantiene el coste proporcional a lo visible, no al total.
     for (QTextBlock b = cursorForPosition(QPoint(0, band.top())).block(); b.isValid();
          b = b.next()) {
+        const QRect top = cursorRect(QTextCursor(b));
+        if (top.top() > band.bottom())
+            break;  // por debajo de la zona a repintar: los bloques siguientes también
         const QTextBlockFormat bf = b.blockFormat();
         if (bf.intProperty(QTextFormat::BlockQuoteLevel) <= 0)
             continue;
@@ -136,16 +140,12 @@ void FocusEditor::paintEvent(QPaintEvent *event)
         // cursorRect ya las da con el scroll y la columna centrada aplicados, así que
         // la barra sigue a la sangría de la cita (más a la derecha si está anidada) y
         // a la columna del modo sin distracciones sin cálculos extra.
-        QTextCursor cStart(b);
         QTextCursor cEnd(b);
         cEnd.setPosition(b.position() + qMax(0, b.length() - 1));
-        const QRect top = cursorRect(cStart);
         const QRect bottom = cursorRect(cEnd);
 
         if (bottom.bottom() < band.top())
             continue;  // por encima de la zona a repintar
-        if (top.top() > band.bottom())
-            break;     // por debajo: los bloques siguientes también
 
         const QColor bar = mdtypography::quoteBarColor(
             bf.background().style() != Qt::NoBrush ? bf.background().color() : QColor(),
@@ -173,8 +173,24 @@ bool FocusEditor::canInsertFromMimeData(const QMimeData *source) const
     return source->hasImage() || QTextEdit::canInsertFromMimeData(source);
 }
 
+QMimeData *FocusEditor::createMimeDataFromSelection() const
+{
+    QMimeData *data = QTextEdit::createMimeDataFromSelection();
+    if (acceptRichText())
+        mdmath::addFormulasTo(data, textCursor());
+    return data;
+}
+
 void FocusEditor::insertFromMimeData(const QMimeData *source)
 {
+    if (acceptRichText()) {
+        QTextCursor cursor = textCursor();
+        if (mdmath::pasteWithFormulas(cursor, source)) {
+            setTextCursor(cursor);
+            ensureCursorVisible();
+            return;
+        }
+    }
     if (m_mimeInsertHandler && m_mimeInsertHandler(source))
         return;
     QTextEdit::insertFromMimeData(source);

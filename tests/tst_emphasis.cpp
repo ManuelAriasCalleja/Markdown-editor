@@ -5,7 +5,7 @@
 #include <QTextDocument>
 #include <QTextFragment>
 
-#include "headingemphasis.h"
+#include "emphasis.h"
 #include "markdownrender.h"
 #include "tableedit.h"
 
@@ -13,7 +13,7 @@
 // ESCRIBE al guardar: `## uno **negrita** y *cursiva* fin` volvía a disco como
 // `## uno negrita y cursiva fin`. Pérdida real de contenido, y solo en encabezados
 // (en párrafos, citas, listas y celdas de tabla Qt lo emite bien).
-class TestHeadingEmphasis : public QObject
+class TestEmphasis : public QObject
 {
     Q_OBJECT
 
@@ -33,6 +33,9 @@ private slots:
     void roundTripIsStable();
     void noSentinelLeaksIntoTheMarkdown();
     void trailingSpaceStaysOutsideTheMarks();
+    void crossedRunsNest();
+    void gluedMarksNeverReachTheText();
+    void codeKeepsItsEmphasis();
     void nullSafe();
 };
 
@@ -52,26 +55,26 @@ QString roundTrip(const QString &md)
 }  // namespace
 
 // El caso que se reportó.
-void TestHeadingEmphasis::boldSurvivesRoundTrip()
+void TestEmphasis::boldSurvivesRoundTrip()
 {
     QCOMPARE(roundTrip(QStringLiteral("## uno **negrita** fin\n")),
              QStringLiteral("## uno **negrita** fin"));
 }
 
-void TestHeadingEmphasis::italicSurvivesRoundTrip()
+void TestEmphasis::italicSurvivesRoundTrip()
 {
     QCOMPARE(roundTrip(QStringLiteral("## uno *cursiva* fin\n")),
              QStringLiteral("## uno *cursiva* fin"));
 }
 
-void TestHeadingEmphasis::strikeSurvivesRoundTrip()
+void TestEmphasis::strikeSurvivesRoundTrip()
 {
     QCOMPARE(roundTrip(QStringLiteral("## uno ~~tachado~~ fin\n")),
              QStringLiteral("## uno ~~tachado~~ fin"));
 }
 
 // Negrita y cursiva sobre el mismo run: un solo par anidado, no dos sueltos.
-void TestHeadingEmphasis::boldAndItalicNestTogether()
+void TestEmphasis::boldAndItalicNestTogether()
 {
     QCOMPARE(roundTrip(QStringLiteral("## uno ***ambas*** fin\n")),
              QStringLiteral("## uno ***ambas*** fin"));
@@ -79,13 +82,13 @@ void TestHeadingEmphasis::boldAndItalicNestTogether()
 
 // Si el énfasis ABRE el encabezado, el run del `**` es el primero del bloque y no
 // queda ningún fragmento con el formato estructural del que distinguirlo.
-void TestHeadingEmphasis::emphasisAtStartOfHeadingSurvives()
+void TestEmphasis::emphasisAtStartOfHeadingSurvives()
 {
     QCOMPARE(roundTrip(QStringLiteral("## **al principio** fin\n")),
              QStringLiteral("## **al principio** fin"));
 }
 
-void TestHeadingEmphasis::everyHeadingLevelSurvives()
+void TestEmphasis::everyHeadingLevelSurvives()
 {
     for (int level = 1; level <= 6; ++level) {
         const QString hashes(level, QLatin1Char('#'));
@@ -97,7 +100,7 @@ void TestHeadingEmphasis::everyHeadingLevelSurvives()
 // Dos fragmentos contiguos con el mismo énfasis (aquí un enlace en negrita seguido de
 // más negrita) tienen que compartir un par de marcas: `**x****y**` no es negrita para
 // ningún lector de Markdown.
-void TestHeadingEmphasis::adjacentRunsShareOnePairOfMarks()
+void TestEmphasis::adjacentRunsShareOnePairOfMarks()
 {
     const QString out = roundTrip(
         QStringLiteral("## uno **[enlace](http://e.com) y mas** fin\n"));
@@ -107,7 +110,7 @@ void TestHeadingEmphasis::adjacentRunsShareOnePairOfMarks()
 
 // El encabezado va entero en negrita por ser encabezado: eso NO es un `**` del fuente
 // y no debe aparecer al guardar. El h4 es el nivel delicado (su paso de tamaño es 0).
-void TestHeadingEmphasis::plainHeadingGainsNoMarks()
+void TestEmphasis::plainHeadingGainsNoMarks()
 {
     QCOMPARE(roundTrip(QStringLiteral("## solo texto\n")), QStringLiteral("## solo texto"));
     QCOMPARE(roundTrip(QStringLiteral("#### solo texto\n")), QStringLiteral("#### solo texto"));
@@ -115,7 +118,7 @@ void TestHeadingEmphasis::plainHeadingGainsNoMarks()
 
 // Código y enlaces sí los emite Qt: no hay que añadirles nada (y el código no puede
 // acabar con las marcas DENTRO de los acentos graves).
-void TestHeadingEmphasis::codeSpanAndLinkAreNotDoubleMarked()
+void TestEmphasis::codeSpanAndLinkAreNotDoubleMarked()
 {
     QCOMPARE(roundTrip(QStringLiteral("## uno `codigo` y [enlace](http://e.com)\n")),
              QStringLiteral("## uno `codigo` y [enlace](http://e.com)"));
@@ -123,27 +126,24 @@ void TestHeadingEmphasis::codeSpanAndLinkAreNotDoubleMarked()
 
 // Los runs de una fórmula son cursiva: si el paso de los encabezados corriera antes
 // que el de las fórmulas, saldrían envueltos en `*…*`.
-void TestHeadingEmphasis::formulaInHeadingIsNotItalicised()
+void TestEmphasis::formulaInHeadingIsNotItalicised()
 {
     const QString out = roundTrip(QStringLiteral("## uno $x^2$ fin\n"));
     QVERIFY2(!out.contains(QLatin1Char('*')), qPrintable(out));
     QCOMPARE(out, QStringLiteral("## uno $x^2$ fin"));
 }
 
-// Énfasis sobre PARTE de un enlace. Qt parte ese enlace en dos —`[a ](u)[b](u)`—, y lo
-// hace también en un párrafo y ya antes de este arreglo: es cosa suya, no de aquí. Lo
-// que sí se comprueba es que el énfasis sobrevive y que la salida es estable.
-void TestHeadingEmphasis::emphasisInsideALinkKeepsItsMarks()
+// Énfasis sobre PARTE de un enlace: Qt lo partía en dos.
+void TestEmphasis::emphasisInsideALinkKeepsItsMarks()
 {
-    const QString once = roundTrip(
-        QStringLiteral("## Un [enlace **destacado**](https://ejemplo.com) dentro\n"));
-    QVERIFY2(once.contains(QStringLiteral("**[destacado](https://ejemplo.com)**")),
-             qPrintable(once));
-    QCOMPARE(roundTrip(once + QLatin1Char('\n')), once);
+    const QString md =
+        QStringLiteral("Un [enlace **destacado**](https://ejemplo.com) dentro");
+    QCOMPARE(roundTrip(md), md);
+    QCOMPARE(roundTrip(QStringLiteral("## ") + md), QStringLiteral("## ") + md);
 }
 
 // Fuera de los encabezados no se toca nada: ahí Qt ya emitía las marcas.
-void TestHeadingEmphasis::bodyEmphasisIsUnaffected()
+void TestEmphasis::bodyEmphasisIsUnaffected()
 {
     QCOMPARE(roundTrip(QStringLiteral("Parrafo **negrita** y *cursiva* fin\n")),
              QStringLiteral("Parrafo **negrita** y *cursiva* fin"));
@@ -153,23 +153,23 @@ void TestHeadingEmphasis::bodyEmphasisIsUnaffected()
 
 // Guardar dos veces no duplica las marcas (la marca de carga se conserva y los
 // centinelas no dejan rastro en el documento).
-void TestHeadingEmphasis::roundTripIsStable()
+void TestEmphasis::roundTripIsStable()
 {
     const QString once = roundTrip(QStringLiteral("## uno **negrita** y *cursiva* fin\n"));
     QCOMPARE(roundTrip(once + QLatin1Char('\n')), once);
 }
 
-void TestHeadingEmphasis::noSentinelLeaksIntoTheMarkdown()
+void TestEmphasis::noSentinelLeaksIntoTheMarkdown()
 {
     const QString out = roundTrip(
         QStringLiteral("## **a** y *b* y ~~c~~\n\ntexto\n\n### **d**\n"));
     for (const QChar &ch : out)
-        QVERIFY2(ch.unicode() < 0xE000 || ch.unicode() > 0xF8FF, qPrintable(out));
+        QVERIFY2(ch.unicode() < 0xFDD0 || ch.unicode() > 0xFDEF, qPrintable(out));
 }
 
 // Un run que acaba en espacio (lo produce, por ejemplo, pegar HTML) no puede llevar la
 // marca de cierre tras el espacio: `*a *` no es cursiva para un lector de Markdown.
-void TestHeadingEmphasis::trailingSpaceStaysOutsideTheMarks()
+void TestEmphasis::trailingSpaceStaysOutsideTheMarks()
 {
     QTextDocument doc;
     QTextCursor c(&doc);
@@ -185,12 +185,62 @@ void TestHeadingEmphasis::trailingSpaceStaysOutsideTheMarks()
              QStringLiteral("## *cursiva* fin"));
 }
 
-void TestHeadingEmphasis::nullSafe()
+// En Markdown una marca no puede cerrarse dentro de otra: hay que partirla.
+void TestEmphasis::crossedRunsNest()
 {
-    mdheademph::markExplicitBold(nullptr);
-    mdheademph::replaceWithSentinels(nullptr);
-    QCOMPARE(mdheademph::restoreFromSentinels(QString()), QString());
+    QTextDocument doc;
+    QTextCursor c(&doc);
+    QTextCharFormat bold;
+    bold.setFontWeight(QFont::Bold);
+    QTextCharFormat both = bold;
+    both.setFontItalic(true);
+    QTextCharFormat italic;
+    italic.setFontItalic(true);
+    c.insertText(QStringLiteral("uno "), bold);
+    c.insertText(QStringLiteral("dos "), both);
+    c.insertText(QStringLiteral("tres"), italic);
+    QCOMPARE(mdtable::documentMarkdown(&doc).trimmed(), QStringLiteral("**uno *dos*** *tres*"));
 }
 
-QTEST_MAIN(TestHeadingEmphasis)
-#include "tst_headingemphasis.moc"
+// Pegados, los asteriscos de uno y otro no se distinguen: se queda sin énfasis una letra, pero
+// no aparecen asteriscos en el texto.
+void TestEmphasis::gluedMarksNeverReachTheText()
+{
+    QTextDocument doc;
+    QTextCursor c(&doc);
+    QTextCharFormat bold;
+    bold.setFontWeight(QFont::Bold);
+    QTextCharFormat italic;
+    italic.setFontItalic(true);
+    c.insertText(QStringLiteral("Quijo"), bold);
+    c.insertText(QStringLiteral("tesco"), italic);
+    c.insertText(QStringLiteral(" * "), bold);
+    c.insertText(QStringLiteral("**"), italic);
+    const QString once = mdtable::documentMarkdown(&doc);
+    QTextDocument again;
+    again.setMarkdown(mdrender::protect(once), mdrender::kMarkdownFeatures);
+    mdrender::renderPasses(&again);
+    QCOMPARE(again.firstBlock().text(), doc.firstBlock().text());
+    QCOMPARE(mdtable::documentMarkdown(&again), once);
+}
+
+// Qt no le pone al código el énfasis en el que está, y al guardar se perdía.
+void TestEmphasis::codeKeepsItsEmphasis()
+{
+    const QString md = QStringLiteral("**`a`** *`b` c* ~~`d`~~ **e `f` *g***");
+    QTextDocument doc;
+    doc.setMarkdown(mdrender::protect(md), mdrender::kMarkdownFeatures);
+    mdrender::renderPasses(&doc);
+    QVERIFY(doc.firstBlock().begin().fragment().charFormat().fontWeight() >= QFont::Bold);
+    QCOMPARE(mdtable::documentMarkdown(&doc).trimmed(), md);
+}
+
+void TestEmphasis::nullSafe()
+{
+    mdemphasis::markExplicitBold(nullptr);
+    mdemphasis::replaceWithSentinels(nullptr);
+    QCOMPARE(mdemphasis::restoreFromSentinels(QString()), QString());
+}
+
+QTEST_MAIN(TestEmphasis)
+#include "tst_emphasis.moc"

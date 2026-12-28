@@ -9,6 +9,8 @@
 #include <QTextCursor>
 #include <QTextDocument>
 
+#include "literalescapes.h"
+
 namespace {
 
 // Primera «línea» de un bloque: dentro de un QTextBlock los saltos de párrafo son
@@ -99,7 +101,7 @@ void mdadmonition::renderAdmonitionsInDocument(QTextDocument *doc)
         if (!isBlockquote(block.blockFormat()))
             continue;
         const QString kw = markerKeyword(block.text());
-        if (kw.isEmpty())
+        if (kw.isEmpty() || mdescape::hasLiteralMarker(block))
             continue;
 
         const QColor accent = accentFor(kw);

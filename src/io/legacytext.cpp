@@ -16,6 +16,7 @@ namespace {
 
 const QString kWestern = QStringLiteral("windows-1252");
 const QString kLatin9 = QStringLiteral("ISO-8859-15");
+const QString kLatin2 = QStringLiteral("ISO-8859-2");
 const QString kDos = QStringLiteral("IBM850");
 
 // 0x80–0x9F de Windows-1252 (0 = sin asignar); el resto coincide con Latin-1. Va aquí,
@@ -54,6 +55,31 @@ QString decodeLatin9(const QByteArray &bytes)
     return text;
 }
 
+// 0xA0–0xFF de ISO-8859-2. Es la de varios diccionarios de Europa central, y sin ella el
+// corrector los daría por inservibles donde Qt va sin ICU.
+constexpr std::array<char16_t, 96> kLatin2High = {
+    0x00A0, 0x0104, 0x02D8, 0x0141, 0x00A4, 0x013D, 0x015A, 0x00A7,
+    0x00A8, 0x0160, 0x015E, 0x0164, 0x0179, 0x00AD, 0x017D, 0x017B,
+    0x00B0, 0x0105, 0x02DB, 0x0142, 0x00B4, 0x013E, 0x015B, 0x02C7,
+    0x00B8, 0x0161, 0x015F, 0x0165, 0x017A, 0x02DD, 0x017E, 0x017C,
+    0x0154, 0x00C1, 0x00C2, 0x0102, 0x00C4, 0x0139, 0x0106, 0x00C7,
+    0x010C, 0x00C9, 0x0118, 0x00CB, 0x011A, 0x00CD, 0x00CE, 0x010E,
+    0x0110, 0x0143, 0x0147, 0x00D3, 0x00D4, 0x0150, 0x00D6, 0x00D7,
+    0x0158, 0x016E, 0x00DA, 0x0170, 0x00DC, 0x00DD, 0x0162, 0x00DF,
+    0x0155, 0x00E1, 0x00E2, 0x0103, 0x00E4, 0x013A, 0x0107, 0x00E7,
+    0x010D, 0x00E9, 0x0119, 0x00EB, 0x011B, 0x00ED, 0x00EE, 0x010F,
+    0x0111, 0x0144, 0x0148, 0x00F3, 0x00F4, 0x0151, 0x00F6, 0x00F7,
+    0x0159, 0x016F, 0x00FA, 0x0171, 0x00FC, 0x00FD, 0x0163, 0x02D9};
+
+QString decodeLatin2(const QByteArray &bytes)
+{
+    QString text = QString::fromLatin1(bytes);
+    for (QChar &c : text)
+        if (c.unicode() >= 0xA0)
+            c = QChar(kLatin2High.at(c.unicode() - 0xA0));
+    return text;
+}
+
 // Un carácter de control que ningún texto lleva: o es binario, o la codificación no es.
 bool isImpossible(QChar c)
 {
@@ -83,7 +109,7 @@ const QList<Encoding> &known()
         {kDos, QT_TRANSLATE_NOOP("MainWindow", "Europa occidental, MS-DOS (CP850)")},
         {QStringLiteral("windows-1250"),
          QT_TRANSLATE_NOOP("MainWindow", "Europa central y oriental (Windows-1250)")},
-        {QStringLiteral("ISO-8859-2"),
+        {kLatin2,
          QT_TRANSLATE_NOOP("MainWindow", "Europa central y oriental (ISO-8859-2)")},
         {QStringLiteral("windows-1251"),
          QT_TRANSLATE_NOOP("MainWindow", "Cirílico (Windows-1251)")},
@@ -172,6 +198,8 @@ QString decode(const QByteArray &bytes, const QString &encoding, bool *ok)
         text = decodeCp1252(bytes, &fine);
     } else if (encoding == kLatin9) {
         text = decodeLatin9(bytes);
+    } else if (encoding == kLatin2) {
+        text = decodeLatin2(bytes);
     } else {
         QStringDecoder decoder(encoding.toLatin1().constData());  // quita el BOM si lo hay (UTF-16)
         if (decoder.isValid())
@@ -181,6 +209,22 @@ QString decode(const QByteArray &bytes, const QString &encoding, bool *ok)
     if (ok)
         *ok = fine && std::none_of(text.cbegin(), text.cend(), isImpossible);
     return text;
+}
+
+QString alphabet(const QString &encoding)
+{
+    QString name = encoding.trimmed().toLower();
+    name.replace(QLatin1String("iso8859"), QLatin1String("iso-8859"));
+    name.remove(QLatin1String("microsoft-"));
+    if (name.startsWith(QLatin1String("cp125")))
+        name.replace(0, 2, QStringLiteral("windows-"));
+    if (const QString known = canonicalName(name); !known.isEmpty())
+        name = known;
+    QByteArray bytes(256, '\0');
+    for (int i = 0; i < bytes.size(); ++i)
+        bytes[i] = char(i);
+    const QString text = decode(bytes, name);
+    return text.size() == bytes.size() ? text : QString();
 }
 
 QList<Encoding> candidates(const QByteArray &bytes, const QString &language,

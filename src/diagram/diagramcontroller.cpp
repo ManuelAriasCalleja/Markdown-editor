@@ -13,6 +13,7 @@
 #include <QUrl>
 
 #include "appsettings.h"
+#include "codeblock.h"
 #include "diagramdoc.h"
 #include "diagramrenderer.h"
 #include "installcmd.h"
@@ -49,7 +50,12 @@ DiagramController::DiagramController(QTextEdit *editor, QObject *parent)
     m_enabled = AppSettings::diagramPreview();
     m_debounce->setSingleShot(true);
     m_debounce->setInterval(600);  // no renderizar en cada tecla
-    connect(m_debounce, &QTimer::timeout, this, &DiagramController::refresh);
+    connect(m_debounce, &QTimer::timeout, this, [this] {
+        // Recién deshecho algo, tocar el documento impediría rehacerlo. Las previews las ha
+        // repuesto el propio historial; se pondrán al día con la próxima edición.
+        if (!m_editor->document()->isRedoAvailable())
+            refresh();
+    });
     connect(m_renderer, &DiagramRenderer::rendered, this, &DiagramController::onRendered);
 
     // Aviso de fallo de render. Un diagrama a medio teclear falla todo el rato
@@ -78,6 +84,7 @@ void DiagramController::setEnabled(bool on)
     m_enabled = on;
     AppSettings::setDiagramPreview(on);
     if (on) {
+        m_editor->document()->clearUndoRedoStacks(QTextDocument::RedoStack);  // ver onRendered
         refresh();  // vuelve a renderizar los bloques ya presentes
     } else {
         // Apagar: cancela lo pendiente y retira TODAS las previews (un conjunto de
@@ -100,14 +107,13 @@ QList<DiagramController::Region> DiagramController::scanRegions() const
             b = b.next();
             continue;
         }
-        // Grupo de bloques de código contiguos con el mismo lenguaje (un bloque
-        // vallado = un QTextBlock por línea).
+        // Las líneas de un mismo bloque de código (un bloque vallado = un QTextBlock por
+        // línea). Dos diagramas seguidos son dos regiones.
         const QString lang = bf.stringProperty(QTextFormat::BlockCodeLanguage);
         QStringList lines;
         QTextBlock last = b;
         QTextBlock n = b;
-        while (n.isValid() && n.blockFormat().hasProperty(QTextFormat::BlockCodeFence)
-               && n.blockFormat().stringProperty(QTextFormat::BlockCodeLanguage) == lang) {
+        while (n.isValid() && mdcodeblock::sameFence(n.blockFormat(), bf)) {
             lines << n.text();
             last = n;
             n = n.next();
@@ -142,18 +148,30 @@ void DiagramController::refresh()
     const QList<Region> regions = scanRegions();
     removeOrphanPreviews(regions);
 
+    QSet<QString> seen;  // dos diagramas iguales se piden una vez
     for (const Region &r : regions) {
-        if (r.source.trimmed().isEmpty())
+        if (r.source.trimmed().isEmpty() || seen.contains(r.source))
             continue;
-        const QString hash = sourceHash(r.source);
+        seen.insert(r.source);
         if (DiagramRenderer::isAvailable(r.kind)) {
             m_renderer->render(r.kind, r.source);  // async → onRendered coloca la imagen
         } else {
             // Herramienta ausente: marcador inline con la orden de la plataforma.
-            setPreviewBlock(r.lastBlockNumber, hash, /*placeholder=*/true, QImage(),
-                            placeholderText(r.kind));
+            setPreviews(r.source, /*placeholder=*/true, QImage(), placeholderText(r.kind));
         }
     }
+}
+
+void DiagramController::setPreviews(const QString &source, bool placeholder,
+                                    const QImage &image, const QString &text)
+{
+    // Los números de bloque solo valen hasta la primera inserción: se vuelven a mirar aquí,
+    // y se va de abajo arriba para no mover los que faltan.
+    const QList<Region> regions = scanRegions();
+    for (qsizetype i = regions.size() - 1; i >= 0; --i)
+        if (regions.at(i).source == source)
+            setPreviewBlock(regions.at(i).lastBlockNumber, sourceHash(source), placeholder,
+                            image, text);
 }
 
 void DiagramController::removeOrphanPreviews(const QList<Region> &regions)
@@ -180,27 +198,38 @@ void DiagramController::removeOrphanPreviews(const QList<Region> &regions)
     if (orphanPositions.isEmpty())
         return;
 
-    m_updating = true;
-    const bool wasModified = doc->isModified();
-    QTextCursor c(doc);
-    c.beginEditBlock();
-    for (auto it = orphanPositions.crbegin(); it != orphanPositions.crend(); ++it) {
-        QTextCursor del(doc);
-        del.setPosition(*it);
-        const QTextBlock block = del.block();
-        del.movePosition(QTextCursor::StartOfBlock);
-        if (block.next().isValid())
-            del.setPosition(block.next().position(), QTextCursor::KeepAnchor);
-        else {
-            del.movePosition(QTextCursor::EndOfBlock, QTextCursor::KeepAnchor);
-            if (block.position() > 0) {
-                del.setPosition(block.position() - 1);
-                del.movePosition(QTextCursor::End, QTextCursor::KeepAnchor);
+    editPreviews([&] {
+        for (auto it = orphanPositions.crbegin(); it != orphanPositions.crend(); ++it) {
+            QTextCursor del(doc);
+            del.setPosition(*it);
+            const QTextBlock block = del.block();
+            del.movePosition(QTextCursor::StartOfBlock);
+            if (block.next().isValid())
+                del.setPosition(block.next().position(), QTextCursor::KeepAnchor);
+            else {
+                del.movePosition(QTextCursor::EndOfBlock, QTextCursor::KeepAnchor);
+                if (block.position() > 0) {
+                    del.setPosition(block.position() - 1);
+                    del.movePosition(QTextCursor::End, QTextCursor::KeepAnchor);
+                }
             }
+            del.removeSelectedText();
         }
-        del.removeSelectedText();
-    }
-    c.endEditBlock();
+    });
+}
+
+void DiagramController::editPreviews(const std::function<void()> &change)
+{
+    QTextDocument *doc = m_editor->document();
+    const bool wasModified = doc->isModified();
+    const bool undoable = doc->isUndoAvailable();
+    m_updating = true;
+    QTextCursor cursor(doc);
+    cursor.joinPreviousEditBlock();
+    change();
+    cursor.endEditBlock();
+    if (!undoable)
+        doc->clearUndoRedoStacks();  // recién abierto: no hay nada del usuario que deshacer
     doc->setModified(wasModified);
     m_updating = false;
 }
@@ -215,15 +244,10 @@ void DiagramController::onRendered(mddiagram::Kind, const QString &source, const
         m_pendingFailSource.clear();
     }
 
-    // Encuentra el grupo de diagrama cuya fuente coincide (el documento pudo
-    // cambiar desde que se pidió el render) y coloca la imagen bajo él.
-    for (const Region &r : scanRegions()) {
-        if (r.source != source)
-            continue;
-        setPreviewBlock(r.lastBlockNumber, sourceHash(source), /*placeholder=*/false,
-                        image, QString());
-        return;
-    }
+    if (m_editor->document()->isRedoAvailable())
+        return;  // como en el temporizador; la imagen queda en la caché para la próxima
+    // Bajo cada diagrama con esa fuente (el documento pudo cambiar desde que se pidió).
+    setPreviews(source, /*placeholder=*/false, image, QString());
 }
 
 void DiagramController::onFailed(mddiagram::Kind kind, const QString &source,
@@ -285,45 +309,41 @@ void DiagramController::setPreviewBlock(int lastBlockNumber, const QString &hash
         && after.blockFormat().boolProperty(mddiagram::PreviewPlaceholderProperty) == placeholder)
         return;
 
-    m_updating = true;
-    const bool wasModified = doc->isModified();
+    editPreviews([&] {
+        QTextCursor c(doc);
+        if (hasPreview) {
+            c.setPosition(after.position());
+            c.movePosition(QTextCursor::StartOfBlock);
+            c.movePosition(QTextCursor::EndOfBlock, QTextCursor::KeepAnchor);
+            c.removeSelectedText();
+        } else {
+            c.setPosition(last.position());
+            c.movePosition(QTextCursor::EndOfBlock);
+            c.insertBlock();
+        }
+        QTextBlockFormat bf;
+        bf.setProperty(mddiagram::PreviewBlockProperty, true);
+        bf.setProperty(mddiagram::PreviewSourceProperty, hash);
+        bf.setProperty(mddiagram::PreviewPlaceholderProperty, placeholder);
+        bf.setAlignment(Qt::AlignHCenter);
+        c.setBlockFormat(bf);
 
-    QTextCursor c(doc);
-    if (hasPreview) {
-        c.setPosition(after.position());
-        c.movePosition(QTextCursor::StartOfBlock);
-        c.movePosition(QTextCursor::EndOfBlock, QTextCursor::KeepAnchor);
-        c.removeSelectedText();
-    } else {
-        c.setPosition(last.position());
-        c.movePosition(QTextCursor::EndOfBlock);
-        c.insertBlock();
-    }
-    QTextBlockFormat bf;
-    bf.setProperty(mddiagram::PreviewBlockProperty, true);
-    bf.setProperty(mddiagram::PreviewSourceProperty, hash);
-    bf.setProperty(mddiagram::PreviewPlaceholderProperty, placeholder);
-    bf.setAlignment(Qt::AlignHCenter);
-    c.setBlockFormat(bf);
-
-    if (placeholder) {
-        // Marcador de texto atenuado (no parece contenido del documento) y
-        // seleccionable, para poder copiar la orden.
-        QTextCharFormat cf;
-        cf.setFontItalic(true);
-        cf.setForeground(m_editor->palette().placeholderText().color());
-        c.insertText(text, cf);
-    } else {
-        const QString name = QStringLiteral("diagram://") + hash;
-        doc->addResource(QTextDocument::ImageResource, QUrl(name), QVariant(image));
-        QTextImageFormat img;
-        img.setName(name);
-        // El tamaño de presentación lo decide el handler de imágenes (ImageObject):
-        // nativo · zoom, acotado a la vista. Aquí solo se referencia el recurso; el
-        // ancho/alto del formato es indiferente (el handler los recalcula).
-        c.insertImage(img);
-    }
-
-    doc->setModified(wasModified);
-    m_updating = false;
+        if (placeholder) {
+            // Marcador de texto atenuado (no parece contenido del documento) y
+            // seleccionable, para poder copiar la orden.
+            QTextCharFormat cf;
+            cf.setFontItalic(true);
+            cf.setForeground(m_editor->palette().placeholderText().color());
+            c.insertText(text, cf);
+        } else {
+            const QString name = QStringLiteral("diagram://") + hash;
+            doc->addResource(QTextDocument::ImageResource, QUrl(name), QVariant(image));
+            QTextImageFormat img;
+            img.setName(name);
+            // El tamaño de presentación lo decide el handler de imágenes (ImageObject):
+            // nativo · zoom, acotado a la vista. Aquí solo se referencia el recurso; el
+            // ancho/alto del formato es indiferente (el handler los recalcula).
+            c.insertImage(img);
+        }
+    });
 }

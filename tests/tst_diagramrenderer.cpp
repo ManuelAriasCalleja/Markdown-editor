@@ -1,7 +1,10 @@
 #include <QtTest>
 
+#include <QFile>
 #include <QImage>
+#include <QProcess>
 #include <QSignalSpy>
+#include <QTemporaryDir>
 
 #include "diagram.h"
 #include "diagramrenderer.h"
@@ -17,6 +20,7 @@ private slots:
     void unavailableToolEmitsFailed();
     void rendersPlantUmlToImage();
     void cachesSecondRender();
+    void hungToolIsStopped();
 };
 
 void TestDiagramRenderer::unavailableToolEmitsFailed()
@@ -60,6 +64,33 @@ void TestDiagramRenderer::cachesSecondRender()
     rendered.clear();
     r.render(mddiagram::Kind::PlantUml, src);
     QCOMPARE(rendered.count(), 1);  // emitido ya, sin esperar
+}
+
+void TestDiagramRenderer::hungToolIsStopped()
+{
+#ifdef Q_OS_WIN
+    QSKIP("la herramienta de mentira es un guion de sh");
+#endif
+    QTemporaryDir dir;
+    QFile tool(dir.filePath(QStringLiteral("plantuml")));
+    QVERIFY(tool.open(QIODevice::WriteOnly));
+    tool.write("#!/bin/sh\nexec sleep 30\n");
+    tool.close();
+    QVERIFY(tool.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+    const QByteArray path = qgetenv("PATH");
+    qputenv("PATH", dir.path().toLocal8Bit() + ':' + path);
+
+    DiagramRenderer r;
+    r.setTimeout(300);
+    QSignalSpy failed(&r, &DiagramRenderer::failed);
+    r.render(mddiagram::Kind::PlantUml, QStringLiteral("A -> B"));
+    QVERIFY(failed.wait(5000));
+    QTRY_VERIFY_WITH_TIMEOUT(r.findChildren<QProcess *>().isEmpty(), 5000);
+    QCOMPARE(failed.count(), 1);  // al matarlo no se avisa otra vez
+    // Y se puede volver a intentar.
+    r.render(mddiagram::Kind::PlantUml, QStringLiteral("A -> B"));
+    QVERIFY(failed.wait(5000));
+    qputenv("PATH", path);
 }
 
 QTEST_MAIN(TestDiagramRenderer)

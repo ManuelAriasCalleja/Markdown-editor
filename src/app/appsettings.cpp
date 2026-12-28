@@ -6,6 +6,8 @@
 #include <QSettings>
 #include <QVariantMap>
 
+#include "chromezoom.h"
+
 namespace {
 inline QString themeKeyKey()    { return QStringLiteral("theme"); }
 inline QString darkThemeKey()   { return QStringLiteral("darkTheme"); }
@@ -109,7 +111,8 @@ void AppSettings::setCursorPosition(const QString &path, int pos)
 
 int AppSettings::zoomLevel()
 {
-    return QSettings().value(zoomLevelKey(), 0).toInt();
+    return qBound(-chromezoom::kMaxDelta, QSettings().value(zoomLevelKey(), 0).toInt(),
+                  chromezoom::kMaxDelta);
 }
 
 void AppSettings::setZoomLevel(int level)
@@ -185,7 +188,10 @@ void AppSettings::setPrintPageNumbers(bool on)
 
 int AppSettings::lineSpacing()
 {
-    return QSettings().value(lineSpacingKey(), 100).toInt();  // sencillo por defecto
+    // Sencillo por defecto, y también si el valor guardado no es del menú: con 0 las líneas
+    // se pintarían unas encima de otras.
+    const int percent = QSettings().value(lineSpacingKey(), 100).toInt();
+    return percent >= 100 && percent <= 300 ? percent : 100;
 }
 void AppSettings::setLineSpacing(int percent)
 {

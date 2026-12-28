@@ -1,158 +1,80 @@
 #include <QtTest>
 
-#include "codespanfix.h"
+#include <QTextEdit>
 
-// Pruebas de mdcodespan::unescapeInlineCode: revierte el sobre-escapado que Qt
-// aplica DENTRO de los code spans en línea (`\ & < * [ !`), sin tocar el texto
-// normal ni los bloques de código vallados.
+#include "codespanfix.h"
+#include "markdownrender.h"
+#include "tableedit.h"
+
+// Pruebas de mdcodespan: el código en línea se guarda con el contenido que tiene. Qt le añade
+// barras (`\ & < * [ !`), que se duplicaban en cada guardado, y no sabe escribir uno que lleve
+// comillas invertidas.
 class TestCodeSpanFix : public QObject
 {
     Q_OBJECT
 
 private slots:
-    void unescapesBackslashInCode();
-    void unescapesAmpersandInCode();
-    void unescapesAllSixEscapedChars();
-    void collapsesDoubledBackslashOnce();
-    void leavesPlainTextEscapesUntouched();
-    void leavesFencedCodeUntouched();
-    void leavesIndentedFenceUntouched();
-    void handlesMultipleSpansInOneLine();
-    void leavesUnescapedCodeUnchanged();
-    void handlesMultiBacktickSpan();
-    void unescapesBacktickInMultiBacktickSpan();
-    void leavesBlockquotedFenceUntouched();
-    void leavesIndentedCodeBlockUntouched();
-    void processesListContinuationInlineCode();
-    void inlineCodeLineStartingWithBackticks();
-    void unclosedBacktickIsLiteral();
-    void emptyAndNoCode();
+    void fenceIsLongEnough_data();
+    void fenceIsLongEnough();
+    void savedAsWritten_data();
+    void savedAsWritten();
+
+private:
+    static QString save(const QString &md)
+    {
+        QTextEdit edit;
+        mdrender::setMarkdownWithExtensions(&edit, md);
+        return mdtable::documentMarkdown(edit.document()).trimmed();
+    }
 };
 
-void TestCodeSpanFix::unescapesBackslashInCode()
+void TestCodeSpanFix::fenceIsLongEnough_data()
 {
-    // Lo que emite Qt para un code span cuyo contenido es `a\b`.
-    QCOMPARE(mdcodespan::unescapeInlineCode(QStringLiteral("x `a\\\\b` y")),
-             QStringLiteral("x `a\\b` y"));
+    QTest::addColumn<QString>("code");
+    QTest::addColumn<QString>("markdown");
+    QTest::newRow("sin nada especial") << "a\\b" << "`a\\b`";
+    QTest::newRow("una dentro") << "a`b" << "``a`b``";
+    QTest::newRow("en el borde") << "`a" << "`` `a ``";
+    QTest::newRow("dos dentro") << "a``b" << "`a``b`";
+    QTest::newRow("una y dos") << "a`b``c" << "```a`b``c```";
+    QTest::newRow("espacios a los lados") << " a " << "`  a  `";
 }
 
-void TestCodeSpanFix::unescapesAmpersandInCode()
+void TestCodeSpanFix::fenceIsLongEnough()
 {
-    QCOMPARE(mdcodespan::unescapeInlineCode(QStringLiteral("`a\\&b`")),
-             QStringLiteral("`a&b`"));
+    QFETCH(QString, code);
+    QFETCH(QString, markdown);
+    QCOMPARE(mdcodespan::spanMarkdown(code), markdown);
 }
 
-void TestCodeSpanFix::unescapesAllSixEscapedChars()
+void TestCodeSpanFix::savedAsWritten_data()
 {
-    // Qt antepone `\` a estos seis: \ & < * [ !
-    QCOMPARE(mdcodespan::unescapeInlineCode(
-                 QStringLiteral("`\\\\ \\& \\< \\* \\[ \\!`")),
-             QStringLiteral("`\\ & < * [ !`"));
+    QTest::addColumn<QString>("md");
+    QTest::newRow("barra") << "x `C:\\x` y";
+    QTest::newRow("dos barras") << "x `a\\\\b` y";
+    QTest::newRow("los seis") << "`\\ & < * [ !` y `\\\\ \\& \\< \\* \\[ \\!`";
+    QTest::newRow("varios") << "`a\\b` y `c&d`, y ``e`f``";
+    QTest::newRow("al lado, escapes de verdad") << "texto \\*no\\* y `a*b*`";
+    QTest::newRow("en negrita") << "**`a\\b`** y *x `c&d`*";
+    QTest::newRow("en un enlace") << "[`a\\b`](http://a.b)";
+    QTest::newRow("en una lista") << "- `a\\b`\n  - `c&d`";
+    QTest::newRow("en una cita") << "> `a\\b` y `c&d`";
+    QTest::newRow("en un título") << "## `a\\b` y `c&d`";
+    QTest::newRow("en una tabla") << "|`a\\b`|x    |\n|------|-----|\n|`a\\|b`|`<c>`|";
 }
 
-void TestCodeSpanFix::collapsesDoubledBackslashOnce()
+void TestCodeSpanFix::savedAsWritten()
 {
-    // `\\\\` (cuatro) → `\\` (dos): un solo nivel de des-escape, sin reprocesar.
-    QCOMPARE(mdcodespan::unescapeInlineCode(QStringLiteral("`a\\\\\\\\b`")),
-             QStringLiteral("`a\\\\b`"));
+    QFETCH(QString, md);
+    const QString once = save(md);
+    if (md.startsWith(QLatin1Char('|'))) {  // Qt alinea las columnas a su manera
+        for (const char *code : {"`a\\b`", "`a\\|b`", "`<c>`"})
+            QVERIFY2(once.contains(QLatin1String(code)), qPrintable(once));
+    } else {
+        QCOMPARE(once, md);
+    }
+    QCOMPARE(save(once), once);
 }
 
-void TestCodeSpanFix::leavesPlainTextEscapesUntouched()
-{
-    // Fuera de un code span, `\*` es un escape legítimo: no se toca.
-    QCOMPARE(mdcodespan::unescapeInlineCode(QStringLiteral("texto \\* y \\& fin")),
-             QStringLiteral("texto \\* y \\& fin"));
-}
-
-void TestCodeSpanFix::leavesFencedCodeUntouched()
-{
-    // Dentro de un fence Qt NO escapa; el contenido es literal y no debe alterarse.
-    const QString in = QStringLiteral("```\na\\b & c\n```");
-    QCOMPARE(mdcodespan::unescapeInlineCode(in), in);
-}
-
-void TestCodeSpanFix::leavesIndentedFenceUntouched()
-{
-    // Qt indenta el fence tras una lista; debe seguir reconociéndose como fence.
-    const QString in = QStringLiteral("- item\n\n  ```\n  a\\*b\n  ```");
-    QCOMPARE(mdcodespan::unescapeInlineCode(in), in);
-}
-
-void TestCodeSpanFix::handlesMultipleSpansInOneLine()
-{
-    QCOMPARE(mdcodespan::unescapeInlineCode(QStringLiteral("`a\\\\b` y `c\\&d`")),
-             QStringLiteral("`a\\b` y `c&d`"));
-}
-
-void TestCodeSpanFix::leavesUnescapedCodeUnchanged()
-{
-    const QString in = QStringLiteral("usa `printf(x)` aqui");
-    QCOMPARE(mdcodespan::unescapeInlineCode(in), in);
-}
-
-void TestCodeSpanFix::handlesMultiBacktickSpan()
-{
-    // Code span con doble backtick (por contener un backtick): se procesa igual.
-    QCOMPARE(mdcodespan::unescapeInlineCode(QStringLiteral("``a\\\\b``")),
-             QStringLiteral("``a\\b``"));
-}
-
-void TestCodeSpanFix::unescapesBacktickInMultiBacktickSpan()
-{
-    // Qt escapa el backtick interno de un span de doble backtick como `` \` ``.
-    // Debe revertirse; si no, la barra se acumula en cada guardado.
-    QCOMPARE(mdcodespan::unescapeInlineCode(QStringLiteral("``a\\`b``")),
-             QStringLiteral("``a`b``"));
-}
-
-void TestCodeSpanFix::leavesBlockquotedFenceUntouched()
-{
-    // Un fence dentro de una cita (`> ```) es código verbatim: su contenido no se
-    // des-escapa (antes el prefijo `>` impedía reconocer el fence).
-    const QString in = QStringLiteral("> ```\n> hola \\*\n> ```");
-    QCOMPARE(mdcodespan::unescapeInlineCode(in), in);
-}
-
-void TestCodeSpanFix::leavesIndentedCodeBlockUntouched()
-{
-    // Un bloque de código indentado (4 espacios) es verbatim: Qt no escapa ahí,
-    // así que no hay que des-escapar (borraría el backslash literal del usuario).
-    const QString in = QStringLiteral("parrafo\n\n    codigo `\\*` literal");
-    QCOMPARE(mdcodespan::unescapeInlineCode(in), in);
-}
-
-void TestCodeSpanFix::processesListContinuationInlineCode()
-{
-    // Una continuación de lista indentada 2 espacios NO es código indentado: su
-    // código en línea sí debe des-escaparse (no debe confundirse con un bloque).
-    QCOMPARE(mdcodespan::unescapeInlineCode(
-                 QStringLiteral("- item\n  ver `a\\*b` aqui")),
-             QStringLiteral("- item\n  ver `a*b` aqui"));
-}
-
-void TestCodeSpanFix::inlineCodeLineStartingWithBackticks()
-{
-    // Una línea que EMPIEZA por `` ``` `` pero es código en línea (lleva más
-    // backticks) no es un fence: debe procesarse y no desactivar el resto del
-    // documento.
-    QCOMPARE(mdcodespan::unescapeInlineCode(
-                 QStringLiteral("```a``b``` y `c\\*d` fin")),
-             QStringLiteral("```a``b``` y `c*d` fin"));
-}
-
-void TestCodeSpanFix::unclosedBacktickIsLiteral()
-{
-    // Un backtick sin cierre no abre code span: el contenido NO se des-escapa.
-    QCOMPARE(mdcodespan::unescapeInlineCode(QStringLiteral("a ` b \\* c")),
-             QStringLiteral("a ` b \\* c"));
-}
-
-void TestCodeSpanFix::emptyAndNoCode()
-{
-    QCOMPARE(mdcodespan::unescapeInlineCode(QString()), QString());
-    QCOMPARE(mdcodespan::unescapeInlineCode(QStringLiteral("solo texto plano")),
-             QStringLiteral("solo texto plano"));
-}
-
-QTEST_APPLESS_MAIN(TestCodeSpanFix)
+QTEST_MAIN(TestCodeSpanFix)
 #include "tst_codespanfix.moc"

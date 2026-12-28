@@ -114,10 +114,13 @@ public:
     /// (para que Tab siga su curso normal). Lo llama el manejador de teclas Tab.
     bool navigateTableCell(bool forward);
     /// Reemplaza el cuerpo Markdown del documento WYSIWYG dejando el modelo al día
-    /// (protege/renderiza fórmulas, da borde a tablas, recolorea enlaces y
-    /// reconstruye el índice). Único punto por el que pasa toda sustitución del
+    /// (protege/renderiza fórmulas, da borde a tablas y reconstruye el índice). Único punto por el que pasa toda sustitución del
     /// cuerpo (volcado del fuente, recuperación, reordenado del esquema).
     void setBodyMarkdown(const QString &body);
+
+    /// Lo mismo, pero como una edición del usuario: se deshace de una vez. Es lo que usan las
+    /// órdenes que reescriben el documento (mover una sección, limpiar el Markdown).
+    void replaceBody(const QString &body);
 
     /// Modo «máquina de escribir»: mantiene la línea del cursor centrada en
     /// vertical mientras se escribe. Lo activa/desactiva la ventana por ajuste; al

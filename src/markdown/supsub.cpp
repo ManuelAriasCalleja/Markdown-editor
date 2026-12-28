@@ -11,17 +11,17 @@
 #include <QTextDocument>
 #include <QTextFragment>
 
+#include "codespanfix.h"
 #include "mathblocks.h"  // mdmath::IsMathProperty (no aplicar sobre fórmulas)
+#include "sentinels.h"
 
 namespace mdsupsub {
 namespace {
 
-// Centinelas PUA (distintos de los de math, 0xF8FE/0xF8FF/0xF8FD): abren/cierran el
-// interior del super/subíndice mientras el texto pasa por md4c / toMarkdown.
-constexpr QChar kSupOpen(0xF8F0);
-constexpr QChar kSupClose(0xF8F1);
-constexpr QChar kSubOpen(0xF8F2);
-constexpr QChar kSubClose(0xF8F3);
+using mdsentinel::kSubClose;
+using mdsentinel::kSubOpen;
+using mdsentinel::kSupClose;
+using mdsentinel::kSupOpen;
 
 // Formato de carácter de la posición `pos` del documento (mirando su fragmento),
 // para saber si el tramo cae en código en línea o en una fórmula.
@@ -36,73 +36,53 @@ QTextCharFormat formatAt(const QTextDocument *doc, int pos)
     return {};
 }
 
+const QRegularExpression &marksRe()
+{
+    // Superíndice `^x^`: interior no vacío, sin espacios ni `^`. Subíndice `~x~`: una sola
+    // `~` (ni antes ni después), interior sin espacios ni `~`. En una sola pasada: un texto
+    // no puede ir a la vez arriba y abajo, así que en `~x^2^~` manda el de fuera y las
+    // marcas de dentro son texto. Con dos pasadas se anidaban, y al quitarlas con las
+    // posiciones ya movidas se borraban letras del texto de al lado, más en cada guardado.
+    // El `^` de una nota al pie (`[^1]`) no abre ni cierra ninguno.
+    static const QRegularExpression re(
+        QStringLiteral("(?<!\\\\)(?!(?<=\\[)\\^[^\\^\\s\\]]+\\])\\^([^\\^\\s]+)"
+                       "(?<!\\\\)(?!(?<=\\[)\\^[^\\^\\s\\]]+\\])\\^|(?<![~\\\\])~([^~\\s]+)(?<!\\\\)~(?!~)"));
+    return re;
+}
+
 // Aplica las marcas de super/subíndice a un tramo de TEXTO (nunca código).
-QString applyMarks(QString s)
+QString applyMarks(const QString &s)
 {
-    // Superíndice `^x^`: interior no vacío, sin espacios ni `^`.
-    static const QRegularExpression supRe(QStringLiteral("\\^([^\\^\\s]+)\\^"));
-    s.replace(supRe, QString(kSupOpen) + QStringLiteral("\\1") + QString(kSupClose));
-    // Subíndice `~x~`: una sola `~` (ni antes ni después), interior sin espacios ni `~`.
-    static const QRegularExpression subRe(QStringLiteral("(?<!~)~([^~\\s]+)~(?!~)"));
-    s.replace(subRe, QString(kSubOpen) + QStringLiteral("\\1") + QString(kSubClose));
-    return s;
-}
-
-// Índice tras la carrera de exactamente `ticks` acentos graves que cierra un span de
-// código en línea abierto en `from`, o -1 si no cierra en la línea.
-int closingBackticks(const QString &s, int from, int ticks)
-{
-    int i = from;
-    const int n = s.size();
-    while (i < n) {
-        if (s.at(i) == QLatin1Char('`')) {
-            int j = i;
-            while (j < n && s.at(j) == QLatin1Char('`'))
-                ++j;
-            if (j - i == ticks)
-                return j;
-            i = j;
-        } else {
-            ++i;
-        }
-    }
-    return -1;
-}
-
-// Aplica las marcas fuera de los tramos de código en línea (acentos graves) de una
-// línea que no está dentro de un bloque vallado.
-QString protectOutsideInlineCode(const QString &line)
-{
+    static const QRegularExpression tildeRe(QStringLiteral("(?<!\\\\)~"));
     QString out;
-    int i = 0;
-    const int n = line.size();
-    while (i < n) {
-        if (line.at(i) == QLatin1Char('`')) {
-            int j = i;
-            while (j < n && line.at(j) == QLatin1Char('`'))
-                ++j;
-            const int ticks = j - i;
-            const int close = closingBackticks(line, j, ticks);
-            if (close < 0) {
-                // Sin cierre: los acentos graves son texto literal; sigue tras ellos.
-                out += line.mid(i, ticks);
-                i = j;
-                continue;
-            }
-            out += line.mid(i, close - i);  // el span de código, verbatim
-            i = close;
-        } else {
-            int j = i;
-            while (j < n && line.at(j) != QLatin1Char('`'))
-                ++j;
-            out += applyMarks(line.mid(i, j - i));
-            i = j;
-        }
+    qsizetype last = 0;
+    QRegularExpressionMatchIterator it = marksRe().globalMatch(s);
+    while (it.hasNext()) {
+        const QRegularExpressionMatch m = it.next();
+        const bool sup = m.hasCaptured(1);
+        out += QStringView{s}.mid(last, m.capturedStart() - last);
+        out += sup ? kSupOpen : kSubOpen;
+        // Una `~` de dentro es texto, pero el lector la tomaría por un tachado.
+        out += m.captured(sup ? 1 : 2).replace(tildeRe, QStringLiteral("\\~"));
+        out += sup ? kSupClose : kSubClose;
+        last = m.capturedEnd();
     }
+    out += QStringView{s}.mid(last);
     return out;
 }
 
 }  // namespace
+
+QList<qsizetype> marksIn(const QString &text)
+{
+    QList<qsizetype> found;
+    QRegularExpressionMatchIterator it = marksRe().globalMatch(text);
+    while (it.hasNext()) {
+        const QRegularExpressionMatch m = it.next();
+        found << m.capturedStart() << m.capturedEnd() - 1;
+    }
+    return found;
+}
 
 QString protect(const QString &markdown)
 {
@@ -112,32 +92,15 @@ QString protect(const QString &markdown)
     // el pipeline de mdrender), así que esto también las respeta: si no, un `^…^`
     // podría emparejarse a través de la fórmula (p. ej. en `\pi^2}{GM}\,a^3`, el `^`
     // de `\pi` con el de `a`) y corromper su TeX.
-    const QStringList lines = markdown.split(QLatin1Char('\n'));
     QString out;
-    bool inFence = false;
-    QString fenceToken;  // ``` o ~~~ que abrió la valla
-    for (int i = 0; i < lines.size(); ++i) {
-        if (i)
-            out += QLatin1Char('\n');
-        const QString &line = lines.at(i);
-        const QString trimmed = line.trimmed();
-        const bool fenceLine = trimmed.startsWith(QLatin1String("```"))
-                               || trimmed.startsWith(QLatin1String("~~~"));
-        if (inFence) {
-            out += line;  // dentro de la valla: verbatim
-            if (fenceLine && trimmed.startsWith(fenceToken))
-                inFence = false;
-            continue;
-        }
-        if (fenceLine) {
-            inFence = true;
-            fenceToken = trimmed.startsWith(QLatin1String("```")) ? QStringLiteral("```")
-                                                                  : QStringLiteral("~~~");
-            out += line;
-            continue;
-        }
-        out += protectOutsideInlineCode(line);
+    qsizetype last = 0;
+    const auto texts = mdcodespan::outsideCode(markdown);
+    for (const mdcodespan::Range &text : texts) {
+        out += QStringView{markdown}.mid(last, text.start - last);
+        out += applyMarks(markdown.mid(text.start, text.end - text.start));
+        last = text.end;
     }
+    out += QStringView{markdown}.mid(last);
     return out;
 }
 
@@ -162,8 +125,8 @@ void renderInDocument(QTextDocument *doc)
             hits.append({int(m.capturedStart()), int(m.capturedLength()), m.captured(1), sup});
         }
     };
-    static const QRegularExpression supRe(QStringLiteral("[\\x{F8F0}]([^\\x{F8F1}]*)[\\x{F8F1}]"));
-    static const QRegularExpression subRe(QStringLiteral("[\\x{F8F2}]([^\\x{F8F3}]*)[\\x{F8F3}]"));
+    static const QRegularExpression supRe(QStringLiteral("[\\x{FDD2}]([^\\x{FDD3}]*)[\\x{FDD3}]"));
+    static const QRegularExpression subRe(QStringLiteral("[\\x{FDD4}]([^\\x{FDD5}]*)[\\x{FDD5}]"));
     scan(supRe, true);
     scan(subRe, false);
 
@@ -187,7 +150,7 @@ void renderInDocument(QTextDocument *doc)
             c.insertText(QString(mark) + h.inner + QString(mark));
             continue;
         }
-        QTextCharFormat fmt;
+        QTextCharFormat fmt = inner;  // con la negrita o la cursiva en las que esté
         fmt.setVerticalAlignment(h.sup ? QTextCharFormat::AlignSuperScript
                                        : QTextCharFormat::AlignSubScript);
         fmt.setProperty(SupSubProperty, true);

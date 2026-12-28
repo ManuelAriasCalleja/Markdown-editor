@@ -48,8 +48,8 @@ void MainWindow::resetZoom()
 
 void MainWindow::applyZoom()
 {
-    // No dejar que el zoom reduzca la fuente por debajo de 1 punto.
-    m_zoomDelta = qMax(m_zoomDelta, int(1 - m_baseFontPointSize));
+    // No dejar que el zoom reduzca la fuente por debajo de 1 punto, ni que crezca sin fin.
+    m_zoomDelta = qBound(int(1 - m_baseFontPointSize), m_zoomDelta, chromezoom::kMaxDelta);
 
     QFont f = m_stack->editor()->font();
     f.setPointSizeF(chromezoom::scaledPointSize(m_baseFontPointSize, m_zoomDelta));

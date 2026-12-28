@@ -626,29 +626,26 @@ documento nuevo modificado para no sobrescribir la fuente.
   checks de alta señal; dos *jobs* en `ci.yml` que corren la suite bajo sanitizers
   y clang-tidy (fail-on-warning) en cada push/PR. La primera pasada cazó un bug de
   un test (`QChar` de un carácter astral) y 3 avisos de clang-tidy, ya corregidos.
-- ✅ **Fuzzing del round-trip** Markdown — *Hecho:* `tst_roundtripfuzz` genera 6000
+- ✅ **Fuzzing del round-trip** Markdown — *Hecho:* `tst_roundtripfuzz` genera 2000
   documentos adversarios con un PRNG determinista (semillas fijas → reproducible) y
   los pasa, dos veces, por la ruta real `setMarkdownWithExtensions` →
   `documentMarkdown`, exigiendo que **no crashee** (la red de verdad bajo
-  ASan/UBSan, lo corre CI). *No* exige convergencia: el fuzzeo destapó que
-  `QTextDocument::toMarkdown` de Qt **no es idempotente** por motivos ajenos a la
-  app (la maquinaria propia —fórmulas, tablas, notas, admoniciones— sí converge en
-  aislamiento; lo verifica `tst_markdownroundtrip`). Limitaciones de Qt halladas,
-  por si compensa mitigarlas algún día en `documentMarkdown`:
+  ASan/UBSan, lo corre CI). Desde el 2026-12-28 exige también que **converja**: el mismo texto al
+  reabrir y un segundo guardado idéntico. `QTextDocument::toMarkdown` de Qt no lo cumple solo; lo
+  hacen los rodeos de `documentMarkdown`:
   - **Code spans con `\` o `&` — *mitigado*.** Qt los escapa al serializar pero los
     re-lee literales → se duplicaban en cada guardado (`` `C:\x` `` se corrompía).
-    `mdcodespan::unescapeInlineCode` (en `documentMarkdown`) revierte ese
-    sobre-escapado dentro de los code spans en línea; ya converge.
+    `mdcodespan` (en `documentMarkdown`) escribe el código en línea por su cuenta,
+    sin que Qt lo vea; ya converge.
   - **`<...>` — *mitigado*.** Qt lo trataba como HTML en línea y **se tragaba ese
     texto y el de alrededor** al cargar (pérdida de datos). El editor carga y guarda
     con el flag `MarkdownNoHTML` (`mdrender::kMarkdownFeatures`): los `<...>` son
     texto literal —lo correcto en un WYSIWYG que no ejecuta HTML— y el round-trip
     converge.
-  - **Line-wrapping / fence tras lista — *no se tocan* (cosmético).** Qt parte las
-    líneas a ~80 columnas (un corte dentro de un `*…*` lo vuelve literal) e indenta
-    el cierre de un *fence* que sigue a una lista. Ambos **se estabilizan en una
-    pasada** (no crecen, no hay pérdida de datos); arreglarlos exigiría des-wrappear
-    la salida de Qt, con riesgo alto y valor casi nulo.
+  - **Líneas partidas / fence tras lista — *hechos*.** `mdwrap` quita los saltos que pone Qt y
+    los vuelve a poner solo donde hay un espacio, y `mdlistprefix` escribe la sangría de las
+    listas. Lo que quedaba (escapes, relleno de las tablas, destinos con espacios) también
+    converge: `tst_roundtripfuzz` exige ahora que el segundo guardado sea igual al primero.
 - ✅ **El fuzzer no corría bajo sanitizers, al contrario de lo que decía el
   código.** El comentario del punto anterior —y el del propio `CMakeLists`—
   afirmaba que `tst_roundtripfuzz` era «la red de verdad bajo ASan/UBSan, lo corre

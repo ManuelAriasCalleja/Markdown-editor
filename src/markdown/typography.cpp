@@ -8,6 +8,8 @@
 #include <QTextDocument>
 #include <QTextTable>
 
+#include "codeblock.h"
+
 namespace mdtypography {
 namespace {
 
@@ -115,9 +117,9 @@ void apply(QTextDocument *doc)
             merge.setLeftMargin(kCodeSideMargin);
             merge.setRightMargin(kCodeSideMargin);
             // Relleno vertical solo en los bordes del grupo de líneas de código.
-            if (!isCodeBlock(b.previous()))
+            if (!isCodeBlock(b.previous()) || mdcodeblock::startsNextFence(b))
                 merge.setTopMargin(kCodePadding);
-            if (!isCodeBlock(b.next()))
+            if (!isCodeBlock(b.next()) || mdcodeblock::startsNextFence(b.next()))
                 merge.setBottomMargin(kCodePadding);
             bc.mergeBlockFormat(merge);
             continue;

@@ -40,6 +40,10 @@ public:
     /// usado al recuperar un borrador. Se inyecta porque toca tema e índice.
     void setRenderBody(std::function<void(const QString &)> fn) { m_renderBody = std::move(fn); }
 
+    /// \brief Cómo saber si el archivo ha cambiado en disco por su cuenta (lo sabe
+    /// DiskWatcher). Se consulta antes de sobrescribirlo.
+    void setDiskChanged(std::function<bool()> fn) { m_diskChanged = std::move(fn); }
+
     /// \brief Cuerpo Markdown editable: del panel de fuente si tiene cambios sin volcar
     /// (modo fuente o vista dividida); si no, serializado del documento WYSIWYG.
     QString currentBody() const;
@@ -117,6 +121,7 @@ private:
     RecoveryManager *m_recovery = nullptr;
     QWidget *m_parent = nullptr;            // padre de los diálogos
     std::function<void(const QString &)> m_renderBody;
+    std::function<bool()> m_diskChanged;
 
     QTimer *m_autosaveTimer = nullptr;
     bool m_autosaveDirty = false;           // hubo cambios desde el último autoguardado
