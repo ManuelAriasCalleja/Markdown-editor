@@ -68,6 +68,7 @@ constexpr QChar kAdmonition = kMathSpan;
 
 // Separación entre bloques (mdseparator).
 constexpr QChar kBlockSeparator(0xFDE6);  ///< párrafo de relleno entre dos bloques
+constexpr QChar kQuoteEnd = kMathNewline;  ///< entre dos citas, al guardar (en las fórmulas solo existe al cargar)
 constexpr QChar kItemFiller(0xFDE7);      ///< elemento de lista que empieza por código, o celda vacía
 
 // Código en línea que Qt no sabe escribir (mdcodespan): envuelven su índice en la tabla.

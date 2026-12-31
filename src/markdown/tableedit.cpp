@@ -19,6 +19,7 @@
 #include "markdownrender.h"
 #include "mathblocks.h"
 #include "nestedheadings.h"
+#include "quotes.h"
 #include "sentinels.h"
 #include "supsub.h"
 
@@ -508,12 +509,13 @@ QString documentMarkdown(const QTextDocument *doc)
     std::unique_ptr<QTextDocument> clone(doc->clone());
     clone->setUndoRedoEnabled(false);  // nadie va a deshacer en la copia
     mdseparator::restoreFirstItem(doc, clone.get());
-    const QHash<const QTextTable *, int> quoteLevels = takeQuoteLevels(clone.get());
     mdanchor::restoreSource(clone.get());  // desde aquí, las anclas son texto
     // Las imágenes de previsualización de diagramas son presentación: fuera del
     // clon antes de serializar (no aparecen en el Markdown ni cuentan para
     // «modificado», porque isModified compara la salida de esta función).
     mddiagram::removePreviewBlocks(clone.get());
+    mdquote::insertSeparators(clone.get());  // con las tablas aún en su cita
+    const QHash<const QTextTable *, int> quoteLevels = takeQuoteLevels(clone.get());
     splitLineSeparators(clone.get());
     mdadmonition::markBlocks(clone.get());
     mdcodeblock::markFences(clone.get());
@@ -545,7 +547,8 @@ QString documentMarkdown(const QTextDocument *doc)
     md = mdwrap::remove(md, hardSpaces, lists);
     md = mdseparator::remove(md);
     md = mdnestedheading::restoreFromSentinels(md);
-    md = quoteRows(injectAlignments(md, columnAlignments(clone.get())));
+    md = mdquote::removeSeparators(
+        quoteRows(injectAlignments(md, columnAlignments(clone.get()))));
     md = mdmath::restoreMathFromSentinels(md, table);
     md = mdsupsub::restoreFromSentinels(md);
     md = mdemphasis::restoreFromSentinels(md);

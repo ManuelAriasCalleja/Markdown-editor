@@ -25,6 +25,8 @@ y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
   también para las tablas.
 - **Los avisos (`> [!NOTE]`) dejaban de serlo al guardar** si el texto iba en la línea de debajo,
   como se escriben en GitHub, o si había dos seguidos.
+- **Dos citas seguidas** se unían en una al guardar, y una cita detrás de un aviso pasaba a ser
+  parte de él.
 - **Un enlace con código dentro** se guardaba partido en varios.
 - **La vista previa de una página web intentaba abrir las imágenes que no debe** (un dispositivo,
   una ruta de red), y con algunos complementos de Qt se quedaba colgada.

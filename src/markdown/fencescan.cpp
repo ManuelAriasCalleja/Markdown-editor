@@ -3,6 +3,7 @@
 
 #include "fencescan.h"
 
+#include <QStringList>
 #include <QRegularExpression>
 
 namespace mdfence {
@@ -39,6 +40,20 @@ int quotePrefixLen(const QString &line)
         }
     }
     return i;
+}
+
+bool insideList(const QStringList &lines, qsizetype i)
+{
+    static const QRegularExpression itemRe(
+        QStringLiteral("^ {0,3}(?:[-*+]|\\d{1,9}[.)])[ \\t]"));
+    while (--i >= 0) {
+        const QString &line = lines.at(i);
+        if (itemRe.match(line).hasMatch())
+            return true;
+        if (!line.isEmpty() && !line.at(0).isSpace())
+            return false;
+    }
+    return false;
 }
 
 Fence fenceOf(const QString &line)

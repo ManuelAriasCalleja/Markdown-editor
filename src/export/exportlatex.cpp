@@ -7,6 +7,7 @@
 #include "exportutil.h"
 #include "htmlanchors.h"
 #include "mathblocks.h"
+#include "quotes.h"
 
 #include <QFile>
 #include <QFileInfo>
@@ -574,6 +575,13 @@ QString toLatex(const QTextDocument *doc, const Language &language, const QStrin
                 body += tableLatex(table, images, issues) + QLatin1Char('\n');
             }
             continue;
+        }
+
+        // Una cita pegada a otra es otra cita.
+        if (mdquote::splitLevel(block.previous().blockFormat(), bf) >= 0) {
+            closeCode();
+            closeLists();
+            closeQuote();
         }
 
         // Bloque de código → verbatim (agrupando líneas consecutivas).

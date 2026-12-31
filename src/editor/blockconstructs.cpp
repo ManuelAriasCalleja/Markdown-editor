@@ -13,6 +13,7 @@
 
 #include "codeblock.h"
 #include "markdownrender.h"
+#include "quotes.h"
 #include "tableedit.h"
 
 // ---------------------------------------------------------------------------
@@ -168,6 +169,11 @@ QTextDocumentFragment renderedFragment(const QString &markdown)
 bool Blockquote::contains(const QTextBlockFormat &bf) const
 {
     return bf.intProperty(QTextFormat::BlockQuoteLevel) > 0;
+}
+
+bool Blockquote::continues(const QTextBlockFormat &a, const QTextBlockFormat &b) const
+{
+    return contains(a) && contains(b) && mdquote::splitLevel(a, b) != 0;
 }
 
 bool Blockquote::toggleInPlace(const QTextCursor &selection, bool removing) const

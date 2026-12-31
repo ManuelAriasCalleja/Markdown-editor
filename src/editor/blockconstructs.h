@@ -75,6 +75,7 @@ class Blockquote : public BlockConstruct
 {
 public:
     bool contains(const QTextBlockFormat &bf) const override;
+    bool continues(const QTextBlockFormat &a, const QTextBlockFormat &b) const override;
 
 protected:
     /// Con tablas de por medio: la selección no puede empezar en una celda y acabar fuera.

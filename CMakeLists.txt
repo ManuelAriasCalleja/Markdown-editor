@@ -196,6 +196,8 @@ add_library(md-editor-core STATIC
     src/markdown/emphasis.h
     src/markdown/nestedheadings.cpp
     src/markdown/nestedheadings.h
+    src/markdown/quotes.cpp
+    src/markdown/quotes.h
     src/markdown/blockseparators.cpp
     src/markdown/blockseparators.h
     src/markdown/linewrap.cpp
@@ -674,6 +676,7 @@ if(Qt6Test_FOUND)
         tst_linktargets
         tst_htmlanchors
         tst_tablescan
+        tst_quotes
         tst_windowgestures
         tst_htmlimport
         tst_epubimport

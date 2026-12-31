@@ -24,6 +24,7 @@
 #include "literalescapes.h"
 #include "mathblocks.h"
 #include "nestedheadings.h"
+#include "quotes.h"
 #include "sentinels.h"
 #include "supsub.h"
 #include "tableedit.h"
@@ -77,7 +78,7 @@ QString mdrender::protect(const QString &markdown)
     // línea, que para entonces incluye las fórmulas.
     QString out = mdmath::protectMath(
         mdfootnote::protectFootnotes(mdnestedheading::protect(
-            mdlink::protect(mdadmonition::protect(markdown)))));
+            mdlink::protect(mdquote::protect(mdadmonition::protect(markdown))))));
     out = mdemphasis::protect(mdsupsub::protect(mdescape::protect(out)));
     out = mdseparator::protectItemCode(mdseparator::joinBlankLines(out));
     out = mdtablescan::protect(mdcodeblock::protectAdjacentFences(out));
@@ -124,6 +125,7 @@ void mdrender::renderPasses(QTextDocument *doc)
     cursor.beginEditBlock();
     mdseparator::removeStrayCellBlocks(doc);
     mdtable::applyMarks(doc);  // antes de vaciar los rellenos, que son sus marcas
+    mdquote::render(doc);  // las tablas ya dicen en qué cita están
     mdadmonition::applyMarks(doc);
     mdseparator::clearItemFillers(doc);
     removeMarksFromFormats(doc);

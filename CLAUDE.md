@@ -93,7 +93,7 @@ en su carpeta):
   (`footnotes`, `tasklist`, `shortcodes`, `admonitions`, `texttransform`,
   `markdowntidy`, `charformatfix`, `urldetect`, `richpaste`, `doctemplates`, `docstats`,
   `symbolcatalog`, `snippets`), y lo que rodea los fallos de Qt al guardar (`sentinels`,
-  `fencescan`, `codeblock`, `codespanfix`, `blockseparators`, `nestedheadings`, `literalescapes`,
+  `fencescan`, `quotes`, `codeblock`, `codespanfix`, `blockseparators`, `nestedheadings`, `literalescapes`,
   `emphasis`, `linewrap`, `listprefix`, `linktargets`, `tablescan`, `htmlanchors`; ver «Rodeos al lector y al escritor de Qt»).
 - `highlight/` — resaltado: `CodeBlockHighlighter`, `languageregistry`.
 - `math/` — motor TeX (`mathblocks`/`texparser`/`mathlayout`/`mathobject`) +
@@ -263,6 +263,8 @@ añadir lógica nueva: hay un `tst_*` por módulo.
   - `FenceIdProperty` (`codeblock`): Qt no distingue dos vallas seguidas. `sameFence` es la única
     forma de saber si dos bloques son del mismo; no vale comparar el lenguaje. Quien cree un
     bloque de código le pone `nextFenceId()`.
+  - `mdquote`: lo mismo para las citas (`splitLevel`). Solo llevan número las que tenían otra al
+    lado; una sin número es parte de la que tenga pegada.
   - `MathIdProperty`: lo mismo para las fórmulas (`sameFormula`), que iguales y seguidas se unían.
   - `mdnestedheading`: `- # Título` y `> # Título` se leen y se escriben aparte.
   - `mdescape`: lo que venía escapado conserva su barra, y la gana lo que se tecleó como texto y al

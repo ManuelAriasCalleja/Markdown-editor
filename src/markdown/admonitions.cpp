@@ -12,6 +12,7 @@
 
 #include "fencescan.h"
 #include "literalescapes.h"
+#include "quotes.h"
 #include "sentinels.h"
 #include "tableedit.h"
 
@@ -62,21 +63,6 @@ bool fitsBelow(const QString &body)
     return !body.trimmed().isEmpty() && !re.match(body).hasMatch();
 }
 
-// ¿Está la línea `i`, con más de tres espacios delante, dentro de una lista? Si no, es código.
-bool insideList(const QStringList &lines, qsizetype i)
-{
-    static const QRegularExpression itemRe(
-        QStringLiteral("^ {0,3}(?:[-*+]|\\d{1,9}[.)])[ \\t]"));
-    while (--i >= 0) {
-        const QString &line = lines.at(i);
-        if (itemRe.match(line).hasMatch())
-            return true;
-        if (!line.isEmpty() && !line.at(0).isSpace())
-            return false;
-    }
-    return false;
-}
-
 }  // namespace
 
 QString mdadmonition::protect(const QString &markdown)
@@ -111,7 +97,7 @@ QString mdadmonition::protect(const QString &markdown)
         const int level = int(m.capturedView(2).count(QLatin1Char('>')));
         const bool inside = !item && i > 0 && levelOf(lines.at(i - 1)) >= level;
         const qsizetype spaces = line.indexOf(notSpaceRe);
-        if ((inside && !starts) || (spaces > 3 && !insideList(lines, i))) {
+        if ((inside && !starts) || (spaces > 3 && !mdfence::insideList(lines, i))) {
             out << line;
             continue;
         }
@@ -271,6 +257,7 @@ void mdadmonition::renderAdmonitionsInDocument(QTextDocument *doc)
             const bool isMarker = (cur == block);
             if (!isMarker) {
                 if (!isBlockquote(cur.blockFormat())
+                    || mdquote::splitLevel(cur.previous().blockFormat(), cur.blockFormat()) >= 0
                     || cur.blockFormat().intProperty(QTextFormat::BlockQuoteLevel) < level
                     || !markerKeyword(cur.text()).isEmpty())
                     break;

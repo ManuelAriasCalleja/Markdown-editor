@@ -6,12 +6,16 @@
 
 #include <QChar>
 #include <QString>
+#include <QStringList>
 
 namespace mdfence {
 
 /// Longitud del prefijo de cita (`>` con un espacio opcional, quizá anidado) de la línea.
 /// Lo que va dentro de una cita lo repite en cada línea, y hay que saltárselo.
 int quotePrefixLen(const QString &line);
+
+/// ¿Está la línea `i`, con más de tres espacios delante, dentro de una lista? Si no, es código.
+bool insideList(const QStringList &lines, qsizetype i);
 
 /// Análisis de una posible valla, ya sin el prefijo de cita.
 struct Fence {
