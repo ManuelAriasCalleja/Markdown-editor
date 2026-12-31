@@ -76,7 +76,8 @@ QString mdrender::protect(const QString &markdown)
     // barras de escape, cuando las de las fórmulas ya están a salvo; y lo último, el código en
     // línea, que para entonces incluye las fórmulas.
     QString out = mdmath::protectMath(
-        mdfootnote::protectFootnotes(mdnestedheading::protect(mdlink::protect(markdown))));
+        mdfootnote::protectFootnotes(mdnestedheading::protect(
+            mdlink::protect(mdadmonition::protect(markdown)))));
     out = mdemphasis::protect(mdsupsub::protect(mdescape::protect(out)));
     out = mdseparator::protectItemCode(mdseparator::joinBlankLines(out));
     out = mdtablescan::protect(mdcodeblock::protectAdjacentFences(out));
@@ -123,6 +124,7 @@ void mdrender::renderPasses(QTextDocument *doc)
     cursor.beginEditBlock();
     mdseparator::removeStrayCellBlocks(doc);
     mdtable::applyMarks(doc);  // antes de vaciar los rellenos, que son sus marcas
+    mdadmonition::applyMarks(doc);
     mdseparator::clearItemFillers(doc);
     removeMarksFromFormats(doc);
     mdlink::render(doc);

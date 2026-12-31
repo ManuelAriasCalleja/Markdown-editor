@@ -62,6 +62,10 @@ constexpr QChar kCellEnd = kFenceEnd;
 constexpr QChar kCellAlignment(0xFFFF);          // al guardar es `kWordGap`
 constexpr QChar kQuotedRow = kFootnoteColon;     // aquella solo existe al cargar
 
+// Avisos (mdadmonition), detrás del marcador. Al cargar es `kItemFiller`; al guardar, esta, que
+// en las fórmulas solo existe al cargar. Cuántas van dice cómo se escribe: ver `admonitions.cpp`.
+constexpr QChar kAdmonition = kMathSpan;
+
 // Separación entre bloques (mdseparator).
 constexpr QChar kBlockSeparator(0xFDE6);  ///< párrafo de relleno entre dos bloques
 constexpr QChar kItemFiller(0xFDE7);      ///< elemento de lista que empieza por código, o celda vacía

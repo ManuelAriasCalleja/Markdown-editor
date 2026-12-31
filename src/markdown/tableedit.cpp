@@ -515,6 +515,7 @@ QString documentMarkdown(const QTextDocument *doc)
     // «modificado», porque isModified compara la salida de esta función).
     mddiagram::removePreviewBlocks(clone.get());
     splitLineSeparators(clone.get());
+    mdadmonition::markBlocks(clone.get());
     mdcodeblock::markFences(clone.get());
     mdseparator::insert(clone.get());
     const mdmath::MathSentinelTable table = mdmath::replaceMathWithSentinels(clone.get(), true);
@@ -549,7 +550,7 @@ QString documentMarkdown(const QTextDocument *doc)
     md = mdsupsub::restoreFromSentinels(md);
     md = mdemphasis::restoreFromSentinels(md);
     // Deshace el escape `> \[!NOTE]` de las admoniciones, salvo el que era del autor.
-    md = mdadmonition::unescapeMarkers(md);
+    md = mdadmonition::restoreLines(mdadmonition::unescapeMarkers(md));
     md = mdescape::restoreFromSentinels(md);
     md = mdseparator::joinBlankLines(mdcodespan::restoreFromSentinels(md, codeSpans));
     return mdwrap::wrap(md);

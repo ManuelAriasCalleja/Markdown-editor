@@ -8,20 +8,37 @@
 #include <QColor>
 #include <QList>
 #include <QString>
+#include <QTextFormat>
 
 class QTextDocument;
-class QTextBlockFormat;
 
 /// Admoniciones / «callouts» estilo GitHub: una cita cuya primera línea es un
 /// marcador `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]` o `[!CAUTION]`.
 ///
-/// El round-trip es transparente: Qt trata el bloque como una cita normal y deja
-/// el marcador `[!TIPO]` como texto literal (igual que las notas al pie con
-/// `[^id]`), así que **no hace falta tocar la serialización**. Este módulo solo
-/// añade el estilo de «callout» (fondo tintado + título en color) al maquetar, y
-/// la inserción del esqueleto desde el menú. La parte de detección es pura y se
-/// prueba aislada (`tst_admonitions`).
+/// Para Qt es una cita normal, y hace dos cosas que la estropean: junta el marcador con el texto de
+/// la línea de debajo, y une dos avisos seguidos en una sola cita. GitHub ya no los reconocería.
+/// `protect` separa el marcador al cargar y anota cómo venía, `applyMarks` lo pasa al bloque, y al
+/// guardar `markBlocks` y `restoreLines` lo escriben igual. Además, el módulo da el estilo de
+/// «callout» y el esqueleto que inserta el menú.
 namespace mdadmonition {
+
+/// Cómo estaba escrito el marcador, en su bloque (combinación de `Layout`).
+constexpr int LayoutProperty = QTextFormat::UserProperty + 70;
+enum Layout {
+    Tight = 1,        ///< el texto va en la línea de debajo, sin una en blanco
+    InsideQuote = 2,  ///< no empieza la cita: va detrás de otra cosa de la misma
+};
+
+/// Antes de `setMarkdown`: deja cada marcador en un párrafo propio.
+QString protect(const QString &markdown);
+
+/// Tras `setMarkdown`: guarda en cada bloque lo que ha anotado `protect`.
+void applyMarks(QTextDocument *doc);
+
+/// Al guardar: marca en la copia los marcadores, y sobre el Markdown pone o quita las líneas en
+/// blanco que piden.
+void markBlocks(QTextDocument *clone);
+QString restoreLines(const QString &markdown);
 
 /// Un tipo de admonición reconocido.
 struct Type {

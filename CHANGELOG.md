@@ -23,6 +23,8 @@ y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 - **Una tabla con solo la cabecera** dejaba de ser una tabla al reabrir, y perdía la alineación.
 - **Una tabla dentro de una cita o de un aviso** se salía de él al guardar. El botón *Cita* sirve
   también para las tablas.
+- **Los avisos (`> [!NOTE]`) dejaban de serlo al guardar** si el texto iba en la línea de debajo,
+  como se escriben en GitHub, o si había dos seguidos.
 - **Un enlace con código dentro** se guardaba partido en varios.
 - **La vista previa de una página web intentaba abrir las imágenes que no debe** (un dispositivo,
   una ruta de red), y con algunos complementos de Qt se quedaba colgada.

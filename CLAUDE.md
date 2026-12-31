@@ -667,8 +667,9 @@ añadir lógica nueva: hay un `tst_*` por módulo.
     `[!NOTE]`/`[!TIP]`/`[!IMPORTANT]`/`[!WARNING]`/`[!CAUTION]`.
     `renderAdmonitionsInDocument` les da fondo tintado y título en color (solo
     color: negrita/cursiva sí serializan y romperían el marcador). El round-trip
-    es casi transparente, salvo que `toMarkdown` escapa el corchete (`> \[!NOTE]`);
-    `unescapeMarkers` lo deshace dentro de `mdtable::documentMarkdown`. Inserción
+    necesita ayuda: Qt junta el marcador con la línea de debajo, une dos avisos seguidos en una cita y
+    escapa el corchete. `protect` separa el marcador y anota en `LayoutProperty` cómo venía, y
+    `restoreLines` y `unescapeMarkers` lo dejan igual en `mdtable::documentMarkdown`. Inserción
     desde *Insertar → Admonición*.
   - `mdtext` — transformaciones sobre la selección (mayúsculas/minúsculas, *title
     case*, ordenar líneas) y **tipografía inteligente** (`---`→—, `--`→–, `...`→…,

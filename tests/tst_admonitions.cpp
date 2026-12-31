@@ -1,8 +1,12 @@
 #include <QtTest>
 
+#include <QRegularExpression>
+#include <QTextBlock>
 #include <QTextDocument>
+#include <QTextEdit>
 
 #include "admonitions.h"
+#include "markdownrender.h"
 #include "tableedit.h"
 
 class TestAdmonitions : public QObject
@@ -16,6 +20,9 @@ private slots:
     void unescapeOnlyOnQuoteLines();
     void roundTripsThroughDocumentMarkdown();
     void skeletonHasMarkerAndBlankQuoteLine();
+    void savedAsWritten_data();
+    void savedAsWritten();
+    void insertedNextToAnother();
 };
 
 void TestAdmonitions::detectsAllTypes()
@@ -81,6 +88,68 @@ void TestAdmonitions::skeletonHasMarkerAndBlankQuoteLine()
     QVERIFY(s.startsWith(QStringLiteral("> [!TIP]\n")));
     // Línea de cita en blanco para separar marcador y contenido en bloques.
     QVERIFY(s.contains(QStringLiteral("\n>\n")));
+}
+
+void TestAdmonitions::savedAsWritten_data()
+{
+    QTest::addColumn<QString>("md");
+    QTest::addColumn<int>("shown");  // cuántos avisos se ven como tales
+    QTest::newRow("pegado") << "> [!NOTE]\n> texto" << 1;
+    QTest::newRow("separado") << "> [!NOTE]\n>\n> texto" << 1;
+    QTest::newRow("dos párrafos") << "> [!NOTE]\n> uno\n>\n> dos" << 1;
+    QTest::newRow("minúsculas") << "> [!note]\n> texto" << 1;
+    QTest::newRow("con formato") << "> [!TIP]\n> **a** `b` [c](d.md)" << 1;
+    QTest::newRow("lista") << "> [!TIP]\n> - a\n> - b" << 1;
+    QTest::newRow("lista desde uno") << "> [!TIP]\n> 1.  a\n> 2.  b" << 1;
+    QTest::newRow("código") << "> [!TIP]\n> ```\n> c\n> ```" << 1;
+    QTest::newRow("tabla") << "> [!TIP]\n> |a|b|\n> |---|---|\n> |1|2|" << 1;
+    QTest::newRow("fórmula") << "> [!TIP]\n> $x^2$ y" << 1;
+    QTest::newRow("seguidos") << "> [!NOTE]\n> a\n\n> [!TIP]\n> b\n\n> [!CAUTION]\n>\n> c" << 3;
+    QTest::newRow("tras código") << "> ```\n> c\n> ```\n\n> [!TIP]\n> b" << 1;
+    QTest::newRow("tras una cita") << "> a\n\n> [!TIP]\n> b" << 1;
+    QTest::newRow("en la misma cita") << "> a\n>\n> [!TIP]\n> b" << 1;
+    QTest::newRow("de segundo nivel") << "> > [!NOTE]\n> > a\n>\n> > [!TIP]\n> > b" << 2;
+    QTest::newRow("en una lista") << "- a\n\n  > [!NOTE]\n  > b" << 1;
+    QTest::newRow("a media frase") << "> a \\[!NOTE] b" << 0;
+    QTest::newRow("escapado") << "> \\[!NOTE]\n>\n> a" << 0;
+    QTest::newRow("en código, vallado") << "```\n> [!NOTE]\n> a\n```" << 0;
+    QTest::newRow("en código, sangrado") << "a\n\n    > [!NOTE]\n    > b" << 0;
+}
+
+void TestAdmonitions::savedAsWritten()
+{
+    QFETCH(QString, md);
+    QFETCH(int, shown);
+    QTextEdit edit;
+    mdrender::setMarkdownWithExtensions(&edit, md);
+    int found = 0;
+    for (QTextBlock b = edit.document()->begin(); b.isValid(); b = b.next())
+        found += !mdadmonition::markerKeyword(b.text()).isEmpty()
+                 && b.blockFormat().background().style() != Qt::NoBrush;
+    QCOMPARE(found, shown);
+    QString saved = mdtable::documentMarkdown(edit.document());
+    static const QRegularExpression trailing(QStringLiteral(" +(?=\n|$)"));
+    saved.remove(trailing);
+    saved.replace(QLatin1String("\n\n\n"), QLatin1String("\n\n"));
+    saved = saved.trimmed();
+    if (saved.endsWith(QLatin1String("\n>")))  // la deja Qt detrás de una lista
+        saved.chop(2);
+    QCOMPARE(saved, md);
+}
+
+// El que se añade con el menú detrás de otro también tiene que ser un aviso aparte.
+void TestAdmonitions::insertedNextToAnother()
+{
+    QTextEdit edit;
+    mdrender::setMarkdownWithExtensions(&edit, QStringLiteral("> [!NOTE]\n> a"));
+    QTextCursor c(edit.document());
+    c.movePosition(QTextCursor::End);
+    c.insertBlock();
+    c.insertText(QStringLiteral("[!TIP]"));
+    c.insertBlock();
+    c.insertText(QStringLiteral("b"));
+    const QString saved = mdtable::documentMarkdown(edit.document());
+    QVERIFY2(saved.startsWith(QStringLiteral("> [!NOTE]\n> a\n\n> [!TIP]\n")), qPrintable(saved));
 }
 
 QTEST_MAIN(TestAdmonitions)
