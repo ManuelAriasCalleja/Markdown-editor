@@ -180,6 +180,12 @@ puntato; `1.` (o `1)`) → elenco numerato. Produce lo stesso formato della barr
   esistente viene usata come testo.
 - **Ctrl+clic** su un collegamento lo apre nel browser di sistema; passandoci
   sopra il mouse, l'URL appare in un suggerimento accanto al cursore e nella barra di stato.
+- Un collegamento a `#nome`, o a `altro.md#nome`, porta all'**ancora** con quel nome
+  (`<a id="nome"></a>`) o al titolo. Le ancore si vedono come un piccolo segno e si
+  salvano così come sono; passandoci sopra il mouse se ne legge il nome.
+- **Visualizza → Segui collegamento** (Ctrl+Invio) apre il collegamento in cui si trova il
+  cursore, anche nella vista sorgente, e **Visualizza → Torna indietro** (Alt+←) riporta
+  al punto da cui è stato seguito, anche in un altro documento.
 - **Inserisci → Immagine…** chiede il testo alternativo e il percorso del file
   (o un URL). Se il documento è già salvato, il percorso viene scritto
   **relativo** al `.md`, così il documento resta portabile.
@@ -500,6 +506,8 @@ propone di recuperare ciò che stavi scrivendo.
 | Inserisci nota            | Ctrl+Maiusc+N    |
 | Vai al titolo             | Ctrl+G           |
 | Vai alla riga             | Ctrl+L           |
+| Segui collegamento        | Ctrl+Invio       |
+| Torna indietro            | Alt+←            |
 | Palette dei comandi       | Ctrl+Maiusc+P    |
 | Struttura (fuoco) / editor | F6    |
 | Vista sorgente Markdown   | Ctrl+Maiusc+M    |

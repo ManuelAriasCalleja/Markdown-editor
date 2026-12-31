@@ -117,53 +117,53 @@
 <context>
     <name>EditorStack</name>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="81"/>
+        <location filename="../src/editor/editorstack.cpp" line="82"/>
         <location filename="../src/view/splitviewcontroller.cpp" line="202"/>
         <source>Editor del documento</source>
         <translation>文档编辑器</translation>
     </message>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="84"/>
+        <location filename="../src/editor/editorstack.cpp" line="85"/>
         <source>Editor visual: el formato se aplica sobre el texto renderizado, sin ver la sintaxis Markdown.</source>
         <translation>可视化编辑器：直接在渲染后的文本上设置格式，无需查看 Markdown 语法。</translation>
     </message>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="88"/>
+        <location filename="../src/editor/editorstack.cpp" line="89"/>
         <source>Empieza a escribir. Da formato con la barra o tecleando Markdown.</source>
         <translation>开始输入吧。可以使用工具栏设置格式，也可以直接键入 Markdown。</translation>
     </message>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="465"/>
+        <location filename="../src/editor/editorstack.cpp" line="467"/>
         <source>Línea %1: %2</source>
         <translation>第 %1 行：%2</translation>
     </message>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="576"/>
+        <location filename="../src/editor/editorstack.cpp" line="578"/>
         <source>No se puede comentar: dentro ya hay un comentario o «%1»</source>
         <translation>无法注释：所选内容中已有注释或“%1”</translation>
     </message>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="592"/>
+        <location filename="../src/editor/editorstack.cpp" line="594"/>
         <source>Antes hay que corregir el error. %1</source>
         <translation>必须先改正错误。%1</translation>
     </message>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="604"/>
+        <location filename="../src/editor/editorstack.cpp" line="606"/>
         <source>No se le puede dar formato: tiene demasiados niveles</source>
         <translation>无法格式化：层级过多</translation>
     </message>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="608"/>
+        <location filename="../src/editor/editorstack.cpp" line="610"/>
         <source>No hay nada que cambiar</source>
         <translation>没有需要更改的内容</translation>
     </message>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="634"/>
+        <location filename="../src/editor/editorstack.cpp" line="636"/>
         <source>No se pudo abrir el navegador.</source>
         <translation>无法打开浏览器。</translation>
     </message>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="1197"/>
+        <location filename="../src/editor/editorstack.cpp" line="1199"/>
         <source>Fórmula: %1</source>
         <translation>公式：%1</translation>
     </message>
@@ -327,53 +327,53 @@
 <context>
     <name>HtmlPreview</name>
     <message>
-        <location filename="../src/view/htmlpreview.cpp" line="119"/>
+        <location filename="../src/view/htmlpreview.cpp" line="120"/>
         <source>Vista previa de la página</source>
         <translation>页面预览</translation>
     </message>
     <message>
-        <location filename="../src/view/htmlpreview.cpp" line="129"/>
+        <location filename="../src/view/htmlpreview.cpp" line="130"/>
         <source>Vista previa del dibujo</source>
         <translation>图形预览</translation>
     </message>
     <message>
-        <location filename="../src/view/htmlpreview.cpp" line="132"/>
+        <location filename="../src/view/htmlpreview.cpp" line="133"/>
         <source>Abre el archivo guardado en tu navegador, tal como es</source>
         <translation>在浏览器中打开已保存的文件，显示其真实效果</translation>
     </message>
     <message>
-        <location filename="../src/view/htmlpreview.cpp" line="158"/>
-        <location filename="../src/view/htmlpreview.cpp" line="171"/>
+        <location filename="../src/view/htmlpreview.cpp" line="159"/>
+        <location filename="../src/view/htmlpreview.cpp" line="172"/>
         <source>Vista previa simplificada</source>
         <translation>简化预览</translation>
     </message>
     <message>
-        <location filename="../src/view/htmlpreview.cpp" line="159"/>
+        <location filename="../src/view/htmlpreview.cpp" line="160"/>
         <source>Muestra HTML y CSS básicos, sin JavaScript ni contenido de Internet</source>
         <translation>显示基本的 HTML 和 CSS，不含 JavaScript 和网络内容</translation>
     </message>
     <message>
-        <location filename="../src/view/htmlpreview.cpp" line="172"/>
+        <location filename="../src/view/htmlpreview.cpp" line="173"/>
         <source>Muestra lo básico de SVG, sin animaciones ni otros archivos</source>
         <translation>显示基本的 SVG，不含动画和其他文件</translation>
     </message>
     <message>
-        <location filename="../src/view/htmlpreview.cpp" line="175"/>
+        <location filename="../src/view/htmlpreview.cpp" line="176"/>
         <source>No se puede dibujar</source>
         <translation>无法绘制</translation>
     </message>
     <message>
-        <location filename="../src/view/htmlpreview.cpp" line="176"/>
+        <location filename="../src/view/htmlpreview.cpp" line="177"/>
         <source>No se puede dibujar: esta es la versión anterior</source>
         <translation>无法绘制：显示的是上一个版本</translation>
     </message>
     <message>
-        <location filename="../src/view/htmlpreview.cpp" line="177"/>
+        <location filename="../src/view/htmlpreview.cpp" line="178"/>
         <source>El dibujo tiene errores, está vacío o es demasiado complejo para la vista previa</source>
         <translation>图形有错误、为空，或过于复杂而无法预览</translation>
     </message>
     <message>
-        <location filename="../src/view/htmlpreview.cpp" line="131"/>
+        <location filename="../src/view/htmlpreview.cpp" line="132"/>
         <source>Abrir en el navegador</source>
         <translation>在浏览器中打开</translation>
     </message>
@@ -745,48 +745,63 @@ o descárgalo de https://pandoc.org/installing.html. No hace falta reiniciar md-
         <translation>没有可重新打开的已关闭标签页。</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowinput.cpp" line="172"/>
+        <location filename="../src/app/mainwindowinput.cpp" line="175"/>
         <source>Arrastrar entre ventanas no está disponible en esta sesión.</source>
         <translation>此会话中无法在窗口之间拖动。</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowinput.cpp" line="300"/>
+        <location filename="../src/app/mainwindowinput.cpp" line="303"/>
         <source>Clic para marcar o desmarcar la tarea</source>
         <translation>单击可勾选或取消勾选任务</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowinput.cpp" line="306"/>
+        <location filename="../src/app/mainwindowinput.cpp" line="309"/>
         <source>Clic para ir a la nota al pie</source>
         <translation>单击可跳转到脚注</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowinput.cpp" line="313"/>
+        <location filename="../src/app/mainwindowinput.cpp" line="316"/>
+        <source>Ancla: aquí llevan los enlaces a #%1</source>
+        <translation>锚点：指向 #%1 的链接会跳到这里</translation>
+    </message>
+    <message>
+        <location filename="../src/app/mainwindowinput.cpp" line="324"/>
         <source>Ctrl+clic para abrir el enlace: %1</source>
         <translation>Ctrl+单击可打开链接：%1</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowinput.cpp" line="570"/>
+        <location filename="../src/app/mainwindowinput.cpp" line="593"/>
+        <source>No se encuentra «%1» en este documento</source>
+        <translation>在此文档中找不到“%1”</translation>
+    </message>
+    <message>
+        <location filename="../src/app/mainwindowinput.cpp" line="631"/>
+        <source>No hay ningún enlace en el cursor</source>
+        <translation>光标处没有链接</translation>
+    </message>
+    <message>
+        <location filename="../src/app/mainwindowinput.cpp" line="709"/>
         <source>No se abre desde la vista previa: %1</source>
         <translation>不从预览中打开：%1</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowinput.cpp" line="591"/>
+        <location filename="../src/app/mainwindowinput.cpp" line="730"/>
         <location filename="../src/editor/insertcontroller.cpp" line="332"/>
         <source>El documento no tiene encabezados.</source>
         <translation>本文档没有标题。</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowinput.cpp" line="617"/>
+        <location filename="../src/app/mainwindowinput.cpp" line="756"/>
         <source>Ir a línea</source>
         <translation>跳转到行</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowinput.cpp" line="617"/>
+        <location filename="../src/app/mainwindowinput.cpp" line="756"/>
         <source>Número de línea (1–%1):</source>
         <translation>行号（1–%1）：</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowinput.cpp" line="702"/>
+        <location filename="../src/app/mainwindowinput.cpp" line="841"/>
         <source>La nota [^%1] no tiene definición</source>
         <translation>脚注 [^%1] 没有定义</translation>
     </message>
@@ -1670,143 +1685,163 @@ o descárgalo de https://pandoc.org/installing.html. No hace falta reiniciar md-
     </message>
     <message>
         <location filename="../src/app/mainwindowmenus.cpp" line="921"/>
+        <source>Seguir enlace</source>
+        <translation>打开光标处的链接</translation>
+    </message>
+    <message>
+        <location filename="../src/app/mainwindowmenus.cpp" line="925"/>
+        <source>Abre el enlace en el que está el cursor</source>
+        <translation>打开光标所在的链接</translation>
+    </message>
+    <message>
+        <location filename="../src/app/mainwindowmenus.cpp" line="929"/>
+        <source>Volver</source>
+        <translation>返回</translation>
+    </message>
+    <message>
+        <location filename="../src/app/mainwindowmenus.cpp" line="932"/>
+        <source>Vuelve al sitio desde el que se siguió el último enlace</source>
+        <translation>回到打开上一个链接之前的位置</translation>
+    </message>
+    <message>
+        <location filename="../src/app/mainwindowmenus.cpp" line="936"/>
         <source>Paleta de comandos...</source>
         <translation>命令面板...</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="924"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="939"/>
         <source>Busca y ejecuta cualquier acción por su nombre</source>
         <translation>按名称查找并执行任意操作</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="930"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="945"/>
         <source>Aumentar letra</source>
         <translation>增大字号</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="935"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="950"/>
         <source>Reducir letra</source>
         <translation>减小字号</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="939"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="954"/>
         <source>Tamaño normal</source>
         <translation>恢复默认字号</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="945"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="960"/>
         <source>Estadísticas del documento...</source>
         <translation>文档统计...</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="948"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="963"/>
         <source>Mostrar contador de palabras</source>
         <translation>显示字数统计</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="958"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="973"/>
         <source>Mostrar línea y columna</source>
         <translation>显示行号和列号</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="968"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="983"/>
         <source>Previsualizar diagramas</source>
         <translation>预览图表</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="972"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="987"/>
         <source>Renderiza los bloques mermaid/plantuml como imagen bajo el bloque</source>
         <translation>将 mermaid/plantuml 代码块渲染为图片，显示在代码块下方</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="981"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="996"/>
         <location filename="../src/spell/spellcontroller.cpp" line="199"/>
         <location filename="../src/spell/spellcontroller.cpp" line="287"/>
         <source>Corrección ortográfica</source>
         <translation>拼写检查</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="984"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="999"/>
         <source>Subraya las palabras mal escritas según el idioma del documento</source>
         <translation>根据文档语言为拼写错误的单词加下划线</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="995"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="1010"/>
         <source>Idioma de corrección</source>
         <translation>拼写检查语言</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="999"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="1014"/>
         <source>Automático (según el documento)</source>
         <translation>自动（依据文档）</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="1024"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="1039"/>
         <source>Tema</source>
         <translation>主题</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="1033"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="1048"/>
         <source>Claro</source>
         <translation>浅色</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="1034"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="1049"/>
         <source>Oscuro</source>
         <translation>深色</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="1035"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="1050"/>
         <source>Alto contraste</source>
         <translation>高对比度</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="1065"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="1080"/>
         <source>Seguir el sistema</source>
         <translation>跟随系统</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="1069"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="1084"/>
         <source>Usa el tema claro u oscuro según la configuración del sistema operativo</source>
         <translation>根据操作系统的设置使用浅色或深色主题</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="1083"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="1098"/>
         <source>Luz cálida nocturna</source>
         <translation>夜间暖光</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="1087"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="1102"/>
         <source>Tiñe el fondo del editor de tono ámbar según la hora, más cálido de noche</source>
         <translation>按时间为编辑器背景添加琥珀色调，夜间更暖</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="1097"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="1112"/>
         <source>Automático (sistema)</source>
         <translation>自动（跟随系统）</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="1110"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="1125"/>
         <source>Idioma</source>
         <translation>语言</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="1127"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="1142"/>
         <source>A&amp;yuda</source>
         <translation>帮助(&amp;Y)</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="1128"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="1143"/>
         <source>&amp;Manual</source>
         <translation>手册(&amp;M)</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="1132"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="1147"/>
         <source>&amp;Acerca de</source>
         <translation>关于(&amp;A)</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="1138"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="1153"/>
         <source>Formato</source>
         <translation>格式</translation>
     </message>
@@ -3320,7 +3355,7 @@ Instala una fuente con esas escrituras —por ejemplo «Noto Sans CJK»— y vue
         <translation>写入 DOCX 包时出错。</translation>
     </message>
     <message>
-        <location filename="../src/export/exportepub.cpp" line="308"/>
+        <location filename="../src/export/exportepub.cpp" line="310"/>
         <source>Error al escribir el paquete EPUB.</source>
         <translation>写入 EPUB 包时出错。</translation>
     </message>

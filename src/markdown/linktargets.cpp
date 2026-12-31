@@ -220,4 +220,44 @@ void escapeTargets(QTextDocument *clone)
     apply(clone, changes);
 }
 
+void unifyFormats(QTextDocument *clone)
+{
+    if (!clone)
+        return;
+    QList<Change> changes;
+    for (QTextBlock b = clone->begin(); b.isValid(); b = b.next()) {
+        for (auto it = b.begin(); !it.atEnd(); ++it) {
+            const QTextFragment fragment = it.fragment();
+            const QTextCharFormat before = fragment.charFormat();
+            if (!before.isAnchor() || before.anchorHref().isEmpty() || before.isImageFormat())
+                continue;
+            QTextCharFormat format;
+            format.setAnchor(true);
+            format.setAnchorHref(before.anchorHref());
+            if (!before.toolTip().isEmpty())
+                format.setToolTip(before.toolTip());  // el título del enlace
+            changes << Change{fragment.position(), fragment.position() + fragment.length(), format};
+        }
+    }
+    apply(clone, changes);
+}
+
+QString targetAt(const QString &markdown, qsizetype position)
+{
+    static const QRegularExpression linkRe(QStringLiteral(
+        R"re(\[(?:[^\[\]\\]|\\.|!\[[^\]]*\]\([^)]*\))*\]\(\s*(?:<([^<>\n]*)>|((?:[^\s()]|\([^\s()]*\))+))(?:\s+(?:"[^"]*"|'[^']*'))?\s*\)|<([A-Za-z][A-Za-z0-9+.-]*:[^\s<>]*)>|(https?://[^\s<>()]+))re"));
+    // El enlace puede seguir en la línea siguiente, pero no en otro párrafo.
+    const qsizetype before = position > 0 ? markdown.lastIndexOf(QLatin1String("\n\n"), position - 1) : -1;
+    const qsizetype start = before < 0 ? 0 : before;
+    const qsizetype after = markdown.indexOf(QLatin1String("\n\n"), position);
+    const QString paragraph = markdown.mid(start, after < 0 ? -1 : after - start);
+    QRegularExpressionMatchIterator it = linkRe.globalMatch(paragraph);
+    while (it.hasNext()) {
+        const QRegularExpressionMatch m = it.next();
+        if (start + m.capturedStart() <= position && position <= start + m.capturedEnd())
+            return m.captured(m.lastCapturedIndex());
+    }
+    return {};
+}
+
 }  // namespace mdlink

@@ -7,11 +7,13 @@
 
 #include <QFont>
 #include <QRegularExpression>
+#include <QStringList>
 #include <QTextBlock>
 #include <QTextCursor>
 #include <QTextDocument>
 
 #include "codespanfix.h"
+#include "fencescan.h"
 #include "sentinels.h"
 #include "supsub.h"
 
@@ -62,9 +64,10 @@ void appendAmbiguous(QList<int> &positions, const QTextBlock &block)
         for (int i = link.first; i < link.first + link.second; ++i)
             if (text.at(i) == QLatin1Char('[') || text.at(i) == QLatin1Char(']'))
                 add(i, i + 1);
-    // Una comilla invertida, una etiqueta de HTML, una entidad, un enlace.
+    // Una comilla invertida, un enlace, una entidad. Las etiquetas de HTML no: aquí se leen como
+    // texto con barra o sin ella, y con ella dejarían de ser HTML para los demás programas.
     static const QRegularExpression alwaysRe(
-        QStringLiteral("`|<(?=[A-Za-z/!?])|&(?=[^\\s;]*;)|\\[(?=[^\\]]*\\]\\()"));
+        QStringLiteral("`|<(?=[A-Za-z][A-Za-z0-9+.-]*:[^\\s<>]*>|[^\\s<>@]+@[^\\s<>@]+>)|&(?=[^\\s;]*;)|\\[(?=[^\\]]*\\]\\()"));
     QRegularExpressionMatchIterator it = alwaysRe.globalMatch(text);
     while (it.hasNext()) {
         const qsizetype at = it.next().capturedStart();
@@ -272,6 +275,29 @@ void replaceWithSentinels(QTextDocument *clone)
         }
     }
     c.endEditBlock();
+}
+
+QString unescapeTags(const QString &markdown)
+{
+    if (!markdown.contains(QLatin1String("\\<")))
+        return markdown;
+    QStringList lines = markdown.split(QLatin1Char('\n'));
+    mdfence::Tracker fences;
+    for (QString &line : lines) {
+        if (fences.feed(line) != mdfence::Tracker::Line::Text)
+            continue;
+        for (qsizetype i = line.indexOf(QLatin1String("\\<")); i >= 0;
+             i = line.indexOf(QLatin1String("\\<"), i + 1)) {
+            qsizetype first = i;
+            while (first > 0 && line.at(first - 1) == QLatin1Char('\\'))
+                --first;
+            // Un número par de barras son barras del texto, y ninguna es del `<`.
+            const bool escaped = (i - first) % 2 == 0;
+            if (escaped && (first == 0 || line.at(first - 1) != mdsentinel::kBackslash))
+                line.remove(i, 1);
+        }
+    }
+    return lines.join(QLatin1Char('\n'));
 }
 
 QString restoreFromSentinels(const QString &markdown)

@@ -6,6 +6,7 @@
 #include "exporters.h"
 
 #include "exportutil.h"
+#include "htmlanchors.h"
 #include "langtag.h"
 #include "literalescapes.h"
 #include "mathblocks.h"
@@ -300,6 +301,8 @@ QTextDocument *cloneForExport(const QTextDocument *src, bool keepFontSizes)
         for (const mdmath::MathRun &r : mdmath::renderTexAsRuns(e.tex, base))
             c.insertText(r.text, r.fmt);
     }
+
+    mdanchor::exportNames(out);
 
     if (keepFontSizes)
         return out;

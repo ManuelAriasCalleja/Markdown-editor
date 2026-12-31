@@ -127,7 +127,8 @@ void TableController::sortByColumn(bool ascending)
     QStringList keys;
     keys.reserve(bodyCount);
     for (int r = 0; r < bodyCount; ++r)
-        keys.append(body.at(r).at(col).toPlainText().trimmed());
+        keys.append(body.at(r).at(col).toPlainText()
+                        .remove(QChar::ObjectReplacementCharacter).trimmed());
 
     const bool numeric = mdtablesort::looksNumeric(keys);
     const QList<int> order = mdtablesort::sortedOrder(keys, numeric, ascending);

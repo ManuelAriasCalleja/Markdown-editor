@@ -176,6 +176,12 @@ spacja → nagłówek H1…H6; `>` → cytat; `-`, `*` lub `+` → lista punktow
   zaznaczenie jest użyte jako tekst.
 - **Ctrl+kliknięcie** odnośnika otwiera go w przeglądarce systemowej; po najechaniu
   myszą URL pojawia się w dymku obok kursora i na pasku stanu.
+- Odnośnik do `#nazwa` lub `inny.md#nazwa` prowadzi do **kotwicy** o tej nazwie
+  (`<a id="nazwa"></a>`) albo do nagłówka. Kotwice widać jako mały znak i są zapisywane
+  bez zmian; po najechaniu myszą pojawia się ich nazwa.
+- **Widok → Otwórz odnośnik** (Ctrl+Enter) otwiera odnośnik, w którym jest kursor, także w
+  widoku źródła, a **Widok → Wróć** (Alt+←) przenosi z powrotem do miejsca, z którego
+  został otwarty, nawet w innym dokumencie.
 - **Wstaw → Obraz…** pyta o tekst alternatywny i ścieżkę pliku (lub adres URL).
   Jeśli dokument jest już zapisany, ścieżka zapisuje się jako **względna** wobec
   `.md`, żeby dokument pozostał przenośny.
@@ -485,6 +491,8 @@ proponuje odzyskanie tego, co pisałeś.
 | Wstaw przypis             | Ctrl+Shift+N     |
 | Przejdź do nagłówka       | Ctrl+G           |
 | Przejdź do wiersza        | Ctrl+L           |
+| Otwórz odnośnik           | Ctrl+Enter       |
+| Wróć po odnośniku         | Alt+←            |
 | Paleta poleceń            | Ctrl+Shift+P     |
 | Fokus na konspekt / powrót do edytora | F6     |
 | Widok źródła Markdown     | Ctrl+Shift+M     |

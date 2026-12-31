@@ -23,6 +23,14 @@ void render(QTextDocument *doc);
 /// \brief Prepara los enlaces y las imágenes de `clone`, la copia que se va a serializar.
 void escapeTargets(QTextDocument *clone);
 
+/// \brief En `clone`, deja a cada enlace solo su destino y su título. Qt empieza otro enlace donde
+/// cambia el formato, y uno con código dentro se guardaba partido en tres. Después de cambiar por
+/// marcas el énfasis y el código, que van en el formato.
+void unifyFormats(QTextDocument *clone);
+
+/// \brief El destino del enlace del fuente que toca `position`; vacío si no hay ninguno.
+QString targetAt(const QString &markdown, qsizetype position);
+
 }  // namespace mdlink
 
 #endif  // LINKTARGETS_H

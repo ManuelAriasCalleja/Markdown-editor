@@ -179,6 +179,12 @@ marcadores; `1.` (ou `1)`) → lista numerada. Produz o mesmo formato que a barr
   usada como texto.
 - **Ctrl+clique** num link abre-o no navegador do sistema; ao passar o mouse
   por cima, o URL aparece numa dica junto ao cursor e na barra de estado.
+- Um link para `#nome`, ou para `outro.md#nome`, leva à **âncora** com esse nome
+  (`<a id="nome"></a>`) ou ao título. As âncoras aparecem como uma pequena marca e são
+  guardadas tal como estão; ao passar o mouse por cima, lê-se o seu nome.
+- **Ver → Seguir link** (Ctrl+Enter) abre o link em que está o cursor, também na vista de
+  código, e **Ver → Voltar** (Alt+←) leva de volta ao sítio de onde o seguiu, mesmo que
+  seja outro documento.
 - **Inserir → Imagem…** pede o texto alternativo e o caminho do arquivo (ou uma
   URL). Se o documento já estiver salvo, o caminho é escrito **relativo** ao
   `.md`, para que o documento continue portátil.
@@ -492,6 +498,8 @@ recuperar o que estava escrevendo.
 | Inserir nota de rodapé    | Ctrl+Shift+N     |
 | Ir para título            | Ctrl+G           |
 | Ir para a linha           | Ctrl+L           |
+| Seguir link               | Ctrl+Enter       |
+| Voltar após um link       | Alt+←            |
 | Paleta de comandos        | Ctrl+Shift+P     |
 | Focar estrutura / voltar ao editor | F6     |
 | Vista de código Markdown  | Ctrl+Shift+M     |

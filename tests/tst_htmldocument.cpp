@@ -177,9 +177,8 @@ void TestPlainText::previewNeverLeavesTheDisk()
         doc->resource(QTextDocument::ImageResource, QUrl(QStringLiteral("r.png")));
     QVERIFY(!local.toByteArray().isEmpty() || !qvariant_cast<QImage>(local).isNull());
     for (const char *src : {"//servidor/r.png", "http://ejemplo.invalid/r.png"}) {
-        QVERIFY(image(QString::fromLatin1(src)).isNull());
-        QVERIFY(doc->resource(QTextDocument::ImageResource, QUrl(QString::fromLatin1(src)))
-                    .toByteArray().isEmpty());
+        // Una imagen propia, y no nada: sin ella Qt abre el archivo por su nombre.
+        QCOMPARE(image(QString::fromLatin1(src)), mdhtmlpage::blockedImage());
     }
 }
 

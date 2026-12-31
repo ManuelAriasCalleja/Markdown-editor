@@ -117,53 +117,53 @@
 <context>
     <name>EditorStack</name>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="81"/>
+        <location filename="../src/editor/editorstack.cpp" line="82"/>
         <location filename="../src/view/splitviewcontroller.cpp" line="202"/>
         <source>Editor del documento</source>
         <translation>Document editor</translation>
     </message>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="84"/>
+        <location filename="../src/editor/editorstack.cpp" line="85"/>
         <source>Editor visual: el formato se aplica sobre el texto renderizado, sin ver la sintaxis Markdown.</source>
         <translation>Visual editor: formatting is applied to the rendered text, without showing the Markdown syntax.</translation>
     </message>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="88"/>
+        <location filename="../src/editor/editorstack.cpp" line="89"/>
         <source>Empieza a escribir. Da formato con la barra o tecleando Markdown.</source>
         <translation>Start typing. Format with the toolbar or by typing Markdown.</translation>
     </message>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="465"/>
+        <location filename="../src/editor/editorstack.cpp" line="467"/>
         <source>Línea %1: %2</source>
         <translation>Line %1: %2</translation>
     </message>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="576"/>
+        <location filename="../src/editor/editorstack.cpp" line="578"/>
         <source>No se puede comentar: dentro ya hay un comentario o «%1»</source>
         <translation>Cannot comment: there is already a comment or “%1” inside</translation>
     </message>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="592"/>
+        <location filename="../src/editor/editorstack.cpp" line="594"/>
         <source>Antes hay que corregir el error. %1</source>
         <translation>The error has to be fixed first. %1</translation>
     </message>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="604"/>
+        <location filename="../src/editor/editorstack.cpp" line="606"/>
         <source>No se le puede dar formato: tiene demasiados niveles</source>
         <translation>It cannot be formatted: it has too many levels</translation>
     </message>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="608"/>
+        <location filename="../src/editor/editorstack.cpp" line="610"/>
         <source>No hay nada que cambiar</source>
         <translation>There is nothing to change</translation>
     </message>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="634"/>
+        <location filename="../src/editor/editorstack.cpp" line="636"/>
         <source>No se pudo abrir el navegador.</source>
         <translation>The browser could not be opened.</translation>
     </message>
     <message>
-        <location filename="../src/editor/editorstack.cpp" line="1197"/>
+        <location filename="../src/editor/editorstack.cpp" line="1199"/>
         <source>Fórmula: %1</source>
         <translation>Formula: %1</translation>
     </message>
@@ -329,53 +329,53 @@
 <context>
     <name>HtmlPreview</name>
     <message>
-        <location filename="../src/view/htmlpreview.cpp" line="119"/>
+        <location filename="../src/view/htmlpreview.cpp" line="120"/>
         <source>Vista previa de la página</source>
         <translation>Page preview</translation>
     </message>
     <message>
-        <location filename="../src/view/htmlpreview.cpp" line="129"/>
+        <location filename="../src/view/htmlpreview.cpp" line="130"/>
         <source>Vista previa del dibujo</source>
         <translation>Drawing preview</translation>
     </message>
     <message>
-        <location filename="../src/view/htmlpreview.cpp" line="132"/>
+        <location filename="../src/view/htmlpreview.cpp" line="133"/>
         <source>Abre el archivo guardado en tu navegador, tal como es</source>
         <translation>Opens the saved file in your browser, as it really is</translation>
     </message>
     <message>
-        <location filename="../src/view/htmlpreview.cpp" line="158"/>
-        <location filename="../src/view/htmlpreview.cpp" line="171"/>
+        <location filename="../src/view/htmlpreview.cpp" line="159"/>
+        <location filename="../src/view/htmlpreview.cpp" line="172"/>
         <source>Vista previa simplificada</source>
         <translation>Simplified preview</translation>
     </message>
     <message>
-        <location filename="../src/view/htmlpreview.cpp" line="159"/>
+        <location filename="../src/view/htmlpreview.cpp" line="160"/>
         <source>Muestra HTML y CSS básicos, sin JavaScript ni contenido de Internet</source>
         <translation>Shows basic HTML and CSS, without JavaScript or Internet content</translation>
     </message>
     <message>
-        <location filename="../src/view/htmlpreview.cpp" line="172"/>
+        <location filename="../src/view/htmlpreview.cpp" line="173"/>
         <source>Muestra lo básico de SVG, sin animaciones ni otros archivos</source>
         <translation>Shows basic SVG, without animations or other files</translation>
     </message>
     <message>
-        <location filename="../src/view/htmlpreview.cpp" line="175"/>
+        <location filename="../src/view/htmlpreview.cpp" line="176"/>
         <source>No se puede dibujar</source>
         <translation>Cannot be drawn</translation>
     </message>
     <message>
-        <location filename="../src/view/htmlpreview.cpp" line="176"/>
+        <location filename="../src/view/htmlpreview.cpp" line="177"/>
         <source>No se puede dibujar: esta es la versión anterior</source>
         <translation>Cannot be drawn: this is the previous version</translation>
     </message>
     <message>
-        <location filename="../src/view/htmlpreview.cpp" line="177"/>
+        <location filename="../src/view/htmlpreview.cpp" line="178"/>
         <source>El dibujo tiene errores, está vacío o es demasiado complejo para la vista previa</source>
         <translation>The drawing has errors, is empty or is too complex for the preview</translation>
     </message>
     <message>
-        <location filename="../src/view/htmlpreview.cpp" line="131"/>
+        <location filename="../src/view/htmlpreview.cpp" line="132"/>
         <source>Abrir en el navegador</source>
         <translation>Open in browser</translation>
     </message>
@@ -1259,128 +1259,148 @@
     </message>
     <message>
         <location filename="../src/app/mainwindowmenus.cpp" line="921"/>
+        <source>Seguir enlace</source>
+        <translation>Follow link</translation>
+    </message>
+    <message>
+        <location filename="../src/app/mainwindowmenus.cpp" line="925"/>
+        <source>Abre el enlace en el que está el cursor</source>
+        <translation>Opens the link at the cursor</translation>
+    </message>
+    <message>
+        <location filename="../src/app/mainwindowmenus.cpp" line="929"/>
+        <source>Volver</source>
+        <translation>Go back</translation>
+    </message>
+    <message>
+        <location filename="../src/app/mainwindowmenus.cpp" line="932"/>
+        <source>Vuelve al sitio desde el que se siguió el último enlace</source>
+        <translation>Returns to where the last link was followed from</translation>
+    </message>
+    <message>
+        <location filename="../src/app/mainwindowmenus.cpp" line="936"/>
         <source>Paleta de comandos...</source>
         <translation>Command palette...</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="924"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="939"/>
         <source>Busca y ejecuta cualquier acción por su nombre</source>
         <translation>Find and run any action by its name</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="930"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="945"/>
         <source>Aumentar letra</source>
         <translation>Zoom In</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="935"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="950"/>
         <source>Reducir letra</source>
         <translation>Zoom Out</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="939"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="954"/>
         <source>Tamaño normal</source>
         <translation>Normal Size</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="945"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="960"/>
         <source>Estadísticas del documento...</source>
         <translation>Document statistics...</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="948"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="963"/>
         <source>Mostrar contador de palabras</source>
         <translation>Show word count</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="958"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="973"/>
         <source>Mostrar línea y columna</source>
         <translation>Show line and column</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="968"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="983"/>
         <source>Previsualizar diagramas</source>
         <translation>Preview diagrams</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="972"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="987"/>
         <source>Renderiza los bloques mermaid/plantuml como imagen bajo el bloque</source>
         <translation>Renders mermaid/plantuml blocks as an image below the block</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="981"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="996"/>
         <location filename="../src/spell/spellcontroller.cpp" line="199"/>
         <location filename="../src/spell/spellcontroller.cpp" line="287"/>
         <source>Corrección ortográfica</source>
         <translation>Spell checking</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="984"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="999"/>
         <source>Subraya las palabras mal escritas según el idioma del documento</source>
         <translation>Underlines misspelled words in the document’s language</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="995"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="1010"/>
         <source>Idioma de corrección</source>
         <translation>Spell-check language</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="999"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="1014"/>
         <source>Automático (según el documento)</source>
         <translation>Automatic (from the document)</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="1024"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="1039"/>
         <source>Tema</source>
         <translation>Theme</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="1033"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="1048"/>
         <source>Claro</source>
         <translation>Light</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="1034"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="1049"/>
         <source>Oscuro</source>
         <translation>Dark</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="1035"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="1050"/>
         <source>Alto contraste</source>
         <translation>High contrast</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="1065"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="1080"/>
         <source>Seguir el sistema</source>
         <translation>Follow the system</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="1069"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="1084"/>
         <source>Usa el tema claro u oscuro según la configuración del sistema operativo</source>
         <translation>Use the light or dark theme according to the operating system setting</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="1083"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="1098"/>
         <source>Luz cálida nocturna</source>
         <translation>Warm night light</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="1087"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="1102"/>
         <source>Tiñe el fondo del editor de tono ámbar según la hora, más cálido de noche</source>
         <translation>Tints the editor background amber based on the time of day, warmer at night</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="1127"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="1142"/>
         <source>A&amp;yuda</source>
         <translation>&amp;Help</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="1128"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="1143"/>
         <source>&amp;Manual</source>
         <translation>&amp;Manual</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="1132"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="1147"/>
         <source>&amp;Acerca de</source>
         <translation>&amp;About</translation>
     </message>
@@ -1400,7 +1420,7 @@
         <translation>WYSIWYG Markdown editor in Qt6 + C++17.</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="1138"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="1153"/>
         <source>Formato</source>
         <translation>Format</translation>
     </message>
@@ -1485,7 +1505,7 @@
         <translation>Insert table of contents</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowinput.cpp" line="591"/>
+        <location filename="../src/app/mainwindowinput.cpp" line="730"/>
         <location filename="../src/editor/insertcontroller.cpp" line="332"/>
         <source>El documento no tiene encabezados.</source>
         <translation>The document has no headings.</translation>
@@ -2174,37 +2194,52 @@ How to fix it:
         <translation>Ignore “%1”</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowinput.cpp" line="172"/>
+        <location filename="../src/app/mainwindowinput.cpp" line="175"/>
         <source>Arrastrar entre ventanas no está disponible en esta sesión.</source>
         <translation>Dragging between windows is not available in this session.</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowinput.cpp" line="300"/>
+        <location filename="../src/app/mainwindowinput.cpp" line="303"/>
         <source>Clic para marcar o desmarcar la tarea</source>
         <translation>Click to check or uncheck the task</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowinput.cpp" line="306"/>
+        <location filename="../src/app/mainwindowinput.cpp" line="309"/>
         <source>Clic para ir a la nota al pie</source>
         <translation>Click to go to the footnote</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowinput.cpp" line="570"/>
+        <location filename="../src/app/mainwindowinput.cpp" line="316"/>
+        <source>Ancla: aquí llevan los enlaces a #%1</source>
+        <translation>Anchor: links to #%1 lead here</translation>
+    </message>
+    <message>
+        <location filename="../src/app/mainwindowinput.cpp" line="593"/>
+        <source>No se encuentra «%1» en este documento</source>
+        <translation>“%1” was not found in this document</translation>
+    </message>
+    <message>
+        <location filename="../src/app/mainwindowinput.cpp" line="631"/>
+        <source>No hay ningún enlace en el cursor</source>
+        <translation>There is no link at the cursor</translation>
+    </message>
+    <message>
+        <location filename="../src/app/mainwindowinput.cpp" line="709"/>
         <source>No se abre desde la vista previa: %1</source>
         <translation>Not opened from the preview: %1</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowinput.cpp" line="617"/>
+        <location filename="../src/app/mainwindowinput.cpp" line="756"/>
         <source>Ir a línea</source>
         <translation>Go to line</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowinput.cpp" line="617"/>
+        <location filename="../src/app/mainwindowinput.cpp" line="756"/>
         <source>Número de línea (1–%1):</source>
         <translation>Line number (1–%1):</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowinput.cpp" line="702"/>
+        <location filename="../src/app/mainwindowinput.cpp" line="841"/>
         <source>La nota [^%1] no tiene definición</source>
         <translation>Footnote [^%1] has no definition</translation>
     </message>
@@ -2361,7 +2396,7 @@ Do you want to recover them?</translation>
         <translation>Exported to HTML: %1</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowinput.cpp" line="313"/>
+        <location filename="../src/app/mainwindowinput.cpp" line="324"/>
         <source>Ctrl+clic para abrir el enlace: %1</source>
         <translation>Ctrl+click to open the link: %1</translation>
     </message>
@@ -2520,7 +2555,7 @@ Do you want to recover it?</translation>
         <translation>%1[*] — md-editor</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="1097"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="1112"/>
         <source>Automático (sistema)</source>
         <translation>Automatic (system)</translation>
     </message>
@@ -2565,7 +2600,7 @@ Do you want to recover it?</translation>
         <translation>Centres the cursor line and dims everything except the current paragraph</translation>
     </message>
     <message>
-        <location filename="../src/app/mainwindowmenus.cpp" line="1110"/>
+        <location filename="../src/app/mainwindowmenus.cpp" line="1125"/>
         <source>Idioma</source>
         <translation>Language</translation>
     </message>
@@ -3340,7 +3375,7 @@ Delete this text and start writing.
         <translation>Error writing the DOCX package.</translation>
     </message>
     <message>
-        <location filename="../src/export/exportepub.cpp" line="308"/>
+        <location filename="../src/export/exportepub.cpp" line="310"/>
         <source>Error al escribir el paquete EPUB.</source>
         <translation>Error writing the EPUB package.</translation>
     </message>

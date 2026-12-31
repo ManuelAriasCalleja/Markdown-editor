@@ -7,6 +7,24 @@ y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### Añadido
+- **Anclas de HTML** (`<a id="x"></a>`): en vez de la etiqueta se ve una marca pequeña, con su
+  nombre al pasar el ratón. Se conservan al guardar, al copiar y pegar, y al exportar a HTML y EPUB.
+- **Seguir un enlace con el teclado** (*Ver → Seguir enlace*, Ctrl+Intro), también en la vista de
+  fuente, y **volver** al sitio de partida (*Ver → Volver*, Alt+←), aunque sea otro documento.
+
+### Corregido
+- **El HTML de un documento se estropeaba al guardar:** a cada etiqueta (`<br>`, `<details>`,
+  `<a id="x">`) se le ponía una barra delante, y en GitHub salía como texto.
+- **Los enlaces a `#sección` no llevaban a ninguna parte**, y los de `otro.md#sección` abrían el
+  archivo sin ir a ella. Ahora van al ancla o al encabezado.
+- **Las celdas vacías de una tabla se combinaban con la de al lado**, y al guardar y reabrir los
+  datos cambiaban de columna. Los archivos ya guardados se leen bien.
+- **Una tabla con solo la cabecera** dejaba de ser una tabla al reabrir.
+- **Un enlace con código dentro** se guardaba partido en varios.
+- **La vista previa de una página web intentaba abrir las imágenes que no debe** (un dispositivo,
+  una ruta de red), y con algunos complementos de Qt se quedaba colgada.
+
 ## [2.13.1] — 2026-12-28
 
 Lo que se guarda vuelve a abrirse igual, y se cierran los fallos que quedaban de las auditorías.

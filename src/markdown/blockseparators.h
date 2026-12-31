@@ -40,7 +40,7 @@ QString protectItemCode(const QString &markdown);
 /// texto, y una de cada 256 veces da la lista por acabada: lo de detrás pasaba a ser código.
 QString joinBlankLines(const QString &markdown);
 
-/// \brief Tras `setMarkdown`: vacía esos elementos.
+/// \brief Tras `setMarkdown`: vacía esos elementos, y las celdas de `mdtablescan::fillEmptyCells`.
 void clearItemFillers(QTextDocument *doc);
 
 }  // namespace mdseparator

@@ -94,7 +94,7 @@ en su carpeta):
   `markdowntidy`, `charformatfix`, `urldetect`, `richpaste`, `doctemplates`, `docstats`,
   `symbolcatalog`, `snippets`), y lo que rodea los fallos de Qt al guardar (`sentinels`,
   `fencescan`, `codeblock`, `codespanfix`, `blockseparators`, `nestedheadings`, `literalescapes`,
-  `emphasis`, `linewrap`, `listprefix`, `linktargets`, `tablescan`; ver «Rodeos al lector y al escritor de Qt»).
+  `emphasis`, `linewrap`, `listprefix`, `linktargets`, `tablescan`, `htmlanchors`; ver «Rodeos al lector y al escritor de Qt»).
 - `highlight/` — resaltado: `CodeBlockHighlighter`, `languageregistry`.
 - `math/` — motor TeX (`mathblocks`/`texparser`/`mathlayout`/`mathobject`) +
   `FormulaController` y `mathclipboard` (copiar y pegar fórmulas: en el HTML de Qt no caben, así
@@ -267,17 +267,24 @@ añadir lógica nueva: hay un `tst_*` por módulo.
   - `mdnestedheading`: `- # Título` y `> # Título` se leen y se escriben aparte.
   - `mdescape`: lo que venía escapado conserva su barra, y la gana lo que se tecleó como texto y al
     reabrir sería otra cosa (`` ` ``, `|` en una celda, una entidad, dos `*` que se emparejan).
+    Las etiquetas de HTML **no** se escapan, y la barra que Qt le pone a cada `<` se quita
+    (`unescapeTags`): con ella dejarían de ser HTML para los demás programas.
   - `mdcodespan`: el código en línea entero va en una tabla aparte, con tantos acentos graves como
     haga falta. Qt no lo ve.
   - `mdwrap`: Qt parte a 80 columnas también donde no hay un espacio, y al partir una palabra larga
     se come una letra. Se marca cada espacio, se quitan todos los saltos y se vuelven a poner al
     final con sus mismas cuentas, para que un archivo ya guardado no cambie. El guardado de un
     documento de 90 000 caracteres tarda el doble que con Qt solo (unos 70 ms).
+  - `mdlink::unifyFormats`: Qt empieza otro enlace donde cambia el formato. Antes de escribir, a cada
+    enlace se le deja solo el destino y el título (el énfasis y el código ya son marcas).
+  - La separadora de una tabla que solo tiene cabecera la escribe `padCells`: Qt no la pone.
   - `mdlink`: los destinos con espacios o paréntesis van entre `<>`, y el texto alternativo de una
     imagen se lee en una pieza (Qt insertaba una imagen por cada trozo).
   - `mdtablescan`: quien busque en el fuente parejas de signos (`$…$`, `^…^`) tiene que parar en
     cada celda. Va por `mdcodespan::outsideCode`, que ya las separa, o por `columns`/`bars`. El
     relleno de las celdas lo escribe `mdtable`: Qt lo medía con las marcas dentro.
+  - `mdtablescan::fillEmptyCells`: Qt combina una celda sin texto con la anterior, aunque lleve
+    espacios. Al cargar va una marca en cada una, que quita `clearItemFillers`.
   - `mdseparator::joinBlankLines`: con dos líneas en blanco en un elemento de lista, md4c (el lector
     que usa Qt) lee como cabecera de bloque lo que es una posición, y una de cada 256 veces acaba
     ahí la lista. No escribir nunca dos.
@@ -347,7 +354,8 @@ añadir lógica nueva: hay un `tst_*` por módulo.
     vista previa (`hasSidePanel()`), y no `splitMode()`, que implica sincronizar con el
     WYSIWYG. La página puede ser de cualquiera, así que ni la vista previa ni la exportación
     **salen a la red** ni leen otra cosa que archivos corrientes, y un clic en ella no abre
-    archivos locales ajenos al programa (`openPreviewLink`). El filtro es único
+    archivos locales ajenos al programa (`openPreviewLink`). Una imagen bloqueada es
+    `blockedImage()` y no un recurso vacío: con él, Qt abre el archivo por su nombre. El filtro es único
     (`view/htmlpage`, `mdhtmlpage::isRegularLocalFile`): mirar solo el host no vale
     (`file:///%2Fservidor/x` no tiene, y en Windows es una ruta de red). También aplana las
     tablas muy anidadas (`withoutDeepTables`): Qt tarda el doble por nivel y con 20 no
@@ -643,6 +651,13 @@ añadir lógica nueva: hay un `tst_*` por módulo.
     definición de enlace de referencia), y `renderFootnotesInDocument` lo restaura
     y da estilo de superíndice a las referencias. No toca el guardado (el `[^id]`
     sobrevive como texto literal). Clic en una referencia salta a su definición.
+  - `mdanchor` (`htmlanchors`) — anclas `<a id="x"></a>`. Tras `setMarkdown` cada una pasa a ser un
+    carácter objeto (`AnchorObjectType`, lo dibuja `AnchorObject`) con su etiqueta en una propiedad;
+    `documentMarkdown` y el portapapeles la reponen con `restoreSource`, y `cloneForExport` la
+    convierte en un ancla de Qt. Se reconoce por el **tipo de objeto**, no por las propiedades, que
+    las hereda lo tecleado detrás. `findTarget` resuelve los enlaces a `#x` (ancla › encabezado
+    como lo enlaza GitHub › sin tildes), y `MainWindow::goToFragment` salta.
+    Quien salte llama antes a `rememberPlace`: es la pila de *Ver → Volver* (`goBack`).
   - `mdshortcode` — expande `:nombre:` a símbolos (`:alpha:`→α) al teclear.
   - `mdadmonition` — «callouts» estilo GitHub: una cita cuya primera línea es
     `[!NOTE]`/`[!TIP]`/`[!IMPORTANT]`/`[!WARNING]`/`[!CAUTION]`.

@@ -27,7 +27,8 @@ public:
     {
         // Vacío pero no nulo: con un nulo, QTextDocument lo intentaría cargar por su cuenta.
         if (name.scheme() != QLatin1String("data") && !mdhtmlpage::isRegularLocalFile(name))
-            return QByteArray("");
+            return type == QTextDocument::ImageResource ? QVariant(mdhtmlpage::blockedImage())
+                                                        : QVariant(QByteArray(""));
         return QTextBrowser::loadResource(type, name);
     }
 };

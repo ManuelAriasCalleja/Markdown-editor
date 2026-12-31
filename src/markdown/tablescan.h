@@ -21,6 +21,11 @@ QList<qsizetype> bars(QStringView row);
 /// \brief Las celdas que hay en `row` según sus barras.
 int cellCount(QStringView row);
 
+/// \brief Carga: pone una marca en cada celda vacía, también en las que le faltan a una fila
+/// corta. Qt toma una celda sin texto por la continuación de la anterior y las combina: al guardar
+/// y reabrir, los datos cambiaban de columna. La quita `mdseparator::clearItemFillers`.
+QString fillEmptyCells(const QString &markdown);
+
 }  // namespace mdtablescan
 
 #endif  // TABLESCAN_H

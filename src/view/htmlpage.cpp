@@ -4,6 +4,7 @@
 #include "htmlpage.h"
 
 #include <QFileInfo>
+#include <QPainter>
 #include <QRegularExpression>
 #include <QTextBlock>
 #include <QTextCursor>
@@ -41,6 +42,16 @@ bool isRegularLocalFile(const QUrl &url)
     // La ruta se mira antes de tocar el disco: preguntar por ella ya saldría a la red.
     return url.isLocalFile() && url.host().isEmpty() && !isNetworkPath(url.toLocalFile())
            && QFileInfo(url.toLocalFile()).isFile();
+}
+
+QImage blockedImage()
+{
+    QImage image(16, 16, QImage::Format_ARGB32_Premultiplied);
+    image.fill(Qt::transparent);
+    QPainter painter(&image);
+    painter.setPen(Qt::gray);
+    painter.drawRect(0, 0, 15, 15);
+    return image;
 }
 
 QString withoutDeepTables(const QString &html)

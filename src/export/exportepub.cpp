@@ -230,6 +230,8 @@ bool writeEpub(const QTextDocument *doc, const QString &path, const Language &la
 {
     // Anclas en los encabezados: sin ellas el índice no puede saltar a los capítulos.
     QString body = epubAnchorHeadings(htmlBodyToXhtml(doc->toHtml()));
+    // Qt escribe las anclas con `name`, que en EPUB 3 no vale.
+    body.replace(QLatin1String("<a name=\""), QLatin1String("<a id=\""));
 
     // Localiza las imágenes referenciadas, las mete en el paquete y reescribe su
     // src. Se prefieren los BYTES ORIGINALES cuando el formato es de los que

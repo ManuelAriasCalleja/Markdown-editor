@@ -113,6 +113,8 @@ add_library(md-editor-core STATIC
     src/editor/editorstack.h
     src/editor/focuseditor.cpp
     src/editor/focuseditor.h
+    src/editor/anchorobject.cpp
+    src/editor/anchorobject.h
     src/editor/imageobject.cpp
     src/editor/imageobject.h
     src/editor/formatcontroller.cpp
@@ -202,6 +204,8 @@ add_library(md-editor-core STATIC
     src/markdown/linktargets.h
     src/markdown/listprefix.cpp
     src/markdown/listprefix.h
+    src/markdown/htmlanchors.cpp
+    src/markdown/htmlanchors.h
     src/markdown/literalescapes.cpp
     src/markdown/literalescapes.h
     src/markdown/fencescan.cpp
@@ -668,6 +672,7 @@ if(Qt6Test_FOUND)
         tst_savefidelity
         tst_linewrap
         tst_linktargets
+        tst_htmlanchors
         tst_tablescan
         tst_windowgestures
         tst_htmlimport

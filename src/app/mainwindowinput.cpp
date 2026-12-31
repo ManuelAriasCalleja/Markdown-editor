@@ -26,8 +26,10 @@
 #include "tablecontroller.h"
 #include "findreplacebar.h"
 #include "focuseditor.h"
+#include "htmlanchors.h"
 #include "htmlpage.h"
 #include "markdownrender.h"
+#include "linktargets.h"
 #include "listcontinuation.h"
 #include "gotoheadingdialog.h"
 #include "commandpalettedialog.h"
@@ -65,6 +67,7 @@
 #include <QToolTip>
 #include <QContextMenuEvent>
 #include <QInputDialog>
+#include <QScrollBar>
 #include <QSplitter>
 #include <QTextCharFormat>
 #include <QTextBlock>
@@ -306,6 +309,14 @@ bool MainWindow::handleViewportEvent(QEvent *event)
                 statusBar()->showMessage(tr("Clic para ir a la nota al pie"));
                 return true;
             }
+            // Sobre un ancla: cómo se llama, que es lo que hay que poner en el enlace.
+            if (const QString name = anchorNameAt(me->position().toPoint()); !name.isEmpty()) {
+                m_stack->editor()->viewport()->setCursor(Qt::PointingHandCursor);
+                QToolTip::showText(me->globalPosition().toPoint(),
+                                   tr("Ancla: aquí llevan los enlaces a #%1").arg(name),
+                                   m_stack->editor()->viewport());
+                return true;
+            }
             const QString href = m_stack->editor()->anchorAt(me->position().toPoint());
             if (!href.isEmpty()) {
                 m_stack->editor()->viewport()->setCursor(Qt::PointingHandCursor);
@@ -540,6 +551,13 @@ void MainWindow::openLink(const QString &href)
     // Los enlaces relativos se resuelven respecto al directorio del documento
     // (la misma baseUrl con la que se cargaron imágenes/enlaces al abrir).
     QUrl url(href);
+    const QString fragment = url.fragment(QUrl::FullyDecoded);
+    const Place origin = currentPlace();
+    if (href.startsWith(QLatin1Char('#'))) {
+        if (goToFragment(fragment))
+            rememberPlace(origin);
+        return;
+    }
     if (url.isRelative())
         url = m_stack->editor()->document()->baseUrl().resolved(url);
     // Si el enlace apunta a un archivo local de los nuestros (.md, .txt, .html), lo abrimos en una
@@ -550,10 +568,131 @@ void MainWindow::openLink(const QString &href)
         const QString path = url.toLocalFile();
         if (mdformat::isKnown(path) && QFileInfo(path).isFile()) {
             openPathInTab(path);
+            // Si no se ha podido abrir, la pestaña activa es otro documento.
+            if (m_stack->documentIo()->currentFile() != path)
+                return;
+            const bool moved = !fragment.isEmpty() && !m_stack->split()->isLiteral()
+                               && goToFragment(fragment);
+            if (moved || m_stack != origin.stack)
+                rememberPlace(origin);
             return;
         }
     }
     QDesktopServices::openUrl(url);
+}
+
+bool MainWindow::goToFragment(const QString &fragment)
+{
+    if (fragment.isEmpty())
+        return false;
+    const bool source = m_stack->split()->sourceMode();
+    const QTextEdit *ed = m_stack->activeEditor();
+    const int position = source ? mdanchor::findTargetInSource(ed->toPlainText(), fragment)
+                                : mdanchor::findTarget(ed->document(), fragment);
+    if (position < 0) {
+        showStatusMessage(tr("No se encuentra «%1» en este documento").arg(fragment));
+        return false;
+    }
+    showPosition(position);
+    return true;
+}
+
+void MainWindow::showPosition(int position)
+{
+    QTextEdit *ed = m_stack->activeEditor();
+    QTextCursor cursor(ed->document());
+    cursor.setPosition(position);
+    ed->setTextCursor(cursor);
+    ed->ensureCursorVisible();
+    // Arriba del todo: lo que se quiere leer es lo que viene después.
+    QScrollBar *bar = ed->verticalScrollBar();
+    bar->setValue(bar->value() + ed->cursorRect().top());
+    ed->setFocus();
+}
+
+void MainWindow::followLink()
+{
+    const QTextEdit *ed = m_stack->activeEditor();
+    const QTextCursor cursor = ed->textCursor();
+    QString href;
+    if (ed == m_stack->editor()) {
+        // El enlace del que se está dentro, y si no, el que empieza o acaba en el cursor.
+        const QTextBlock block = cursor.block();
+        for (auto it = block.begin(); !it.atEnd(); ++it) {
+            const QTextFragment f = it.fragment();
+            if (f.charFormat().isAnchor() && f.position() <= cursor.position()
+                && cursor.position() <= f.position() + f.length())
+                href = f.charFormat().anchorHref();
+        }
+    } else {
+        href = mdlink::targetAt(ed->toPlainText(), cursor.position());
+    }
+    if (href.isEmpty())
+        showStatusMessage(tr("No hay ningún enlace en el cursor"));
+    else
+        openLink(href);
+}
+
+MainWindow::Place MainWindow::currentPlace() const
+{
+    const QTextCursor cursor = m_stack->activeEditor()->textCursor();
+    return {m_stack, m_stack->documentIo()->currentFile(), cursor, cursor.position(),
+            m_stack->activeEditor() != m_stack->editor()};
+}
+
+void MainWindow::rememberPlace(const Place &place)
+{
+    constexpr int kMaxPlaces = 100;
+    m_places.append(place);
+    if (m_places.size() > kMaxPlaces)
+        m_places.removeFirst();
+    m_backAction->setEnabled(true);
+}
+
+void MainWindow::goBack()
+{
+    while (!m_places.isEmpty()) {
+        const Place place = m_places.takeLast();
+        m_backAction->setEnabled(!m_places.isEmpty());
+        // Una pestaña reutilizada tiene ya otro documento.
+        const bool open = place.stack && m_tabs->indexOf(place.stack) >= 0
+                          && place.stack->documentIo()->currentFile() == place.path;
+        if (open) {
+            m_tabs->setCurrentWidget(place.stack);
+        } else {
+            if (place.path.isEmpty() || !QFileInfo::exists(place.path))
+                continue;  // ya no hay adónde volver: al anterior
+            openPathInTab(place.path);
+            if (m_stack->documentIo()->currentFile() != place.path)
+                return;  // no se ha podido o no se ha querido abrir, y ya se ha dicho
+        }
+        const QTextEdit *ed = m_stack->activeEditor();
+        if ((ed != m_stack->editor()) != place.source)
+            return;  // en la otra vista, la posición es otra: se queda donde estuviera
+        // Al recargar el documento, los cursores se van al principio.
+        const int position = open && place.cursor.position() > 0 ? place.cursor.position()
+                                                                 : place.position;
+        showPosition(qBound(0, position, ed->document()->characterCount() - 1));
+        return;
+    }
+}
+
+QString MainWindow::anchorNameAt(const QPoint &viewportPos) const
+{
+    const QTextEdit *ed = m_stack->editor();
+    const QTextCursor near = ed->cursorForPosition(viewportPos);
+    for (const int position : {near.position() - 1, near.position()}) {
+        const QString name = mdanchor::nameAt(ed->document(), position);
+        if (name.isEmpty())
+            continue;
+        QTextCursor c(ed->document());
+        c.setPosition(position);
+        const QRect from = ed->cursorRect(c);
+        c.setPosition(position + 1);
+        if (from.united(ed->cursorRect(c)).contains(viewportPos))
+            return name;
+    }
+    return {};
 }
 
 void MainWindow::openPreviewLink(const QUrl &url)
@@ -702,6 +841,7 @@ bool MainWindow::jumpToFootnoteAt(const QPoint &viewportPos)
         showStatusMessage(tr("La nota [^%1] no tiene definición").arg(id));
         return false;
     }
+    rememberPlace(currentPlace());
     const QTextBlock block = m_stack->editor()->document()->findBlockByNumber(blockNo);
     QTextCursor dest(block);
     dest.movePosition(QTextCursor::EndOfBlock);

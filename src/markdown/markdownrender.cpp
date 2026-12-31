@@ -19,12 +19,14 @@
 #include "codespanfix.h"
 #include "emphasis.h"
 #include "footnotes.h"
+#include "htmlanchors.h"
 #include "linktargets.h"
 #include "literalescapes.h"
 #include "mathblocks.h"
 #include "nestedheadings.h"
 #include "sentinels.h"
 #include "supsub.h"
+#include "tablescan.h"
 
 namespace {
 
@@ -76,7 +78,7 @@ QString mdrender::protect(const QString &markdown)
         mdfootnote::protectFootnotes(mdnestedheading::protect(mdlink::protect(markdown))));
     out = mdemphasis::protect(mdsupsub::protect(mdescape::protect(out)));
     out = mdseparator::protectItemCode(mdseparator::joinBlankLines(out));
-    out = mdcodeblock::protectAdjacentFences(out);
+    out = mdtablescan::fillEmptyCells(mdcodeblock::protectAdjacentFences(out));
 
     // Qt toma por metadatos, y descarta, lo que haya entre un `---` inicial y el siguiente.
     // Los metadatos de verdad ya los ha separado DocumentIo: aquí son dos rayas, con texto
@@ -136,6 +138,7 @@ void mdrender::renderPasses(QTextDocument *doc)
     mdfootnote::renderFootnotesInDocument(doc);
     mdadmonition::renderAdmonitionsInDocument(doc);
     mdsupsub::renderInDocument(doc);
+    mdanchor::renderInDocument(doc);
     cursor.endEditBlock();
 }
 

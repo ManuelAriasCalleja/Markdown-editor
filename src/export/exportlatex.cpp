@@ -5,6 +5,7 @@
 #include "codeblock.h"
 #include "exporters.h"
 #include "exportutil.h"
+#include "htmlanchors.h"
 #include "mathblocks.h"
 
 #include <QFile>
@@ -330,6 +331,8 @@ QString inlineLatex(const QTextBlock &block, LatexImages &images, LatexIssues *i
             out += imageLatex(cf.toImageFormat().name(), images);
             continue;
         }
+        if (cf.objectType() == mdanchor::AnchorObjectType)
+            continue;
         QString t = latexEscape(frag.text(), issues);
         if (t.isEmpty())
             continue;

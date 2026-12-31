@@ -181,6 +181,12 @@ marcatori; `1.` (sau `1)`) → listă numerotată. Produce același format ca ba
   este folosită ca text.
 - **Ctrl+clic** pe un link îl deschide în browserul sistemului; la trecerea cu
   mouse-ul, URL-ul apare într-un indiciu lângă cursor și în bara de stare.
+- Un link către `#nume` sau către `altul.md#nume` duce la **ancora** cu acel nume
+  (`<a id="nume"></a>`) sau la titlu. Ancorele apar ca un semn mic și se salvează exact
+  așa cum sunt; la trecerea cu mouse-ul se vede numele lor.
+- **Vizualizare → Urmează linkul** (Ctrl+Enter) deschide linkul în care se află cursorul,
+  și în vizualizarea sursă, iar **Vizualizare → Înapoi** (Alt+←) te readuce în locul din
+  care l-ai urmat, chiar dacă este alt document.
 - **Inserare → Imagine…** cere textul alternativ și calea fișierului (sau un
   URL). Dacă documentul este deja salvat, calea se scrie **relativă** la `.md`,
   ca documentul să rămână portabil.
@@ -501,6 +507,8 @@ ce scriai.
 | Inserează notă de subsol  | Ctrl+Shift+N     |
 | Mergi la titlu            | Ctrl+G           |
 | Salt la linie             | Ctrl+L           |
+| Urmează linkul            | Ctrl+Enter       |
+| Înapoi după un link       | Alt+←            |
 | Paletă de comenzi         | Ctrl+Shift+P     |
 | Focus structură / editor  | F6     |
 | Vizualizare sursă Markdown | Ctrl+Shift+M    |

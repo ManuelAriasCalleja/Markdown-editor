@@ -16,6 +16,7 @@
 #include <QTextFragment>
 
 #include "emphasis.h"
+#include "htmlanchors.h"
 #include "mathblocks.h"
 
 namespace mdmath {
@@ -28,7 +29,7 @@ const QString &mimeType()
     return type;
 }
 
-bool hasFormulas(const QTextCursor &selection)
+bool hasOwnContent(const QTextCursor &selection)
 {
     const QTextDocument *doc = selection.document();
     if (!doc || !selection.hasSelection())
@@ -39,7 +40,8 @@ bool hasFormulas(const QTextCursor &selection)
         for (auto it = b.begin(); !it.atEnd(); ++it) {
             const QTextFragment f = it.fragment();
             if (f.position() < end && f.position() + f.length() > selection.selectionStart()
-                && f.charFormat().boolProperty(IsMathProperty))
+                && (f.charFormat().boolProperty(IsMathProperty)
+                    || f.charFormat().objectType() == mdanchor::AnchorObjectType))
                 return true;
         }
     }
@@ -50,14 +52,15 @@ bool hasFormulas(const QTextCursor &selection)
 
 void addFormulasTo(QMimeData *data, const QTextCursor &selection)
 {
-    if (!data || !hasFormulas(selection))
+    if (!data || !hasOwnContent(selection))
         return;
     // En una copia del documento entero: de un trozo suelto se perdería, por ejemplo, la lista en
     // la que está la primera línea.
     const std::unique_ptr<QTextDocument> clone(selection.document()->clone());
-    const QList<QPair<int, int>> groups = mathGroupBounds(clone.get());
     int start = selection.selectionStart();
     int end = selection.selectionEnd();
+    mdanchor::restoreSource(clone.get(), &start, &end);
+    const QList<QPair<int, int>> groups = mathGroupBounds(clone.get());
     int startShift = 0;  // lo que se mueven al cambiar las fórmulas por marcas
     int endShift = 0;
     for (qsizetype i = 0; i < groups.size(); ++i) {
@@ -94,7 +97,7 @@ bool pasteWithFormulas(QTextCursor &cursor, const QMimeData *data)
     MathSentinelTable table;
     QDataStream in(data->data(mimeType()));
     in >> html >> table.entries;
-    if (in.status() != QDataStream::Ok || table.entries.isEmpty())
+    if (in.status() != QDataStream::Ok)
         return false;
 
     static const QRegularExpression re(QStringLiteral("[\\x{FDD7}]([0-9]+)[\\x{FDD8}]"));
@@ -119,6 +122,7 @@ bool pasteWithFormulas(QTextCursor &cursor, const QMimeData *data)
             c.insertText(run.text, runFormat);
         }
     }
+    mdanchor::renderInDocument(doc, start, cursor.position());
     cursor.endEditBlock();
     return true;
 }

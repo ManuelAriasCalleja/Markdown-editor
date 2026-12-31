@@ -38,6 +38,11 @@ void clearMarks(QTextDocument *doc);
 /// \brief Señala en `clone`, la copia que se va a serializar, dónde hace falta la barra.
 void replaceWithSentinels(QTextDocument *clone);
 
+/// \brief Quita la barra que Qt pone delante de cada `<`, salvo la que hace falta. Con ella, el
+/// HTML del documento dejaría de serlo para los demás programas. Con las vallas ya en su sitio y
+/// antes de las fórmulas y del código en línea, donde no hay nada que quitar.
+QString unescapeTags(const QString &markdown);
+
 /// \brief Pone las barras en el Markdown ya escrito.
 QString restoreFromSentinels(const QString &markdown);
 

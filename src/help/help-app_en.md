@@ -175,6 +175,12 @@ numbered list. Produces the same format as the toolbar.
   it is used as the text.
 - **Ctrl+click** on a link opens it in the system browser; hovering over it
   shows the URL in a tooltip next to the cursor and in the status bar.
+- A link to `#name`, or to `other.md#name`, goes to the **anchor** with that name
+  (`<a id="name"></a>`) or to the heading. Anchors are shown as a small mark and
+  saved exactly as they are; hover over one to read its name.
+- **View → Follow link** (Ctrl+Enter) opens the link at the cursor, also in the source
+  view, and **View → Go back** (Alt+←) returns you to where you followed it from, even
+  if that is another document.
 - **Insert → Image…** asks for the alternative text and the file path (or a
   URL). If the document is already saved, the path is written **relative** to the
   `.md`, so the document stays portable.
@@ -485,6 +491,8 @@ were writing.
 | Insert footnote           | Ctrl+Shift+N     |
 | Go to heading             | Ctrl+G           |
 | Go to line                | Ctrl+L           |
+| Follow link               | Ctrl+Enter       |
+| Go back after a link      | Alt+←            |
 | Command palette           | Ctrl+Shift+P     |
 | Focus outline / back to editor | F6     |
 | Markdown source view      | Ctrl+Shift+M     |

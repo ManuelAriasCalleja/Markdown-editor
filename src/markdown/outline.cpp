@@ -24,7 +24,9 @@ QList<OutlineHeading> mdoutline::headingsOf(const QTextDocument *doc)
     for (QTextBlock block = doc->begin(); block != doc->end(); block = block.next()) {
         const int level = block.blockFormat().headingLevel();
         if (level > 0)
-            headings.append({level, block.text(), block.blockNumber()});
+            headings.append({level,
+                             block.text().remove(QChar::ObjectReplacementCharacter).trimmed(),
+                             block.blockNumber()});
     }
     return headings;
 }

@@ -4,6 +4,7 @@
 #include <QTextCursor>
 #include <QTextDocument>
 
+#include "linktargets.h"
 #include "markdownrender.h"
 #include "tableedit.h"
 
@@ -20,6 +21,10 @@ private slots:
     void imageTextStaysInOnePiece();
     void textThatIsNotALinkIsLeftAlone_data();
     void textThatIsNotALinkIsLeftAlone();
+    void linksStayInOnePiece_data();
+    void linksStayInOnePiece();
+    void targetInTheSource_data();
+    void targetInTheSource();
 
 private:
     static void load(QTextDocument &doc, const QString &md)
@@ -121,6 +126,64 @@ void TestLinkTargets::textThatIsNotALinkIsLeftAlone()
     QTextDocument doc;
     load(doc, md);
     QCOMPARE(doc.toPlainText().trimmed(), text);
+}
+
+void TestLinkTargets::linksStayInOnePiece_data()
+{
+    QTest::addColumn<QString>("md");
+    QTest::newRow("código") << "[a `b` c](#x)";
+    QTest::newRow("solo código") << "[`b`](#x)";
+    QTest::newRow("código al final") << "x [pareja `const`](#f2) y";
+    QTest::newRow("en un título") << "# [a `b` c](#x)";
+    QTest::newRow("énfasis y código") << "[a **b** *c* `d`](#x)";
+    QTest::newRow("en negrita") << "**x [a `b`](#x) y**";
+    QTest::newRow("tachado") << "[a ~~b~~ c](#x)";
+    QTest::newRow("título del enlace") << "[a `b`](u \"t\")";
+    QTest::newRow("dos seguidos") << "[a `b`](#x)[`c`](#y)";
+    QTest::newRow("dirección") << "<https://a.es/b>";
+    QTest::newRow("en una celda") << "|a          |\n|---|\n|[a `b` c](#x)|";
+}
+
+void TestLinkTargets::linksStayInOnePiece()
+{
+    QFETCH(QString, md);
+    QTextDocument doc;
+    load(doc, md);
+    const QString saved = mdtable::documentMarkdown(&doc).trimmed();
+    if (md.startsWith(QLatin1Char('|')))  // el relleno de las celdas no viene al caso
+        QVERIFY2(saved.contains(QLatin1String("|[a `b` c](#x)|")), qPrintable(saved));
+    else
+        QCOMPARE(saved, md);
+}
+
+void TestLinkTargets::targetInTheSource_data()
+{
+    QTest::addColumn<QString>("md");  // el cursor, en ^
+    QTest::addColumn<QString>("target");
+    QTest::newRow("en el texto") << "x [a^b](#x) y" << "#x";
+    QTest::newRow("en la dirección") << "[ab](#^x) y" << "#x";
+    QTest::newRow("al principio") << "x ^[ab](#x)" << "#x";
+    QTest::newRow("al final") << "[ab](#x)^ y" << "#x";
+    QTest::newRow("fuera") << "[ab](#x) ^y" << "";
+    QTest::newRow("en dos líneas") << "[la\nsa^lida](a.md#x)" << "a.md#x";
+    QTest::newRow("con espacios") << "[a^](<a b.md>)" << "a b.md";
+    QTest::newRow("con paréntesis") << "[a^](u/a_(b))" << "u/a_(b)";
+    QTest::newRow("con título") << "[a^](u \"t\")" << "u";
+    QTest::newRow("con código") << "[a^ `b`](#x)" << "#x";
+    QTest::newRow("el segundo") << "[a](#x) [b^](#y)" << "#y";
+    QTest::newRow("dirección suelta") << "ver https://a^.es/b y" << "https://a.es/b";
+    QTest::newRow("entre ángulos") << "<https://a^.es>" << "https://a.es";
+    QTest::newRow("texto vacío") << "^" << "";
+    QTest::newRow("otro párrafo") << "[a](#x)\n\nb^" << "";
+}
+
+void TestLinkTargets::targetInTheSource()
+{
+    QFETCH(QString, md);
+    QFETCH(QString, target);
+    const qsizetype position = md.indexOf(QLatin1Char('^'));
+    md.remove(position, 1);
+    QCOMPARE(mdlink::targetAt(md, position), target);
 }
 
 QTEST_MAIN(TestLinkTargets)

@@ -10,6 +10,7 @@
 #include "codespanfix.h"
 #include "diagramdoc.h"
 #include "emphasis.h"
+#include "htmlanchors.h"
 #include "linewrap.h"
 #include "linktargets.h"
 #include "listprefix.h"
@@ -248,6 +249,29 @@ static QList<int> cellPaddings(const QTextDocument *doc)
     return lengths;
 }
 
+// La última celda de cada tabla que solo tiene cabecera (su número en el documento), con sus
+// columnas.
+static QHash<int, int> headerOnlyEnds(const QTextDocument *doc)
+{
+    QHash<int, int> ends;
+    int index = 0;
+    forEachCell(doc, [&](const QTextTable *table, const QTextTableCell &cell) {
+        if (table->rows() == 1 && cell.column() + cell.columnSpan() == table->columns())
+            ends.insert(index, table->columns());
+        ++index;
+    });
+    return ends;
+}
+
+// La línea `|---|---|` que falta debajo de `row`, con las citas en las que esté.
+static QString separatorBelow(QStringView row, int columns)
+{
+    QString line;
+    for (const QChar c : row.left(row.indexOf(QLatin1Char('|'))))
+        line += c == QLatin1Char('>') ? c : QLatin1Char(' ');
+    return line + QLatin1Char('|') + QStringLiteral("---|").repeated(columns);
+}
+
 static void markCellEnds(QTextDocument *clone)
 {
     QList<int> ends;
@@ -261,18 +285,30 @@ static void markCellEnds(QTextDocument *clone)
     }
 }
 
-static QString padCells(const QString &markdown, const QList<int> &paddings)
+// Pone el relleno de cada celda, y la separadora de las tablas de `headerOnly`: Qt la escribe con
+// la segunda fila, y sin ella la tabla se reabría como un párrafo.
+static QString padCells(const QString &markdown, const QList<int> &paddings,
+                        const QHash<int, int> &headerOnly)
 {
     static const QRegularExpression re(QStringLiteral("[\\x{FDEE}] *"));
     QString out;
     qsizetype last = 0;
-    qsizetype cell = 0;
+    int cell = 0;
     QRegularExpressionMatchIterator it = re.globalMatch(markdown);
     while (it.hasNext()) {
         const QRegularExpressionMatch m = it.next();
         out += QStringView{markdown}.mid(last, m.capturedStart() - last);
-        out += QString(paddings.value(cell++), QLatin1Char(' '));
+        out += QString(paddings.value(cell), QLatin1Char(' '));
         last = m.capturedEnd();
+        if (const int columns = headerOnly.value(cell); columns > 0) {
+            qsizetype end = markdown.indexOf(QLatin1Char('\n'), last);
+            end = end < 0 ? markdown.size() : end;
+            out += QStringView{markdown}.mid(last, end - last);
+            last = end;
+            const qsizetype start = out.lastIndexOf(QLatin1Char('\n')) + 1;
+            out += QLatin1Char('\n') + separatorBelow(QStringView{out}.mid(start), columns);
+        }
+        ++cell;
     }
     out += QStringView{markdown}.mid(last);
     return out;
@@ -289,6 +325,7 @@ QString documentMarkdown(const QTextDocument *doc)
     std::unique_ptr<QTextDocument> clone(doc->clone());
     clone->setUndoRedoEnabled(false);  // nadie va a deshacer en la copia
     mdseparator::restoreFirstItem(doc, clone.get());
+    mdanchor::restoreSource(clone.get());  // desde aquí, las anclas son texto
     // Las imágenes de previsualización de diagramas son presentación: fuera del
     // clon antes de serializar (no aparecen en el Markdown ni cuentan para
     // «modificado», porque isModified compara la salida de esta función).
@@ -298,6 +335,7 @@ QString documentMarkdown(const QTextDocument *doc)
     mdseparator::insert(clone.get());
     const mdmath::MathSentinelTable table = mdmath::replaceMathWithSentinels(clone.get(), true);
     const QList<int> paddings = cellPaddings(clone.get());
+    const QHash<int, int> headerOnly = headerOnlyEnds(clone.get());
     mdlink::escapeTargets(clone.get());
     const QStringList codeSpans = mdcodespan::replaceWithSentinels(clone.get());
     mdescape::replaceWithSentinels(clone.get());
@@ -310,13 +348,14 @@ QString documentMarkdown(const QTextDocument *doc)
     // formato de vertical-align lo perdería toMarkdown, que no lo sabe emitir).
     mdsupsub::replaceWithSentinels(clone.get());
     mdnestedheading::replaceWithSentinels(clone.get());
+    mdlink::unifyFormats(clone.get());
     markCellEnds(clone.get());
     const mdlistprefix::Blocks lists = mdlistprefix::insert(clone.get());
     const QString hardSpaces = mdwrap::insert(clone.get());
 
     // Primero lo que dice dónde empieza y acaba cada bloque; luego, lo de dentro.
     QString md = clone->toMarkdown(mdrender::kMarkdownFeatures);
-    md = padCells(mdcodeblock::restoreFences(md), paddings);
+    md = padCells(mdescape::unescapeTags(mdcodeblock::restoreFences(md)), paddings, headerOnly);
     md = mdwrap::remove(md, hardSpaces, lists);
     md = mdseparator::remove(md);
     md = mdnestedheading::restoreFromSentinels(md);

@@ -6,6 +6,7 @@
 #include <QRegularExpression>
 
 #include "fencescan.h"
+#include "sentinels.h"
 
 namespace mdtablescan {
 
@@ -64,6 +65,37 @@ QList<int> columns(const QStringList &lines)
         previousIsText = true;
     }
     return out;
+}
+
+QString fillEmptyCells(const QString &markdown)
+{
+    if (!markdown.contains(QLatin1Char('|')))
+        return markdown;
+    QStringList lines = markdown.split(QLatin1Char('\n'));
+    const QList<int> widths = columns(lines);
+    for (qsizetype i = 0; i < lines.size(); ++i) {
+        if (widths.at(i) == 0)
+            continue;
+        QString &line = lines[i];
+        const int prefix = mdfence::quotePrefixLen(line);
+        const int missing = widths.at(i) - cellCount(QStringView{line}.mid(prefix));
+        const QList<qsizetype> found = bars(QStringView{line}.mid(prefix));
+        if (found.isEmpty())
+            continue;  // una línea sin barras detrás de la tabla: la primera celda y nada más
+        if (missing > 0) {
+            if (!QStringView{line}.mid(prefix + found.last() + 1).trimmed().isEmpty())
+                line += QLatin1Char('|');
+            for (int n = 0; n < missing; ++n)
+                line += mdsentinel::kItemFiller + QStringLiteral("|");
+        }
+        for (qsizetype b = found.size() - 1; b > 0; --b) {
+            const qsizetype start = prefix + found.at(b - 1) + 1;
+            const qsizetype length = prefix + found.at(b) - start;
+            if (QStringView{line}.mid(start, length).trimmed().isEmpty())
+                line.replace(start, length, mdsentinel::kItemFiller);
+        }
+    }
+    return lines.join(QLatin1Char('\n'));
 }
 
 }  // namespace mdtablescan

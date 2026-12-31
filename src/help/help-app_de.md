@@ -191,6 +191,12 @@ Leerzeichen → Überschrift H1…H6; `>` → Zitat; `-`, `*` oder `+` → Aufz�
   Auswahl wird als Text übernommen.
 - **Strg+Klick** auf einen Link öffnet ihn im Systembrowser; beim Überfahren mit
   der Maus wird die URL in einem Hinweis neben dem Cursor und in der Statusleiste angezeigt.
+- Ein Link auf `#name` oder `andere.md#name` führt zum **Anker** mit diesem Namen
+  (`<a id="name"></a>`) oder zur Überschrift. Anker erscheinen als kleines Zeichen und
+  werden unverändert gespeichert; beim Überfahren mit der Maus wird ihr Name angezeigt.
+- **Ansicht → Link folgen** (Strg+Eingabe) öffnet den Link an der Cursorposition, auch in
+  der Quelltextansicht, und **Ansicht → Zurück** (Alt+←) führt zu der Stelle zurück, von
+  der du ihm gefolgt bist, auch in einem anderen Dokument.
 - **Einfügen → Bild…** fragt nach dem Alternativtext und dem Dateipfad (oder
   einer URL). Ist das Dokument bereits gespeichert, wird der Pfad **relativ** zur
   `.md` geschrieben, damit das Dokument portabel bleibt.
@@ -518,6 +524,8 @@ automatisch gespeichert. Schließt die Anwendung unerwartet, bietet sie beim ern
 | Fußnote einfügen          | Strg+Umschalt+N  |
 | Zu Überschrift gehen      | Strg+G           |
 | Zu Zeile springen         | Strg+L           |
+| Link folgen               | Strg+Eingabe     |
+| Nach einem Link zurück    | Alt+←            |
 | Befehlspalette            | Strg+Umschalt+P  |
 | Fokus auf Gliederung / zurück zum Editor | F6  |
 | Markdown-Quelltextansicht | Strg+Umschalt+M  |

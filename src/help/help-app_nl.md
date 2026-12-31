@@ -185,6 +185,12 @@ gevolgd door een spatie de regel ter plekke (zonder de markering te laten staan)
   selectie wordt als tekst gebruikt.
 - **Ctrl+klik** op een koppeling opent deze in de systeembrowser; bij het zweven
   met de muis verschijnt de URL in een tooltip naast de cursor en in de statusbalk.
+- Een koppeling naar `#naam`, of naar `ander.md#naam`, gaat naar het **anker** met die
+  naam (`<a id="naam"></a>`) of naar de kop. Ankers zijn te zien als een klein teken en
+  worden ongewijzigd opgeslagen; zweef er met de muis over om de naam te lezen.
+- **Beeld → Koppeling volgen** (Ctrl+Enter) opent de koppeling bij de cursor, ook in de
+  bronweergave, en **Beeld → Terug** (Alt+←) brengt je terug naar de plek vanwaar je haar
+  volgde, ook in een ander document.
 - **Invoegen → Afbeelding…** vraagt om de alternatieve tekst en het pad van het
   bestand (of een URL). Is het document al opgeslagen, dan wordt het pad
   **relatief** aan de `.md` geschreven, zodat het document overdraagbaar blijft.
@@ -508,6 +514,8 @@ openen aan om te herstellen wat je aan het schrijven was.
 | Voetnoot invoegen         | Ctrl+Shift+N     |
 | Ga naar kop               | Ctrl+G           |
 | Ga naar regel             | Ctrl+L           |
+| Koppeling volgen          | Ctrl+Enter       |
+| Terug na een koppeling    | Alt+←            |
 | Opdrachtenpalet           | Ctrl+Shift+P     |
 | Overzicht focussen / terug| F6     |
 | Markdown-bronweergave     | Ctrl+Shift+M     |

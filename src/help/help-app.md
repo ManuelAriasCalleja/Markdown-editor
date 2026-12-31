@@ -180,6 +180,12 @@ viñetas; `1.` (o `1)`) → lista numerada. Produce el mismo formato que la barr
   pasa como texto.
 - **Ctrl+clic** sobre un enlace lo abre en el navegador del sistema; al pasar
   el ratón por encima se muestra la URL en un aviso junto al cursor y en la barra de estado.
+- Un enlace a `#nombre`, o a `otro.md#nombre`, lleva al **ancla** con ese nombre
+  (`<a id="nombre"></a>`) o al encabezado. Las anclas se ven como una pequeña marca
+  y se guardan tal cual; al pasar el ratón por encima se lee su nombre.
+- **Ver → Seguir enlace** (Ctrl+Intro) abre el enlace en el que está el cursor, también
+  en la vista de fuente, y **Ver → Volver** (Alt+←) te devuelve al sitio desde el que
+  lo seguiste, aunque sea otro documento.
 - **Insertar → Imagen…** pide el texto alternativo y la ruta del archivo (o una
   URL). Si el documento ya está guardado, la ruta se escribe **relativa** al
   `.md`, para que el documento siga siendo portable.
@@ -501,6 +507,8 @@ ofrece recuperar lo que estabas escribiendo.
 | Insertar nota al pie      | Ctrl+Shift+N     |
 | Ir a encabezado           | Ctrl+G           |
 | Ir a línea                | Ctrl+L           |
+| Seguir enlace             | Ctrl+Intro       |
+| Volver tras un enlace     | Alt+←            |
 | Paleta de comandos        | Ctrl+Shift+P     |
 | Foco al esquema / volver al editor | F6 |
 | Vista de código Markdown  | Ctrl+Shift+M     |

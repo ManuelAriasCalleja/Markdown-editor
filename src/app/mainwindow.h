@@ -4,6 +4,8 @@
 /// \file
 /// \brief Ventana principal (shell): pestañas, menús, barra de formato, zoom y sesión del editor WYSIWYG.
 
+#include <QTextCursor>
+#include <QPointer>
 #include <QMainWindow>
 #include <QByteArray>
 #include <QHash>
@@ -79,6 +81,7 @@ class MainWindow : public QMainWindow
     friend class TestTabDrag;
     friend class TestPlainText;
     friend class TestWindowGestures;
+    friend class TestHtmlAnchors;
 
 public:
     explicit MainWindow(QWidget *parent = nullptr);
@@ -312,6 +315,28 @@ private:
     // Abre `href` (Ctrl+clic sobre un enlace); resuelve rutas relativas con la
     // baseUrl del documento.
     void openLink(const QString &href);
+    // Lleva el cursor al ancla o al encabezado de `#fragment` en el documento activo.
+    // False si no existe, y lo dice en la barra de estado.
+    bool goToFragment(const QString &fragment);
+    // «Seguir enlace» (Ctrl+Intro): abre el que toca el cursor, como Ctrl+clic.
+    void followLink();
+    // «Volver» (Alt+Izquierda): al sitio desde el que se siguió el último enlace.
+    void goBack();
+    // Un sitio al que volver. El cursor se mueve con lo que se edite; la ruta, por si la
+    // pestaña se ha cerrado.
+    struct Place {
+        QPointer<EditorStack> stack;
+        QString path;
+        QTextCursor cursor;
+        int position = 0;
+        bool source = false;
+    };
+    Place currentPlace() const;
+    void rememberPlace(const Place &place);
+    // Pone el cursor en `position` del panel activo, con esa línea arriba del todo.
+    void showPosition(int position);
+    // Nombre del ancla de HTML (`mdanchor`) bajo el ratón; vacío si no hay ninguna.
+    QString anchorNameAt(const QPoint &viewportPos) const;
     // Refleja en el título y la lista de recientes el archivo actual (conectado
     // a DocumentIo::currentFileChanged).
     void onCurrentFileChanged(const QString &path);
@@ -414,6 +439,8 @@ private:
     QTabWidget *m_tabs = nullptr;    // un documento por pestaña
     EditorStack *m_stack = nullptr;  // documento ACTIVO (pestaña actual)
     QStringList m_closedTabs;        // pila de rutas de pestañas cerradas (reabrir)
+    QList<Place> m_places;           // pila de sitios desde los que se ha seguido un enlace
+    QAction *m_backAction = nullptr;
     // Tema/paleta/tinte cálido: ÚNICO de la ventana (global a la app). Se reapunta al
     // editor de la pestaña activa en setActiveStack; las pestañas no lo poseen.
     ThemeController *m_theme = nullptr;

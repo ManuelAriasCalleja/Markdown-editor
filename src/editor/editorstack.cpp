@@ -29,6 +29,7 @@
 
 #include <algorithm>
 
+#include "anchorobject.h"
 #include "codehighlighter.h"
 #include "diagramcontroller.h"
 #include "diskwatcher.h"
@@ -94,6 +95,7 @@ EditorStack::EditorStack(FindReplaceBar *findBar, OutlinePanel *outline,
     // basta registrarlo una vez. setContentScale le pasa el factor del zoom.
     m_imageObject = new ImageObject(this);
     ImageObject::registerOn(m_editor->document(), m_imageObject);
+    AnchorObject::registerOn(m_editor->document(), new AnchorObject(this));
 
     // Overlay (etiqueta de lenguaje + copiar) que aparece al pasar el ratón por un
     // bloque de código. Es hijo del viewport; presentación pura, no toca el documento.

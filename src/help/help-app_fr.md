@@ -185,6 +185,12 @@ d'un espace transforme la ligne sur place (sans laisser le marqueur) : `#` …
   sélection existante est reprise comme texte.
 - **Ctrl+clic** sur un lien l'ouvre dans le navigateur du système ; au survol,
   l'URL s'affiche dans une info-bulle près du curseur et dans la barre d'état.
+- Un lien vers `#nom`, ou vers `autre.md#nom`, mène à l'**ancre** de ce nom
+  (`<a id="nom"></a>`) ou au titre. Les ancres apparaissent comme une petite marque et
+  sont enregistrées telles quelles ; au survol, on lit leur nom.
+- **Affichage → Suivre le lien** (Ctrl+Entrée) ouvre le lien sous le curseur, aussi dans
+  la vue source, et **Affichage → Revenir** (Alt+←) ramène à l'endroit d'où vous l'avez
+  suivi, même dans un autre document.
 - **Insérer → Image…** demande le texte alternatif et le chemin du fichier (ou
   une URL). Si le document est déjà enregistré, le chemin est écrit **relatif** au
   `.md`, pour que le document reste portable.
@@ -508,6 +514,8 @@ elle propose à la réouverture de récupérer ce que vous étiez en train d'éc
 | Insérer une note          | Ctrl+Maj+N       |
 | Aller au titre            | Ctrl+G           |
 | Aller à la ligne          | Ctrl+L           |
+| Suivre le lien            | Ctrl+Entrée      |
+| Revenir après un lien     | Alt+←            |
 | Palette de commandes      | Ctrl+Maj+P       |
 | Plan / retour à l'éditeur | F6       |
 | Vue source Markdown       | Ctrl+Maj+M       |

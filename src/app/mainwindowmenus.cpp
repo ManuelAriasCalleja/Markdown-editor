@@ -918,6 +918,21 @@ void MainWindow::createViewMenu()
         tr("Salta a un número de línea"), goToLineAction->shortcut()));
     connect(goToLineAction, &QAction::triggered, this, &MainWindow::goToLine);
 
+    QAction *followLinkAction = viewMenu->addAction(tr("Seguir enlace"));
+    followLinkAction->setShortcuts({QKeySequence(Qt::CTRL | Qt::Key_Return),
+                                    QKeySequence(Qt::CTRL | Qt::Key_Enter)});
+    followLinkAction->setToolTip(withShortcut(
+        tr("Abre el enlace en el que está el cursor"), followLinkAction->shortcut()));
+    connect(followLinkAction, &QAction::triggered, this, &MainWindow::followLink);
+    m_markdownActions << followLinkAction;
+
+    m_backAction = viewMenu->addAction(tr("Volver"));
+    m_backAction->setShortcut(QKeySequence(Qt::ALT | Qt::Key_Left));
+    m_backAction->setToolTip(withShortcut(
+        tr("Vuelve al sitio desde el que se siguió el último enlace"), m_backAction->shortcut()));
+    m_backAction->setEnabled(false);
+    connect(m_backAction, &QAction::triggered, this, &MainWindow::goBack);
+
     QAction *commandPaletteAction = viewMenu->addAction(tr("Paleta de comandos..."));
     commandPaletteAction->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_P));
     commandPaletteAction->setToolTip(withShortcut(
