@@ -13,6 +13,7 @@
 #include "fencescan.h"
 #include "htmlanchors.h"
 #include "linewrap.h"
+#include "hardbreaks.h"
 #include "linktargets.h"
 #include "listprefix.h"
 #include "literalescapes.h"
@@ -192,26 +193,6 @@ QString injectAlignments(const QString &md,
         ++i;  // ya tratada la separadora: saltarla
     }
     return lines.join(QLatin1Char('\n'));
-}
-
-// Un salto dentro del párrafo (Mayús+Intro, un `<br>` pegado) Qt lo escribe como un salto
-// simple, que en Markdown no es nada: al reabrir, las dos líneas salían seguidas. Se parte
-// en párrafos, que es también como se leen los saltos duros al cargar. Donde partir el
-// bloque cambiaría la estructura se deja como estaba (listas) o es un espacio (encabezados
-// y celdas, que no admiten saltos).
-static void splitLineSeparators(QTextDocument *doc)
-{
-    QTextCursor cursor = doc->find(QString(QChar::LineSeparator));
-    while (!cursor.isNull()) {
-        const QTextBlock block = cursor.block();
-        const QTextBlockFormat format = block.blockFormat();
-        if (format.headingLevel() > 0 || cursor.currentTable())
-            cursor.insertText(QStringLiteral(" "));
-        else if (!block.textList() && !format.hasProperty(QTextFormat::BlockCodeFence)
-                 && !format.nonBreakableLines())
-            cursor.insertBlock();
-        cursor = doc->find(QString(QChar::LineSeparator), cursor.selectionEnd());
-    }
 }
 
 // Las tablas de `doc`, en orden, celda a celda.
@@ -536,7 +517,7 @@ QString documentMarkdown(const QTextDocument *doc)
     mddiagram::removePreviewBlocks(clone.get());
     mdquote::insertSeparators(clone.get());  // con las tablas aún en su cita
     const QHash<const QTextTable *, int> quoteLevels = takeQuoteLevels(clone.get());
-    splitLineSeparators(clone.get());
+    mdhardbreak::normalize(clone.get());
     mdadmonition::markBlocks(clone.get());
     mdcodeblock::markFences(clone.get());
     mdcodeblock::replaceIndented(clone.get(), html);
@@ -557,6 +538,7 @@ QString documentMarkdown(const QTextDocument *doc)
     // Super/subíndice de texto: también a centinelas antes de serializar (su
     // formato de vertical-align lo perdería toMarkdown, que no lo sabe emitir).
     mdsupsub::replaceWithSentinels(clone.get());
+    mdhardbreak::replaceWithSentinels(clone.get());
     mdnestedheading::replaceWithSentinels(clone.get());
     mdlink::unifyFormats(clone.get());
     markCellEnds(clone.get());

@@ -313,12 +313,15 @@ QString joinBlankLines(const QString &markdown)
         const qsizetype indent =
             std::find_if(body.begin(), body.end(), [](QChar c) { return !c.isSpace(); })
             - body.begin();
+        const bool inList = !items.isEmpty();
         while (!items.isEmpty() && indent < items.last())
             items.removeLast();
         const qsizetype content = items.isEmpty() ? 0 : items.last();
         const bool code = indent - content > 3;
         // Entre dos líneas de código sangrado, las líneas en blanco son suyas.
-        if (!items.isEmpty() && !(code && afterCode))
+        // Delante de otro elemento sobran igual: a veces las pone el escritor de Qt.
+        const bool sibling = inList && !code && markerRe.matchView(body).hasMatch();
+        if (sibling || (!items.isEmpty() && !(code && afterCode)))
             for (; blanks > 1; --blanks)
                 out.removeLast();
         afterCode = code;

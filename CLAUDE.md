@@ -94,7 +94,7 @@ en su carpeta):
   `markdowntidy`, `charformatfix`, `urldetect`, `richpaste`, `doctemplates`, `docstats`,
   `symbolcatalog`, `snippets`), y lo que rodea los fallos de Qt al guardar (`sentinels`,
   `fencescan`, `quotes`, `codeblock`, `codespanfix`, `blockseparators`, `nestedheadings`, `literalescapes`,
-  `emphasis`, `rawhtml`, `signs.h`, `linewrap`, `listprefix`, `linktargets`, `tablescan`, `htmlanchors`; ver «Rodeos al lector y al escritor de Qt»).
+  `emphasis`, `rawhtml`, `hardbreaks`, `signs.h`, `linewrap`, `listprefix`, `linktargets`, `tablescan`, `htmlanchors`; ver «Rodeos al lector y al escritor de Qt»).
 - `highlight/` — resaltado: `CodeBlockHighlighter`, `languageregistry`.
 - `math/` — motor TeX (`mathblocks`/`texparser`/`mathlayout`/`mathobject`) +
   `FormulaController` y `mathclipboard` (copiar y pegar fórmulas: en el HTML de Qt no caben, así
@@ -308,6 +308,9 @@ añadir lógica nueva: hay un `tst_*` por módulo.
   - `mdhtml` (`rawhtml`): un bloque de HTML es un solo párrafo con `BlockProperty` y se guarda tal cual,
     como las etiquetas de un texto. Lo que se tenga que escribir sin que Qt lo toque se cambia por
     `mdhtml::placeholder`: así van también el código sangrado y las imágenes con enlace.
+  - `mdhardbreak`: un salto forzado (dos espacios o una barra al final) es un U+2028 en el documento, el
+    mismo de Mayús+Intro. Lo escribe `mdwrap::wrap`, que sabe con qué prefijo sigue la línea y escapa
+    lo que al empezar línea sería otra cosa.
   - Lo que sigue al lenguaje de una valla va en `mdcodeblock::InfoProperty`, y que un elemento de lista
     lleve delante una línea en blanco, en `mdlistprefix::LooseProperty`.
   - `tst_realdocuments` tiene, en pequeño, lo que cambiaba al guardar 102 documentos públicos.

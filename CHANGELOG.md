@@ -40,6 +40,8 @@ y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
   tabla y el `_subrayado_` en un enlace.
 - **Una lista con sus elementos separados por líneas en blanco** se guardaba sin ellas, y una tabla
   pegada al párrafo de arriba, como texto.
+- **Un salto de línea dentro de un párrafo** (dos espacios o una barra al final de la línea, o
+  Mayús+Intro en el editor) se guardaba como otro párrafo, y en una lista, como otra viñeta.
 - **Un enlace llamado `[X]` en una lista** se tomaba por una tarea hecha.
 - **La vista previa de una página web intentaba abrir las imágenes que no debe** (un dispositivo,
   una ruta de red), y con algunos complementos de Qt se quedaba colgada.

@@ -16,7 +16,7 @@
 102 `.md` públicos de GitHub (5,6 MB: README, guías, la especificación de CommonMark), abiertos y
 guardados con `DocumentIo`, y comparados antes y después con markdown-it, un lector que no tiene
 nada que ver con Qt. Ninguno falla ni se cuelga; el más lento tarda 1,7 s en abrirse. Solo 12 salían
-con la misma estructura; tras corregir lo de abajo son 74, ninguno cambia al guardarlo por segunda
+con la misma estructura; tras corregir lo de abajo son 75, ninguno cambia al guardarlo por segunda
 vez y sus 3951 bloques de código salen idénticos. Todo está
 reducido a un caso mínimo (**V**), salvo donde se dice, y ya ocurría en la 2.13.1, salvo donde se
 dice. El número es el de documentos afectados, sin contar la especificación.
@@ -68,12 +68,12 @@ Salieron al corregir lo anterior:
   especificación de CommonMark, que no se veían ni se podían editar.
 - **`- [X](https://x.com)` se tomaba por una tarea hecha** y perdía el texto del enlace. (V, 1) **[CORREGIDO]**
 - **Un bloque de código que contiene una valla del otro signo, o citada, cambiaba por dentro. (V, 1)** **[CORREGIDO]**
+- **Dos líneas en blanco de más entre algunos elementos de lista, que se iban al guardar otra vez. (V)** **[CORREGIDO]**
 - **Dos espacios seguidos en un encabezado desaparecían los dos. (V, 1)** **[CORREGIDO]**
 - **Un `>` dentro de código sangrado se tomaba por una cita** y ganaba líneas en blanco. (V, 2) **[CORREGIDO]**
-- **Un salto de línea forzado dentro de un elemento de lista se convierte en otra viñeta. (V)** **[PENDIENTE]**
-  `- a··` y `b` debajo (con dos espacios, o una barra, al final) se guarda como dos elementos. Fuera
-  de las listas pasa a ser otro párrafo. Solo lo tiene la especificación en una lista, pero es el
-  más serio de los que quedan.
+- **Un salto de línea forzado dentro de un elemento de lista se convertía en otra viñeta. (V)** **[CORREGIDO]**
+  `- a··` y `b` debajo (con dos espacios, o una barra, al final) se guardaba como dos elementos, y
+  fuera de las listas como dos párrafos.
 
 ### Cambia la forma, no lo que dice
 

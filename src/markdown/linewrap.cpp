@@ -15,6 +15,7 @@
 #include <QTextTable>
 
 #include "fencescan.h"
+#include "hardbreaks.h"
 #include "listprefix.h"
 #include "rawhtml.h"
 #include "sentinels.h"
@@ -358,38 +359,70 @@ QString remove(const QString &markdown, const QString &hardSpaces,
     return md;
 }
 
+namespace {
+
+// Una línea del documento, partida a 80 columnas. `prefix` es lo que llevan las siguientes.
+QString wrapped(const QString &line, const QString &prefix)
+{
+    const QStringList words = line.split(QLatin1Char(' ') + QString(kGap));
+    QString text = words.first();
+    QList<qsizetype> gaps;  // los espacios que pueden ser un salto
+    for (qsizetype i = 1; i < words.size(); ++i) {
+        // Tras dos espacios o una barra, sería un salto duro.
+        if (!words.at(i).isEmpty() && !text.endsWith(QLatin1Char(' '))
+            && !text.endsWith(QLatin1Char('\\')) && !opensBlock(words.at(i))
+            && text.size() > prefix.size())
+            gaps << text.size();
+        text += QLatin1Char(' ') + words.at(i);
+    }
+    QString out;
+    qsizetype last = 0;
+    const QList<qsizetype> breaks = breaksOf(text, gaps, prefix.size());
+    for (const qsizetype at : breaks) {
+        out += QStringView{text}.mid(last, at - last);
+        out += QLatin1Char('\n') + prefix;
+        last = at + 1;
+    }
+    out += QStringView{text}.mid(last);
+    return out;
+}
+
+// Lo que va detrás de un salto forzado empieza una línea, y podría pasar a ser otra cosa.
+QString escapedStart(const QString &text)
+{
+    static const QRegularExpression numberRe(QStringLiteral("^(\\d{1,9})([.)])(?= |$)"));
+    if (const QRegularExpressionMatch m = numberRe.match(text); m.hasMatch())
+        return m.captured(1) + QLatin1Char('\\') + text.mid(m.capturedStart(2));
+    const QString word = text.section(QLatin1Char(' '), 0, 0);
+    if (!opensBlock(word) || word.startsWith(QLatin1Char('<')) || word.startsWith(QLatin1Char('[')))
+        return text;
+    return QLatin1Char('\\') + text;
+}
+
+}  // namespace
+
 QString wrap(const QString &markdown)
 {
     static const QRegularExpression markerRe(QStringLiteral("^(?:[-*+]|\\d+[.)]) +"));
     QStringList lines = markdown.split(QLatin1Char('\n'));
     for (QString &line : lines) {
-        if (!line.contains(kGap))
+        QString written;
+        qsizetype mark = mdhardbreak::next(line, 0, &written);
+        if (!line.contains(kGap) && mark < 0)
             continue;
         QString prefix = leading(line);
         const QRegularExpressionMatch marker =
             markerRe.matchView(QStringView{line}.mid(prefix.size()));
         prefix += QString(marker.capturedLength(), QLatin1Char(' '));
 
-        const QStringList words = line.split(QLatin1Char(' ') + QString(kGap));
-        QString text = words.first();
-        QList<qsizetype> gaps;  // los espacios que pueden ser un salto
-        for (qsizetype i = 1; i < words.size(); ++i) {
-            // Tras dos espacios o una barra, sería un salto duro.
-            if (!words.at(i).isEmpty() && !text.endsWith(QLatin1Char(' '))
-                && !text.endsWith(QLatin1Char('\\')) && !opensBlock(words.at(i))
-                && text.size() > prefix.size())
-                gaps << text.size();
-            text += QLatin1Char(' ') + words.at(i);
+        QString out;
+        QString part = line;
+        while (mark >= 0) {
+            out += wrapped(part.left(mark), prefix) + written;
+            part = prefix + escapedStart(part.mid(mark + mdhardbreak::kMarkLength));
+            mark = mdhardbreak::next(part, 0, &written);
         }
-        const QList<qsizetype> breaks = breaksOf(text, gaps, prefix.size());
-        line.clear();
-        qsizetype last = 0;
-        for (const qsizetype at : breaks) {
-            line += QStringView{text}.mid(last, at - last);
-            line += QLatin1Char('\n') + prefix;
-            last = at + 1;
-        }
-        line += QStringView{text}.mid(last);
+        line = out + wrapped(part, prefix);
     }
     // Ninguna marca puede llegar al archivo, pase lo que pase con un texto raro.
     // Menos la del esquema, que la ha puesto quien pide el texto y la busca en él.

@@ -20,6 +20,7 @@
 #include "emphasis.h"
 #include "footnotes.h"
 #include "htmlanchors.h"
+#include "hardbreaks.h"
 #include "linktargets.h"
 #include "listprefix.h"
 #include "literalescapes.h"
@@ -85,7 +86,7 @@ QString mdrender::protect(const QString &markdown)
     out = mdemphasis::protect(mdsupsub::protect(mdescape::protect(out)));
     out = mdseparator::protectItemCode(mdseparator::joinBlankLines(out));
     out = mdtablescan::protect(mdcodeblock::protectAdjacentFences(out));
-    out = mdlistprefix::protectLoose(out);
+    out = mdhardbreak::protect(mdlistprefix::protectLoose(out));
 
     // Qt toma por metadatos, y descarta, lo que haya entre un `---` inicial y el siguiente.
     // Los metadatos de verdad ya los ha separado DocumentIo: aquí son dos rayas, con texto
@@ -135,6 +136,7 @@ void mdrender::renderPasses(QTextDocument *doc)
     removeMarksFromFormats(doc);
     mdlistprefix::renderLoose(doc);  // la señal va delante de lo que tenga el elemento
     mdhtml::render(doc);
+    mdhardbreak::render(doc);
     mdlink::render(doc);
     mdescape::render(doc);
     mdemphasis::render(doc);

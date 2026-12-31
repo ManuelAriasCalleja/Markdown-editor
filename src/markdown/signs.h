@@ -62,6 +62,8 @@ inline const QString kUnderlined = signal(4);   ///< delante de un enlace pegado
 inline const QString kNothing = signal(7);          ///< solo separa
 inline const QString kUnderlineStart = signal(8);   ///< un `_…_` dentro del texto de un enlace
 inline const QString kUnderlineEnd = signal(11);
+inline const QString kBreakSpaces = signal(12);     ///< un salto de línea (mdhardbreak)
+inline const QString kBreakBackslash = signal(14);
 inline const QString kLooseItem = signal(5) + QChar(0xB7);   ///< elemento tras una línea en blanco
 inline const QString kBoldHeader = signal(6) + QChar(0xB7);  ///< celda de cabecera entre `**`
 

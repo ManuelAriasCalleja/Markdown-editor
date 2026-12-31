@@ -122,6 +122,7 @@ QString latexEscape(const QString &s, LatexIssues *issues = nullptr)
         case u'}':  out += QStringLiteral("\\}"); continue;
         case u'~':  out += QStringLiteral("\\textasciitilde{}"); continue;
         case u'^':  out += QStringLiteral("\\textasciicircum{}"); continue;
+        case 0x2028: out += QStringLiteral("\\newline\n"); continue;  // un salto en el párrafo
         default:    break;
         }
         // Caracteres «técnicos» (super/subíndices, griego, operadores, letras

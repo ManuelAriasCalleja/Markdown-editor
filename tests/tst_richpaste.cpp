@@ -65,7 +65,7 @@ void TestRichPaste::lineBreaksSurviveSaving_data()
 {
     QTest::addColumn<QString>("html");
     QTest::addColumn<QString>("markdown");
-    QTest::newRow("párrafo") << "<p>uno<br>dos<br>tres</p>" << "uno\n\ndos\n\ntres\n\n";
+    QTest::newRow("párrafo") << "<p>uno<br>dos<br>tres</p>" << "uno  \ndos  \ntres\n\n";
     QTest::newRow("encabezado") << "<h2>uno<br>dos</h2>" << "## uno dos\n\n";
 }
 

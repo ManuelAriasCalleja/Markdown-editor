@@ -198,6 +198,8 @@ add_library(md-editor-core STATIC
     src/markdown/nestedheadings.h
     src/markdown/quotes.cpp
     src/markdown/quotes.h
+    src/markdown/hardbreaks.cpp
+    src/markdown/hardbreaks.h
     src/markdown/rawhtml.cpp
     src/markdown/rawhtml.h
     src/markdown/signs.h

@@ -23,6 +23,8 @@ private slots:
     void typedTagIsHtml();
     void infoGoesWithItsLanguage();
     void linkedImageKeepsItsLink();
+    void typedBreaks_data();
+    void typedBreaks();
     void nothingOfOursReachesTheText();
 
 private:
@@ -105,6 +107,30 @@ void TestRealDocuments::saves_data()
        "uso:\n\n\n|a|b|\n|---|---|\n|1|2|");
     same("lista con los elementos separados", "- a\n\n- b\n\n- c");
     same("lista con los elementos juntos", "- a\n- b\n- c");
+    // Saltos de línea dentro de un párrafo
+    same("salto con dos espacios", "a  \nb");
+    same("salto con una barra", "a\\\nb");
+    same("salto en una lista", "- a  \n  b\n- c\\\n  d");
+    same("salto en una lista numerada", "1.  a  \n    b\n2.  c");
+    same("salto en una cita", "> a  \n> b");
+    same("salto entre formatos", "**a**  \n*b*, **c  \nd** e.  \n[f](g)\\\n`h`");
+    same("salto y dirección", "- <https://a.b>  \n  ![c](d.png)  \n  e");
+    same("tras el salto, lo que parecería otra cosa", "a  \n\\- b  \n1\\. c  \n\\# d  \n\\> e");
+    to("cita que sigue sin su signo", "> a  \nb", "> a  \n> b");
+    to("espacios que no son un salto", "a  \n\n- b  \n- c  \n\n# d  \n\ne", "a\n\n- b\n- c\n\n# d\n\ne");
+    to("barra que no es un salto", "`a\\\nb` c", "`a\\ b` c");
+    to("definiciones con espacios detrás", "[a][] [b][]\n\n[a]: x  \n[b]: y  \n", "[a](x) [b](y)");
+    same("código con espacios detrás", "```\na  \nb\\\nc\n```");
+    to("tabla con espacios detrás", "|a|b|  \n|---|---|  \n|1|2|  \n|3|4|",
+       "\n|a|b|\n|---|---|\n|1|2|\n|3|4|");
+    same("línea larga con un salto",
+         "- una línea bastante larga que se parte a las ochenta columnas, como todas las\n"
+         "  demás  \n  y otra que va detrás del salto, también larga, y que se parte en el mismo\n"
+         "  sitio que las demás");
+
+    to("dos líneas en blanco entre elementos",
+       "    n\n```js\n```\n1. a&b\n       ```\n     - 1.5\n2. ![g|h](<x (1).png>)",
+       "    n\n\n```js\n```\n1.  a&b\n\n    ````\n    ```\n    ````\n    - 1.5\n\n2.  ![g|h](<x (1).png>)");
     same("lista separada, con tareas", "- [ ] a\n\n- [x] b");
     to("lista separada dentro de una cita", "> - a\n>\n> - b", "> - a\n>\n> - b\n> ");
 }
@@ -175,12 +201,44 @@ void TestRealDocuments::linkedImageKeepsItsLink()
     QCOMPARE(format.anchorHref(), QStringLiteral("https://x.y"));
 }
 
+void TestRealDocuments::typedBreaks_data()
+{
+    QTest::addColumn<QString>("text");
+    QTest::addColumn<bool>("list");
+    QTest::addColumn<QString>("out");
+    QTest::newRow("uno") << "a|b" << false << "a  \nb";
+    QTest::newRow("en una lista") << "a|b" << true << "- a  \n  b";
+    QTest::newRow("con espacios al lado") << "a | b" << false << "a  \nb";
+    QTest::newRow("dos seguidos") << "a||b" << false << "a\n\nb";
+    QTest::newRow("dos seguidos en una lista") << "a||b" << true << "- a  \n  b";
+    QTest::newRow("en los extremos") << "|a|" << false << "a";
+    QTest::newRow("delante de un guion") << "a|- b" << false << "a  \n\\- b";
+    QTest::newRow("delante de una raya") << "a|---" << false << "a  \n\\---";
+}
+
+// Los que se ponen con Mayús+Intro.
+void TestRealDocuments::typedBreaks()
+{
+    QFETCH(QString, text);
+    QFETCH(bool, list);
+    QFETCH(QString, out);
+    QTextDocument doc;
+    QTextCursor c(&doc);
+    if (list)
+        c.createList(QTextListFormat::ListDisc);
+    c.insertText(text.replace(QLatin1Char('|'), QChar::LineSeparator));
+    const QString md = mdtable::documentMarkdown(&doc);
+    QCOMPARE(md.trimmed(), out);
+    QCOMPARE(save(md), md);
+}
+
 void TestRealDocuments::nothingOfOursReachesTheText()
 {
     const QStringList texts = {
         QStringLiteral("- a\n\n- [X](b) _c [d](e)_\n\n- [![](f)](g) [_h_ i](j)"),
         QStringLiteral("|**a**|b|\n|---|---|\n|<b c=\"&\">|&lt;d&gt;|"),
         QStringLiteral("```a b\n\tc\n```\n\n<p>\nd & e\n</p>"),
+        QStringLiteral("- a  \n  b\\\n  c  \n\n# d  \ne\\\n"),
         QStringLiteral("- a\n\n- `b`\n\n- $c$\n\n- # d"),
     };
     for (const QString &md : texts) {
