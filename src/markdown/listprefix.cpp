@@ -11,7 +11,9 @@
 #include <QTextTable>
 
 #include "codeblock.h"
+#include "fencescan.h"
 #include "sentinels.h"
+#include "signs.h"
 
 namespace mdlistprefix {
 
@@ -98,7 +100,7 @@ QString Writer::prefixInside(const Block &block) const
 QStringList Writer::text(const QStringList &lines)
 {
     static const QRegularExpression tagRe(QStringLiteral("[\\x{FDEF}]([0-9]+)[\\x{FDEF}]"));
-    static const QRegularExpression markerRe(QStringLiteral("^((?:[-*+]|[0-9]+[.)]) *)(\\[[ xX]\\] *)?"));
+    static const QRegularExpression markerRe(QStringLiteral("^((?:[-*+]|[0-9]+[.)]) *)(\\[[ xX]\\](?: +|$))?"));
     QStringList out = lines;
     qsizetype index = -1;
     for (QString &line : out) {
@@ -148,6 +150,115 @@ QStringList Writer::fence(const QStringList &lines)
         out << (code.isEmpty() ? prefix.trimmed() : prefix + code);
     }
     return out;
+}
+
+QString protectLoose(const QString &markdown)
+{
+    // 1: la sangría · 2: la viñeta · 3: la casilla
+    static const QRegularExpression itemRe(
+        QStringLiteral("^( *)((?:[-*+]|\\d{1,9}[.)]) {1,4})(\\[[ xX]\\] +)?(?=\\S)"));
+    // Lo que tiene que ir lo primero en su línea para ser lo que es.
+    static const QRegularExpression startRe(
+        QStringLiteral("^(?:#{1,6}(?: |$)|>|```|~~~|(?:[-*+]|\\d{1,9}[.)])(?: |$)|(?:[-*_] *){3,}$)"));
+    static const QRegularExpression ruleRe(QStringLiteral("^ {0,3}(?:(?:- *){3,}|(?:\\* *){3,})$"));
+    QStringList lines = markdown.split(QLatin1Char('\n'));
+    const QList<bool> code = mdfence::indentedCode(lines);
+    mdfence::Tracker tracker;
+    QList<qsizetype> items;  // dónde empieza el contenido de cada elemento abierto
+    int quotes = 0;
+    bool blank = false;
+    bool fence = false;  // lo de antes es el cierre de un bloque de código
+    for (qsizetype i = 0; i < lines.size(); ++i) {
+        QString &line = lines[i];
+        const qsizetype prefix = mdfence::quotePrefixLen(line);
+        const QString body = line.mid(prefix);
+        const mdfence::Tracker::Line kind = tracker.feed(line, code.at(i));
+        const bool text = kind == mdfence::Tracker::Line::Text && !code.at(i);
+        if (body.trimmed().isEmpty()) {
+            blank = true;
+            continue;
+        }
+        const int level = int(QStringView{line}.left(prefix).count(QLatin1Char('>')));
+        if (level != quotes)
+            items.clear();
+        quotes = level;
+        const bool afterBlank = blank;
+        blank = false;
+        const bool afterFence = fence;
+        fence = kind == mdfence::Tracker::Line::Closes;
+        qsizetype indent = 0;
+        while (indent < body.size() && body.at(indent) == QLatin1Char(' '))
+            ++indent;
+        const QRegularExpressionMatch m = itemRe.match(body);
+        const bool item = text && m.hasMatch() && !ruleRe.match(body).hasMatch();
+        bool sibling = false;
+        while (!items.isEmpty() && indent < items.last() && (item || afterBlank)) {
+            items.removeLast();
+            sibling = true;
+        }
+        if (!item)
+            continue;
+        items << m.capturedLength(1) + m.capturedLength(2);
+        // `- [x](u)` no es una tarea, y Qt se quedaría con el corchete.
+        static const QRegularExpression notTaskRe(QStringLiteral("^\\[[ xX]\\](?=[(\\[])(?!\\[\\])"));
+        if (!m.hasCaptured(3) && notTaskRe.match(body.mid(m.capturedEnd())).hasMatch())
+            line.insert(prefix + m.capturedEnd() + 1, mdsigns::kNothing);
+        if ((sibling || afterFence) && afterBlank && !startRe.match(body.mid(m.capturedEnd())).hasMatch())
+            line.insert(prefix + m.capturedEnd(), mdsigns::kLooseItem);
+    }
+    return lines.join(QLatin1Char('\n'));
+}
+
+void renderLoose(QTextDocument *doc)
+{
+    if (!doc)
+        return;
+    for (QTextCursor c = mdsigns::find(doc, mdsigns::kLooseItem); !c.isNull();
+         c = mdsigns::find(doc, mdsigns::kLooseItem, c)) {
+        c.removeSelectedText();
+        if (!c.block().textList())
+            continue;
+        QTextBlockFormat format;
+        format.setProperty(LooseProperty, true);
+        c.mergeBlockFormat(format);
+    }
+}
+
+namespace {
+const QString kLooseMark =
+    mdsentinel::kCodeOpen + QStringLiteral("b") + mdsentinel::kCodeClose;
+}
+
+void markLoose(QTextDocument *clone)
+{
+    if (!clone)
+        return;
+    for (QTextBlock b = clone->begin(); b.isValid(); b = b.next())
+        if (b.blockFormat().boolProperty(LooseProperty) && b.textList() && b.length() > 1
+            && b.previous().isValid()
+            && !b.blockFormat().hasProperty(QTextFormat::BlockCodeLanguage))
+            QTextCursor(b).insertText(kLooseMark, QTextCharFormat());
+}
+
+QString restoreLoose(const QString &markdown)
+{
+    if (!markdown.contains(kLooseMark))
+        return markdown;
+    const auto isBlank = [](const QString &line) {
+        return QStringView{line}.mid(writtenPrefix(line)).trimmed().isEmpty();
+    };
+    QStringList out;
+    const QStringList lines = markdown.split(QLatin1Char('\n'));
+    for (QString line : lines) {
+        if (line.contains(kLooseMark)) {
+            line.remove(kLooseMark);
+            const QString prefix = line.left(writtenPrefix(line));
+            if (!out.isEmpty() && !isBlank(out.last()))
+                out << prefix.left(prefix.lastIndexOf(QLatin1Char('>')) + 1);
+        }
+        out << line;
+    }
+    return out.join(QLatin1Char('\n'));
 }
 
 }  // namespace mdlistprefix

@@ -7,6 +7,7 @@
 
 #include "fencescan.h"
 #include "sentinels.h"
+#include "signs.h"
 
 namespace mdtablescan {
 
@@ -40,13 +41,14 @@ QList<int> columns(const QStringList &lines)
     static const QRegularExpression separatorRe(
         QStringLiteral("^\\s*\\|?\\s*:?-+:?\\s*(?:\\|\\s*:?-+:?\\s*)*\\|?\\s*$"));
     QList<int> out(lines.size(), 0);
+    const QList<bool> indented = mdfence::indentedCode(lines);
     mdfence::Tracker tracker;
     int current = 0;
     bool previousIsText = false;
     for (qsizetype i = 0; i < lines.size(); ++i) {
         const QStringView line =
             QStringView{lines.at(i)}.mid(mdfence::quotePrefixLen(lines.at(i)));
-        if (tracker.feed(lines.at(i)) != mdfence::Tracker::Line::Text
+        if (tracker.feed(lines.at(i), indented.at(i)) != mdfence::Tracker::Line::Text
             || line.trimmed().isEmpty()) {
             current = 0;
             previousIsText = false;
@@ -100,6 +102,15 @@ static void markHeader(QString &header, int prefix, QStringView separator)
                               QLatin1Char(' ') + QString(code, mdsentinel::kCellAlignment));
         }
     }
+    // La cabecera ya está en negrita: la del archivo no se distinguiría.
+    static const QRegularExpression boldRe(QStringLiteral("^\\s*(\\*\\*(?!\\*)(?:(?!\\*\\*).)+\\*\\*)\\s*$"));
+    for (qsizetype c = cells.size() - 1; c >= 0; --c) {
+        const auto cell = cells.at(c);
+        QStringView text = QStringView{header}.mid(prefix + cell.first, cell.second - cell.first);
+        const QString plain = text.toString().remove(mdsentinel::kCellAlignment);
+        if (const QRegularExpressionMatch m = boldRe.match(plain); m.hasMatch())
+            header.insert(prefix + cell.first + m.capturedStart(1), mdsigns::kBoldHeader);
+    }
     if (quotes > 0 && !cells.isEmpty())
         header.insert(prefix + cells.first().first,
                       QString(quotes + 1, mdsentinel::kItemFiller) + QLatin1Char(' '));
@@ -144,6 +155,17 @@ QString protect(const QString &markdown)
                          : QStringView());
         while (i + 1 < lines.size() && widths.at(i + 1) > 0)
             ++i;
+    }
+    // Pegada a un párrafo, el lector de Qt no la ve. En una lista se quedan juntos: la sacaría.
+    const QList<bool> code = mdfence::indentedCode(lines);
+    for (qsizetype i = lines.size() - 1; i > 0; --i) {
+        const QString &above = lines.at(i - 1);
+        const int prefix = mdfence::quotePrefixLen(lines.at(i));
+        if (widths.at(i) == 0 || widths.at(i - 1) > 0 || code.at(i - 1)
+            || above.mid(mdfence::quotePrefixLen(above)).trimmed().isEmpty()
+            || mdfence::quotePrefixLen(above) != prefix || mdfence::insideList(lines, i))
+            continue;
+        lines.insert(i, lines.at(i).left(prefix).trimmed());
     }
     return lines.join(QLatin1Char('\n'));
 }

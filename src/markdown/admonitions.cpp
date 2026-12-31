@@ -79,16 +79,17 @@ QString mdadmonition::protect(const QString &markdown)
     const QStringList lines = markdown.split(QLatin1Char('\n'));
     QStringList out;
     out.reserve(lines.size());
+    const QList<bool> indented = mdfence::indentedCode(lines);
     mdfence::Tracker tracker;
     bool open = true;  // ¿puede empezar un párrafo en esta línea de la cita?
     for (qsizetype i = 0; i < lines.size(); ++i) {
         const QString &line = lines.at(i);
-        const mdfence::Tracker::Line kind = tracker.feed(line);
+        const mdfence::Tracker::Line kind = tracker.feed(line, indented.at(i));
         const QRegularExpressionMatch m = re.match(line);
         const bool starts = open;
         open = kind == mdfence::Tracker::Line::Closes || bodyOf(line).trimmed().isEmpty()
                || headingRe.match(bodyOf(line)).hasMatch();
-        if (kind != mdfence::Tracker::Line::Text || !m.hasMatch()) {
+        if (kind != mdfence::Tracker::Line::Text || indented.at(i) || !m.hasMatch()) {
             out << line;
             continue;
         }

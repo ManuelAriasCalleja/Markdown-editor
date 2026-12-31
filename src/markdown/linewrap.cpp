@@ -16,6 +16,7 @@
 
 #include "fencescan.h"
 #include "listprefix.h"
+#include "rawhtml.h"
 #include "sentinels.h"
 
 namespace mdwrap {
@@ -82,7 +83,7 @@ bool opensBlock(const QString &word)
 {
     static const QRegularExpression re(QStringLiteral(
         "^(?:[-+*_]$|\\d{1,9}[.)]$|#{1,6}$|>|\\||```|~~~|\\[\\^|[-=*_:|]+$)"));
-    return re.match(word).hasMatch();
+    return re.match(word).hasMatch() || mdhtml::opensBlock(word);
 }
 
 QString leading(const QString &line)
@@ -129,9 +130,12 @@ void fitBlankLines(QStringList &lines, const QList<bool> &moved)
 QString withoutPadding(const QString &text)
 {
     static const QRegularExpression re(
-        QStringLiteral("(\\[[^\\]\\n]*\\]\\([^)\\n]*\\))|(?<=[^\\s>]) {2,}(\\x{FFFF})?"));
+        QStringLiteral("(\\[[^\\]\\n]*\\]\\([^)\\n]*\\))|(?<=[^\\s>]|[^\\s>]>) {2,}(\\x{FFFF})?"));
     static const QRegularExpression markerRe(QStringLiteral(
         "^[ >]*(?:(?:[-*+]|\\d+[.)]) +(?:\\[[ xX]\\] +)?)?"));
+    static const QRegularExpression headingRe(QStringLiteral("^#{1,6} "));
+    if (headingRe.match(text).hasMatch())
+        return text;  // sus espacios no llevan marca
     const qsizetype start = markerRe.match(text).capturedEnd();
     QString out = text.left(start);
     qsizetype last = start;

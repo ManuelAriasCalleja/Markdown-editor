@@ -106,19 +106,19 @@ QString protect(const QString &markdown)
     // Lo que no puede seguir un párrafo de la cita de la línea de antes.
     static const QRegularExpression startRe(
         QStringLiteral("^ {0,3}(?:#{1,6}[ \\t]|[-*+][ \\t]|1[.)][ \\t]|```|~~~|(?:[-*_][ \\t]*){3,}$)"));
-    static const QRegularExpression notSpaceRe(QStringLiteral("\\S"));
     const auto quotesIn = [](const QString &line) {
         return int(QStringView{line}.left(mdfence::quotePrefixLen(line)).count(QLatin1Char('>')));
     };
     const QStringList lines = markdown.split(QLatin1Char('\n'));
     QStringList out;
     out.reserve(lines.size());
+    const QList<bool> indented = mdfence::indentedCode(lines);
     mdfence::Tracker tracker;
     int last = 0;     // nivel de cita de la última línea con texto
     int between = -1;  // el menor de las líneas en blanco que van detrás; -1 si no hay
     for (qsizetype i = 0; i < lines.size(); ++i) {
         const QString &line = lines.at(i);
-        const mdfence::Tracker::Line kind = tracker.feed(line);
+        const mdfence::Tracker::Line kind = tracker.feed(line, indented.at(i));
         const int quotes = quotesIn(line);
         if (kind == mdfence::Tracker::Line::Code || kind == mdfence::Tracker::Line::Closes) {
             last = quotes;
@@ -131,8 +131,7 @@ QString protect(const QString &markdown)
             out << line;
             continue;
         }
-        const qsizetype spaces = line.indexOf(notSpaceRe);
-        const bool code = spaces > 3 && !mdfence::insideList(lines, i);
+        const bool code = indented.at(i);
         if (between >= 0 && between < qMin(last, quotes) && !code) {
             qsizetype bar = -1;  // la `>` de la cita que empieza
             for (int n = 0; n <= between; ++n)

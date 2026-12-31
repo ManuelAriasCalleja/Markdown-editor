@@ -261,6 +261,12 @@ QTextDocument *cloneForExport(const QTextDocument *src, bool keepFontSizes)
     bakeCodeHighlighting(src, out);  // conserva el color del código (overlay -> char format)
     bakeLinkColor(out);
     mdescape::clearMarks(out);
+    // Los tabuladores del código, en espacios: cada formato los trata a su manera, o no los trata.
+    for (QTextCursor tab = out->find(QStringLiteral("\t")); !tab.isNull();
+         tab = out->find(QStringLiteral("\t"), tab))
+        if (tab.blockFormat().hasProperty(QTextFormat::BlockCodeLanguage)
+            || tab.blockFormat().hasProperty(QTextFormat::BlockCodeFence))
+            tab.insertText(QStringLiteral("    "), tab.charFormat());
     QTextCursor c(out);
     struct MathEdit { int start; int end; bool isObject; QString tex; QTextCharFormat cleared; };
     QList<MathEdit> edits;

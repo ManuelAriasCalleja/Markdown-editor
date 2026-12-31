@@ -28,6 +28,19 @@ y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 - **Dos citas seguidas** se unían en una al guardar, y una cita detrás de un aviso pasaba a ser
   parte de él.
 - **Un enlace con código dentro** se guardaba partido en varios.
+- **Las imágenes con enlace**, como las insignias de un README, perdían el enlace al guardar, y las
+  que no tienen texto alternativo desaparecían al abrir el documento.
+- **El HTML se guarda tal como estaba,** con sus líneas: los comentarios dejaban de cerrarse, y las
+  direcciones con `&` cambiaban.
+- **El código sangrado con líneas largas** se partía en dos, y con dos `$` ganaba acentos graves.
+- **Los tabuladores de los bloques de código** y lo que sigue al lenguaje (`` ```python title="x" ``)
+  se conservan.
+- **Un front matter cerrado con `...`** escondía el documento hasta la siguiente raya.
+- **`__negrita__`** se guardaba como cursiva, y se perdían la negrita del código en la cabecera de una
+  tabla y el `_subrayado_` en un enlace.
+- **Una lista con sus elementos separados por líneas en blanco** se guardaba sin ellas, y una tabla
+  pegada al párrafo de arriba, como texto.
+- **Un enlace llamado `[X]` en una lista** se tomaba por una tarea hecha.
 - **La vista previa de una página web intentaba abrir las imágenes que no debe** (un dispositivo,
   una ruta de red), y con algunos complementos de Qt se quedaba colgada.
 

@@ -4,6 +4,7 @@
 #include "mathblocks.h"
 #include "mathlayout.h"  // needsTwoDLayout
 #include "emphasis.h"
+#include "fencescan.h"
 #include "sentinels.h"
 #include "tablescan.h"
 
@@ -23,22 +24,6 @@
 namespace mdmath {
 
 namespace {
-
-// ¿La línea es una valla de bloque de código ``` o ~~~ (al menos tres seguidas
-// al inicio, opcionalmente con espacios)?
-bool isFenceLine(const QString &line)
-{
-    const QString s = line.trimmed();
-    if (s.size() < 3)
-        return false;
-    const QChar c = s.at(0);
-    if (c != QLatin1Char('`') && c != QLatin1Char('~'))
-        return false;
-    int n = 0;
-    while (n < s.size() && s.at(n) == c)
-        ++n;
-    return n >= 3;
-}
 
 // Devuelve los rangos [a,b) de una línea ocupados por código en línea
 // (`...`/``...``…). El número de comillas invertidas que abre debe coincidir
@@ -185,7 +170,8 @@ QList<Span> findMath(const QString &text)
     const QList<int> columns =
         text.contains(QLatin1Char('|')) ? mdtablescan::columns(lines) : QList<int>(lines.size(), 0);
     qsizetype index = -1;
-    bool insideFence = false;
+    const QList<bool> code = mdfence::indentedCode(lines);
+    mdfence::Tracker tracker;
     int offset = 0;
     // Si >= 0, hay un `$$...$$` abierto cuya apertura está en la posición
     // absoluta `openStart`. El cierre se busca en líneas sucesivas; el
@@ -219,12 +205,7 @@ QList<Span> findMath(const QString &text)
             offset += line.size() + 1;
             continue;
         }
-        if (isFenceLine(line)) {
-            insideFence = !insideFence;
-            offset += line.size() + 1;
-            continue;
-        }
-        if (insideFence) {
+        if (tracker.feed(line, code.at(index)) != mdfence::Tracker::Line::Text || code.at(index)) {
             offset += line.size() + 1;
             continue;
         }

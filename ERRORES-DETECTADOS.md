@@ -1,8 +1,8 @@
 # Errores detectados
 
 > **Estado a 2026-12-31.** Está corregido todo lo de las dos auditorías y lo que apareció
-> después, al arreglarlo. Queda abierto lo de la sección 00, que salió al probar con documentos
-> reales, y lo de «Lo que queda abierto», que son límites de Markdown o de Qt.
+> después, al arreglarlo. Queda abierto lo marcado así en la sección 00, que salió al probar con
+> documentos reales, y lo de «Lo que queda abierto», que son límites de Markdown o de Qt.
 > Cada entrada lleva su estado al final del título:
 >
 > - **[CORREGIDO]** — ya no ocurre. La mayoría se arregló en el commit `6334a20`
@@ -15,60 +15,77 @@
 
 102 `.md` públicos de GitHub (5,6 MB: README, guías, la especificación de CommonMark), abiertos y
 guardados con `DocumentIo`, y comparados antes y después con markdown-it, un lector que no tiene
-nada que ver con Qt. Ninguno falla ni se cuelga; el más lento tarda 1,7 s en abrirse. Solo 12 salen
-con la misma estructura, aunque muchas diferencias son inofensivas (ver el final). Todo está
+nada que ver con Qt. Ninguno falla ni se cuelga; el más lento tarda 1,7 s en abrirse. Solo 12 salían
+con la misma estructura; tras corregir lo de abajo son 74, ninguno cambia al guardarlo por segunda
+vez y sus 3951 bloques de código salen idénticos. Todo está
 reducido a un caso mínimo (**V**), salvo donde se dice, y ya ocurría en la 2.13.1, salvo donde se
 dice. El número es el de documentos afectados, sin contar la especificación.
 
 ### Se pierde o se estropea contenido
 
-- **Una imagen con enlace pierde el enlace. (V, 47 documentos, 215 imágenes)** **[PENDIENTE]**
+- **Una imagen con enlace pierde el enlace. (V, 47 documentos, 215 imágenes)** **[CORREGIDO]**
   `[![Build](a.svg)](https://x)` se guarda como `![Build](a.svg)`. Son las insignias de casi
   cualquier README. También con enlaces por referencia (`[![T][]][L]`).
-- **Un comentario HTML con líneas en blanco deja de cerrarse. (V, 3)** **[PENDIENTE]**
+- **Un comentario HTML con líneas en blanco deja de cerrarse. (V, 3)** **[CORREGIDO]**
   La línea `-->` se guarda como `\-->`: en GitHub desaparece todo lo que va detrás, hasta el
   siguiente cierre.
-- **`&lt;br&gt;` se convierte en la etiqueta `<br>`. (V, 1)** **[PENDIENTE]**
+- **`&lt;br&gt;` se convierte en la etiqueta `<br>`. (V, 1)** **[CORREGIDO]**
   **Regresión de `f83314f`**, sin publicar: antes se guardaba `\<br>`. El texto que habla de una
   etiqueta pasa a ser la etiqueta.
-- **Código sangrado con una línea larga: se parte en dos. (V)** **[PENDIENTE]**
+- **Código sangrado con una línea larga: se parte en dos. (V)** **[CORREGIDO]**
   `    pip install … git+https://…` acaba en dos órdenes. En CppCoreGuidelines, la mayoría de los
   190 bloques que cambian.
-- **Código sangrado con dos `$`: se le añaden acentos graves. (V)** **[PENDIENTE]**
+- **Código sangrado con dos `$`: se le añaden acentos graves. (V)** **[CORREGIDO]**
   `    $if(x)$` se guarda como ``    ``$if(x)$`` ``. En el CONTRIBUTING de PyTorch pasa también en un
-  bloque vallado; ese caso está sin reducir.
-- **Una imagen sin texto alternativo desaparece. (V, 4)** **[PENDIENTE]**
+  bloque vallado; era por un acento grave suelto.
+- **Una imagen sin texto alternativo desaparece. (V, 4)** **[CORREGIDO]**
   `![](a.png)`: Qt no la inserta. Al insertar e importar ya se evita; al abrir, no.
-- **`&` dentro de una etiqueta HTML se guarda como `\&`. (V, 19)** **[PENDIENTE]**
+- **`&` dentro de una etiqueta HTML se guarda como `\&`. (V, 19)** **[CORREGIDO]**
   `<a href="…?a=1&b=2">` y también `&amp;`. Dentro de una etiqueta la barra no es un escape: la
   dirección cambia.
-- **Una dirección dentro de un comentario HTML gana `<>`. (V)** **[PENDIENTE]**
+- **Una dirección dentro de un comentario HTML gana `<>`. (V)** **[CORREGIDO]**
   `<!-- https://x -->` pasa a `<!-- <https://x> -->`. En la documentación de Node, que lee esos
   comentarios como YAML, cambian todos los que llevan una.
-- **El HTML de varias líneas se junta en una. (V)** **[PENDIENTE]**
+- **El HTML de varias líneas se junta en una. (V)** **[CORREGIDO]**
   Con `<pre>` se pierden los saltos y la sangría, que ahí se ven. Si las líneas de HTML van tras un
-  texto, el corte a 80 columnas puede además caer en medio de un atributo.
-- **Lo que sigue al lenguaje de un bloque de código se pierde. (V, 2)** **[PENDIENTE]**
+  texto, el corte a 80 columnas puede además caer en medio de un atributo. Queda sin conservar el
+  salto de una etiqueta partida en dos líneas dentro de un párrafo: es la misma etiqueta.
+- **Lo que sigue al lenguaje de un bloque de código se pierde. (V, 2)** **[CORREGIDO]**
   ` ```Python hl_lines="7 12" ` se queda en ` ```Python `.
-- **El tabulador del código pasa a cuatro espacios. (V)** **[PENDIENTE]**
+- **El tabulador del código pasa a cuatro espacios. (V)** **[CORREGIDO]**
   Un Makefile dentro de un bloque deja de valer al copiarlo.
-- **`_a [b](c)_` se parte y `__[a](b)__` pierde la negrita. (V)** **[PENDIENTE]**
+- **`_a [b](c)_` se parte y `__[a](b)__` pierde la negrita. (V)** **[CORREGIDO]**
   Solo con guiones bajos; con asteriscos va bien. Quedan `_` sueltos a la vista.
-- **La negrita de la cabecera de una tabla no se guarda si la lleva el código. (V)** **[PENDIENTE]**
+- **La negrita de la cabecera de una tabla no se guarda si la lleva el código. (V)** **[CORREGIDO]**
   `| **`A`** |` pasa a `` |`A`| ``.
-- **Una tabla pegada al párrafo de arriba se guarda como una sola línea de texto. (V, 1)** **[PENDIENTE]**
+- **Una tabla pegada al párrafo de arriba se guarda como una sola línea de texto. (V, 1)** **[CORREGIDO]**
   Para GitHub es una tabla; el lector de Qt exige una línea en blanco.
+
+Salieron al corregir lo anterior:
+
+- **Un front matter cerrado con `...` escondía el principio del documento. (V, 1)** **[CORREGIDO]**
+  Se tomaba por metadatos todo lo que hubiera hasta el siguiente `---`: 884 líneas de la
+  especificación de CommonMark, que no se veían ni se podían editar.
+- **`- [X](https://x.com)` se tomaba por una tarea hecha** y perdía el texto del enlace. (V, 1) **[CORREGIDO]**
+- **Un bloque de código que contiene una valla del otro signo, o citada, cambiaba por dentro. (V, 1)** **[CORREGIDO]**
+- **Dos espacios seguidos en un encabezado desaparecían los dos. (V, 1)** **[CORREGIDO]**
+- **Un `>` dentro de código sangrado se tomaba por una cita** y ganaba líneas en blanco. (V, 2) **[CORREGIDO]**
+- **Un salto de línea forzado dentro de un elemento de lista se convierte en otra viñeta. (V)** **[PENDIENTE]**
+  `- a··` y `b` debajo (con dos espacios, o una barra, al final) se guarda como dos elementos. Fuera
+  de las listas pasa a ser otro párrafo. Solo lo tiene la especificación en una lista, pero es el
+  más serio de los que quedan.
 
 ### Cambia la forma, no lo que dice
 
-- **Una lista con líneas en blanco entre sus elementos se guarda sin ellas. (V)** **[PENDIENTE]**
+- **Una lista con líneas en blanco entre sus elementos se guarda sin ellas. (V)** **[CORREGIDO]**
   En GitHub se ve más apretada.
 - **`&nbsp;` se guarda como el carácter. (V, 3)** **[PENDIENTE]** Se ve igual, pero no se distingue
   de un espacio.
 - **Una dirección suelta se guarda entre `<>`. (V, 24)** **[PENDIENTE]** Se ve igual en GitHub.
-- **Algunos archivos cambian otra vez al guardarlos por segunda vez (8 de 102).** **[PENDIENTE]**
+- **Algunos archivos cambian otra vez al guardarlos por segunda vez (8 de 102).** **[CORREGIDO]**
   Espacios que se acumulan antes de una coma tras un enlace, y HTML que se vuelve a escapar.
-- Diferencias que se dan por buenas: enlaces por referencia escritos en su sitio, `:--` como `---`,
+- Diferencias que se dan por buenas: `[**a**](b)` como `**[a](b)**`, una línea en blanco entre un
+  texto y el bloque de código que lleva debajo en una lista, `__a__` como `**a**`, enlaces por referencia escritos en su sitio, `:--` como `---`,
   títulos subrayados con `#`, y párrafos cortados a 80 columnas.
 
 ## Lo que queda abierto

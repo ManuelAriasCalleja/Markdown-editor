@@ -20,7 +20,9 @@
 #include "mathblocks.h"
 #include "nestedheadings.h"
 #include "quotes.h"
+#include "rawhtml.h"
 #include "sentinels.h"
+#include "signs.h"
 #include "supsub.h"
 
 #include <QBrush>
@@ -375,15 +377,31 @@ void applyMarks(QTextDocument *doc)
                                                                  : Qt::AlignRight);
                 c.mergeBlockFormat(format);
             }
+            const auto readBold = [&] {
+                const QTextBlock cell = table->cellAt(0, col).firstCursorPosition().block();
+                if (!cell.text().startsWith(mdsigns::kBoldHeader))
+                    return;
+                c.setPosition(cell.position());
+                c.setPosition(cell.position() + int(mdsigns::kBoldHeader.size()),
+                              QTextCursor::KeepAnchor);
+                c.removeSelectedText();
+                c.movePosition(QTextCursor::EndOfBlock, QTextCursor::KeepAnchor);
+                QTextCharFormat bold;
+                bold.setProperty(mdemphasis::ExplicitBoldProperty, true);
+                c.mergeCharFormat(bold);
+            };
             const QRegularExpressionMatch quote =
                 col == 0 ? quoteRe.match(block.text()) : QRegularExpressionMatch();
-            if (!quote.hasMatch())
+            if (!quote.hasMatch()) {
+                readBold();
                 continue;
+            }
             const int level =
                 int(quote.capturedView().count(mdsentinel::kItemFiller)) - 1;
             c.setPosition(block.position());
             c.setPosition(block.position() + int(quote.capturedLength()), QTextCursor::KeepAnchor);
             c.removeSelectedText();
+            readBold();
             setQuoteLevel(table, level);
         }
     }
@@ -510,6 +528,8 @@ QString documentMarkdown(const QTextDocument *doc)
     clone->setUndoRedoEnabled(false);  // nadie va a deshacer en la copia
     mdseparator::restoreFirstItem(doc, clone.get());
     mdanchor::restoreSource(clone.get());  // desde aquí, las anclas son texto
+    QStringList html;
+    mdhtml::replaceBlocks(clone.get(), html);
     // Las imágenes de previsualización de diagramas son presentación: fuera del
     // clon antes de serializar (no aparecen en el Markdown ni cuentan para
     // «modificado», porque isModified compara la salida de esta función).
@@ -519,11 +539,14 @@ QString documentMarkdown(const QTextDocument *doc)
     splitLineSeparators(clone.get());
     mdadmonition::markBlocks(clone.get());
     mdcodeblock::markFences(clone.get());
+    mdcodeblock::replaceIndented(clone.get(), html);
     mdseparator::insert(clone.get());
     const mdmath::MathSentinelTable table = mdmath::replaceMathWithSentinels(clone.get(), true);
     const QList<int> paddings = cellPaddings(clone.get());
     const QHash<int, int> headerOnly = headerOnlyEnds(clone.get());
     mdlink::escapeTargets(clone.get());
+    mdlink::replaceLinkedImages(clone.get(), html);
+    mdhtml::replaceTags(clone.get(), html);
     const QStringList codeSpans = mdcodespan::replaceWithSentinels(clone.get());
     mdescape::replaceWithSentinels(clone.get());
     // Énfasis dentro de un encabezado: toMarkdown lo lee al cargar pero no lo emite al
@@ -538,6 +561,7 @@ QString documentMarkdown(const QTextDocument *doc)
     mdlink::unifyFormats(clone.get());
     markCellEnds(clone.get());
     markQuotedRows(quoteLevels);
+    mdlistprefix::markLoose(clone.get());
     const mdlistprefix::Blocks lists = mdlistprefix::insert(clone.get());
     const QString hardSpaces = mdwrap::insert(clone.get());
 
@@ -556,7 +580,8 @@ QString documentMarkdown(const QTextDocument *doc)
     md = mdadmonition::restoreLines(mdadmonition::unescapeMarkers(md));
     md = mdescape::restoreFromSentinels(md);
     md = mdseparator::joinBlankLines(mdcodespan::restoreFromSentinels(md, codeSpans));
-    return mdwrap::wrap(md);
+    md = mdlistprefix::restoreLoose(md);
+    return mdwrap::wrap(mdhtml::restoreFromSentinels(md, html));
 }
 
 } // namespace mdtable

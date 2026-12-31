@@ -5,6 +5,7 @@
 /// \brief Reconocer los bloques de código vallados al recorrer Markdown línea a línea.
 
 #include <QChar>
+#include <QList>
 #include <QString>
 #include <QStringList>
 
@@ -16,6 +17,9 @@ int quotePrefixLen(const QString &line);
 
 /// ¿Está la línea `i`, con más de tres espacios delante, dentro de una lista? Si no, es código.
 bool insideList(const QStringList &lines, qsizetype i);
+
+/// De cada línea, si es de un bloque de código sangrado (también dentro de una lista o una cita).
+QList<bool> indentedCode(const QStringList &lines);
 
 /// Análisis de una posible valla, ya sin el prefijo de cita.
 struct Fence {
@@ -47,7 +51,8 @@ public:
         Closes,  ///< la valla de cierre
     };
 
-    Line feed(const QString &line);
+    /// \param indented La línea es de código sangrado (`indentedCode`): una valla ahí no lo es.
+    Line feed(const QString &line, bool indented = false);
     /// \brief ¿Sigue abierto un bloque tras la última línea?
     bool inside() const { return m_inside; }
 

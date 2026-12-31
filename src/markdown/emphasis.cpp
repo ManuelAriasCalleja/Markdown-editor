@@ -9,6 +9,7 @@
 #include <QList>
 #include <QPair>
 #include <QSet>
+#include <QRegularExpression>
 #include <QTextBlock>
 #include <QTextCursor>
 #include <QTextDocument>
@@ -431,6 +432,18 @@ QList<Insertion> marksFor(const QTextBlock &block)
     QList<Item> items = itemsOf(block);
     bridgeFormulas(items);
 
+    // Un enlace pegado a un texto subrayado está en el mismo `_…_`: no se escribe uno sin espacio.
+    for (qsizetype i = 0; i < items.size();) {
+        qsizetype end = i + 1;
+        while (items.at(i).link >= 0 && end < items.size() && items.at(end).link == items.at(i).link)
+            ++end;
+        const int around = (i > 0 && items.at(i - 1).link < 0 ? items.at(i - 1).style : 0)
+                           | (end < items.size() && items.at(end).link < 0 ? items.at(end).style : 0);
+        for (qsizetype k = i; items.at(i).link >= 0 && k < end; ++k)
+            items[k].style |= around & Underline;
+        i = end;
+    }
+
     // Un enlace es una sola pieza para lo de fuera, con lo que tenga todo él.
     QList<Item> outer;
     QList<QPair<qsizetype, qsizetype>> links;  // de cada pieza, las que contiene
@@ -495,8 +508,46 @@ int styleOf(const QTextCharFormat &format, bool heading)
     return style;
 }
 
-QString protect(const QString &markdown)
+void addUnderline(QTextDocument *doc, int start, int end)
 {
+    QTextCursor c(doc);
+    c.setPosition(start + 1);
+    QTextCharFormat change;
+    change.setProperty(StyleProperty, c.charFormat().intProperty(StyleProperty) | Underline);
+    c.setPosition(start);
+    c.setPosition(end, QTextCursor::KeepAnchor);
+    c.mergeCharFormat(change);
+}
+
+namespace {
+
+// `__a__` es negrita, y Qt lo subraya: al guardarlo sería la cursiva de `_a_`.
+QString withStrongStars(const QString &markdown)
+{
+    static const QRegularExpression re(
+        QStringLiteral("(?<![\\\\\\w*])__(?=[^\\s_*])((?:(?!__|\\*\\*|\\n[ \\t>]*\\n).)+)(?<![\\s_*\\\\])__(?![\\w*])"),
+        QRegularExpression::UseUnicodePropertiesOption
+            | QRegularExpression::DotMatchesEverythingOption);
+    if (!markdown.contains(QLatin1String("__")))
+        return markdown;
+    QString out;
+    qsizetype last = 0;
+    const auto texts = mdcodespan::outsideCode(markdown);
+    for (const mdcodespan::Range &text : texts) {
+        out += QStringView{markdown}.mid(last, text.start - last);
+        out += markdown.mid(text.start, text.end - text.start)
+                   .replace(re, QStringLiteral("**\\1**"));
+        last = text.end;
+    }
+    out += QStringView{markdown}.mid(last);
+    return out;
+}
+
+}  // namespace
+
+QString protect(const QString &source)
+{
+    const QString markdown = withStrongStars(source);
     QString out;
     qsizetype last = 0;
     // El punto hace que las marcas de énfasis de alrededor valgan lo mismo que junto a la

@@ -31,8 +31,11 @@ constexpr int StyleProperty = QTextFormat::UserProperty + 41;
 /// guarda `StyleProperty`. En un encabezado, `heading`, la negrita propia no cuenta.
 int styleOf(const QTextCharFormat &format, bool heading);
 
+/// \brief Anota que un enlace está dentro de un `_…_`: su propio subrayado no lo dice.
+void addUnderline(QTextDocument *doc, int start, int end);
+
 /// \brief Carga: pone una marca delante de cada código en línea. La última de las protecciones.
-QString protect(const QString &markdown);
+QString protect(const QString &source);
 
 /// \brief Tras `setMarkdown`: quita esas marcas y da al código el énfasis que tenía la suya.
 void render(QTextDocument *doc);

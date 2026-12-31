@@ -21,10 +21,12 @@
 #include "footnotes.h"
 #include "htmlanchors.h"
 #include "linktargets.h"
+#include "listprefix.h"
 #include "literalescapes.h"
 #include "mathblocks.h"
 #include "nestedheadings.h"
 #include "quotes.h"
+#include "rawhtml.h"
 #include "sentinels.h"
 #include "supsub.h"
 #include "tableedit.h"
@@ -78,10 +80,12 @@ QString mdrender::protect(const QString &markdown)
     // línea, que para entonces incluye las fórmulas.
     QString out = mdmath::protectMath(
         mdfootnote::protectFootnotes(mdnestedheading::protect(
-            mdlink::protect(mdquote::protect(mdadmonition::protect(markdown))))));
+            mdlink::protect(
+                mdquote::protect(mdadmonition::protect(mdhtml::protect(markdown)))))));
     out = mdemphasis::protect(mdsupsub::protect(mdescape::protect(out)));
     out = mdseparator::protectItemCode(mdseparator::joinBlankLines(out));
     out = mdtablescan::protect(mdcodeblock::protectAdjacentFences(out));
+    out = mdlistprefix::protectLoose(out);
 
     // Qt toma por metadatos, y descarta, lo que haya entre un `---` inicial y el siguiente.
     // Los metadatos de verdad ya los ha separado DocumentIo: aquí son dos rayas, con texto
@@ -129,6 +133,8 @@ void mdrender::renderPasses(QTextDocument *doc)
     mdadmonition::applyMarks(doc);
     mdseparator::clearItemFillers(doc);
     removeMarksFromFormats(doc);
+    mdlistprefix::renderLoose(doc);  // la señal va delante de lo que tenga el elemento
+    mdhtml::render(doc);
     mdlink::render(doc);
     mdescape::render(doc);
     mdemphasis::render(doc);

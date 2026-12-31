@@ -276,7 +276,12 @@ void FocusEditor::changeEvent(QEvent *event)
     if (event->type() == QEvent::PaletteChange && m_columnWidth > 0
         && !m_applyingPalette)
         applyColumnPalette();
-    if (event->type() == QEvent::FontChange && m_showLineNumbers)
+    if (event->type() != QEvent::FontChange)
+        return;
+    // Un tabulador del código ocupa cuatro cifras, y no los 80 píxeles de Qt.
+    if (acceptRichText())
+        setTabStopDistance(4 * QFontMetricsF(font()).horizontalAdvance(QLatin1Char('0')));
+    if (m_showLineNumbers)
         updateColumnMargins();  // el zoom cambia el ancho de las cifras
 }
 

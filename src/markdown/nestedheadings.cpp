@@ -65,12 +65,14 @@ QString protect(const QString &markdown)
     const QStringList lines = markdown.split(QLatin1Char('\n'));
     QStringList out;
     out.reserve(lines.size());
+    const QList<bool> indented = mdfence::indentedCode(lines);
     mdfence::Tracker tracker;
     bool changed = false;
     bool afterText = false;  // la línea anterior tiene texto con el que esta podría juntarse
     for (qsizetype i = 0; i < lines.size(); ++i) {
         const QString &source = lines.at(i);
-        const bool text = tracker.feed(source) == mdfence::Tracker::Line::Text;
+        const bool text = tracker.feed(source, indented.at(i)) == mdfence::Tracker::Line::Text
+                          && !indented.at(i);
         const Line line(source);
         const qsizetype markers = markersLength(line.body);
         if (!text || line.blank() || (line.level == 0 && markers == 0)) {

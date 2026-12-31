@@ -94,7 +94,7 @@ en su carpeta):
   `markdowntidy`, `charformatfix`, `urldetect`, `richpaste`, `doctemplates`, `docstats`,
   `symbolcatalog`, `snippets`), y lo que rodea los fallos de Qt al guardar (`sentinels`,
   `fencescan`, `quotes`, `codeblock`, `codespanfix`, `blockseparators`, `nestedheadings`, `literalescapes`,
-  `emphasis`, `linewrap`, `listprefix`, `linktargets`, `tablescan`, `htmlanchors`; ver «Rodeos al lector y al escritor de Qt»).
+  `emphasis`, `rawhtml`, `signs.h`, `linewrap`, `listprefix`, `linktargets`, `tablescan`, `htmlanchors`; ver «Rodeos al lector y al escritor de Qt»).
 - `highlight/` — resaltado: `CodeBlockHighlighter`, `languageregistry`.
 - `math/` — motor TeX (`mathblocks`/`texparser`/`mathlayout`/`mathobject`) +
   `FormulaController` y `mathclipboard` (copiar y pegar fórmulas: en el HTML de Qt no caben, así
@@ -270,7 +270,8 @@ añadir lógica nueva: hay un `tst_*` por módulo.
   - `mdescape`: lo que venía escapado conserva su barra, y la gana lo que se tecleó como texto y al
     reabrir sería otra cosa (`` ` ``, `|` en una celda, una entidad, dos `*` que se emparejan).
     Las etiquetas de HTML **no** se escapan, y la barra que Qt le pone a cada `<` se quita
-    (`unescapeTags`): con ella dejarían de ser HTML para los demás programas.
+    (`unescapeTags`): con ella dejarían de ser HTML para los demás programas. `&lt;br&gt;` se carga
+    como `\<br>`, que sí es texto.
   - `mdcodespan`: el código en línea entero va en una tabla aparte, con tantos acentos graves como
     haga falta. Qt no lo ve.
   - `mdwrap`: Qt parte a 80 columnas también donde no hay un espacio, y al partir una palabra larga
@@ -298,7 +299,18 @@ añadir lógica nueva: hay un `tst_*` por módulo.
     lo sabe escribir. Fuera de ellas se queda como estaba.
   - `mdlistprefix`: la sangría de las listas se escribe de nuevo a partir de lo que hay en el
     documento. Qt la calcula mal si una lista de viñetas y una numerada están una dentro de otra.
-  - `mdfence` es el único reconocedor de vallas línea a línea (con citas y anchuras).
+  - `mdfence` es el único reconocedor de vallas línea a línea (con citas y anchuras). Qué líneas son de
+    código sangrado lo dice `indentedCode`, y a `Tracker::feed` hay que pasárselo: una valla o un `>`
+    ahí dentro no lo son.
+  - `signs.h` (`mdsigns`): al cargar, un signo que Qt no debe interpretar viaja como una letra detrás de
+    una marca, y las **señales** (mismos dos caracteres) anotan lo que Qt olvida. Se buscan con
+    `mdsigns::find`: `QTextDocument::find` no distingue mayúsculas y confunde unas con otras.
+  - `mdhtml` (`rawhtml`): un bloque de HTML es un solo párrafo con `BlockProperty` y se guarda tal cual,
+    como las etiquetas de un texto. Lo que se tenga que escribir sin que Qt lo toque se cambia por
+    `mdhtml::placeholder`: así van también el código sangrado y las imágenes con enlace.
+  - Lo que sigue al lenguaje de una valla va en `mdcodeblock::InfoProperty`, y que un elemento de lista
+    lleve delante una línea en blanco, en `mdlistprefix::LooseProperty`.
+  - `tst_realdocuments` tiene, en pequeño, lo que cambiaba al guardar 102 documentos públicos.
 - **Deshacer.** Cargar y volver de la vista de código vacían el historial: Qt apunta la carga como
   una edición, y deshacerla dejaba el documento en blanco. Las órdenes que reescriben el documento
   entero (mover una sección, limpiar el Markdown) van por `EditorStack::replaceBody`, que es un solo
@@ -402,7 +414,7 @@ añadir lógica nueva: hay un `tst_*` por módulo.
   - Guardar con la extensión de otro formato reabre el archivo como lo que ahora es
     (`FileController::writeToFile`). La exportación parte de
     `ExportController::sourceDocument()`, no de `m_editor->document()`.
-- **Front matter.** Si el archivo empieza por `---…---`/`+++…+++`, `DocumentIo` lo
+- **Front matter.** Si el archivo empieza por `---…---` (o `---…...`)/`+++…+++`, `DocumentIo` lo
   separa antes de `setMarkdown` (para que no se tome por una regla horizontal), lo
   conserva verbatim y lo reescribe al guardar. No se renderiza ni se edita. Se
   expone con `frontMatter()`; la exportación lee de ahí el idioma (`lang`/`language`)
@@ -1118,8 +1130,8 @@ una pérdida real de contenido, toda ella cubierta por `tst_docx` y `tst_pandoci
   cuando la imagen lleva tamaño (GFM no lo expresa) y rellena el texto alternativo
   vacío. Ambas cosas las arregla `mdrender::imageMarkdown`, que es donde vive esa
   regla porque **también** la necesita *Insertar → Imagen*: `setMarkdown` **descarta**
-  `![](ruta)` sin insertar nada —ni la imagen ni un hueco—, así que un rótulo vacío
-  hace desaparecer la imagen al reabrir el documento.
+  `![](ruta)` sin insertar nada —ni la imagen ni un hueco—. Al abrir lo evita ya `mdlink::protect`,
+  pero un rótulo sigue haciendo falta para quien no ve la imagen.
 - **`htmlTablesToMarkdown`**: Pandoc cae a HTML crudo cuando GFM no expresa la
   tabla (celdas combinadas, celdas con varios párrafos, tablas anidadas), y con
   `MarkdownNoHTML` eso se vería como texto literal. Se convierte a tabla de tuberías

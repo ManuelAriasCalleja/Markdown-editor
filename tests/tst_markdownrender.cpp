@@ -162,8 +162,8 @@ void TestMarkdownRender::imageWithAltSurvivesSetMarkdown()
     };
 
     QCOMPARE(imageCount(mdrender::imageMarkdown(png)), 1);
-    // El contraejemplo: sin rótulo, Qt no inserta nada (por eso existe la función).
-    QCOMPARE(imageCount(QStringLiteral("![](%1)").arg(png)), 0);
+    // Sin rótulo, Qt no insertaría nada: `protect` le pone una señal.
+    QCOMPARE(imageCount(QStringLiteral("![](%1)").arg(png)), 1);
 }
 
 QTEST_MAIN(TestMarkdownRender)

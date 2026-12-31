@@ -239,11 +239,12 @@ QString protectItemCode(const QString &markdown)
     const QStringList lines = markdown.split(QLatin1Char('\n'));
     QStringList out;
     out.reserve(lines.size());
+    const QList<bool> codeLines = mdfence::indentedCode(lines);
     mdfence::Tracker tracker;
     bool changed = false;
     for (qsizetype i = 0; i < lines.size(); ++i) {
         const QString &line = lines.at(i);
-        const mdfence::Tracker::Line kind = tracker.feed(line);
+        const mdfence::Tracker::Line kind = tracker.feed(line, codeLines.at(i));
         const QRegularExpressionMatch code = indentedRe.match(line);
         const bool indented = kind == mdfence::Tracker::Line::Text && code.hasMatch()
                               && !ruleRe.match(line).hasMatch() && isItem(lines, i);
@@ -283,12 +284,16 @@ QString joinBlankLines(const QString &markdown)
     const QStringList lines = markdown.split(QLatin1Char('\n'));
     QStringList out;
     out.reserve(lines.size());
+    const QList<bool> codeLines = mdfence::indentedCode(lines);
+    qsizetype index = -1;
     mdfence::Tracker tracker;
     QList<qsizetype> items;  // dónde empieza el contenido de cada elemento abierto
     int quotes = 0;
     qsizetype blanks = 0;  // cuántas en blanco van seguidas
+    bool afterCode = false;
     for (const QString &line : lines) {
-        const mdfence::Tracker::Line kind = tracker.feed(line);
+        ++index;
+        const mdfence::Tracker::Line kind = tracker.feed(line, codeLines.at(index));
         const qsizetype prefix = mdfence::quotePrefixLen(line);
         const QStringView body = QStringView{line}.mid(prefix);
         if (kind == mdfence::Tracker::Line::Code || kind == mdfence::Tracker::Line::Closes) {
@@ -311,10 +316,12 @@ QString joinBlankLines(const QString &markdown)
         while (!items.isEmpty() && indent < items.last())
             items.removeLast();
         const qsizetype content = items.isEmpty() ? 0 : items.last();
-        const bool code = indent - content > 3;  // sangrado: las líneas en blanco son suyas
-        if (!items.isEmpty() && !code)
+        const bool code = indent - content > 3;
+        // Entre dos líneas de código sangrado, las líneas en blanco son suyas.
+        if (!items.isEmpty() && !(code && afterCode))
             for (; blanks > 1; --blanks)
                 out.removeLast();
+        afterCode = code;
         blanks = 0;
         const QRegularExpressionMatch m = markerRe.matchView(body);
         if (!code && m.hasMatch()) {

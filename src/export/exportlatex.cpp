@@ -598,7 +598,7 @@ QString toLatex(const QTextDocument *doc, const Language &language, const QStrin
             if (inCode && mdcodeblock::startsNextFence(block))
                 closeCode();
             if (!inCode) { body += QStringLiteral("\\begin{alltt}\n"); inCode = true; }
-            body += codeBlockSanitize(block.text(), issues) + QLatin1Char('\n');
+            body += codeBlockSanitize(block.text().replace(QLatin1Char('\t'), QLatin1String("    ")), issues) + QLatin1Char('\n');
             continue;
         }
         closeCode();

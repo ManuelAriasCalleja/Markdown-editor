@@ -26,6 +26,7 @@ private slots:
     void loadFromStringNotModifiedWhenAsModifiedFalse();
     void loadEmitsDocumentLoaded();
     void frontMatterIsPreserved();
+    void frontMatterClosedByDots();
     void noFrontMatterWhenNotAtStart();
 
 private:
@@ -202,6 +203,15 @@ void TestDocumentIo::frontMatterIsPreserved()
     QVERIFY(written.startsWith(
         QStringLiteral("---\ntitle: Mi nota\ntags: [a, b]\n---\n")));
     QVERIFY(written.contains(QStringLiteral("Cuerpo del documento")));
+}
+
+void TestDocumentIo::frontMatterClosedByDots()
+{
+    QTextEdit editor;
+    DocumentIo io(&editor);
+    io.loadFromString(QStringLiteral("---\ntitle: a\n...\n\nb\n\n---\n\nc\n"));
+    QCOMPARE(io.frontMatter(), QStringLiteral("---\ntitle: a\n...\n"));
+    QVERIFY(editor.toPlainText().contains(QLatin1Char('b')));
 }
 
 void TestDocumentIo::noFrontMatterWhenNotAtStart()

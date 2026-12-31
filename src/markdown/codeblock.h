@@ -6,6 +6,7 @@
 ///        (etiqueta de lenguaje, botón copiar, exportar…) y distinguirlo del siguiente.
 
 #include <QString>
+#include <QStringList>
 #include <QTextFormat>
 
 class QTextBlock;
@@ -17,6 +18,9 @@ namespace mdcodeblock {
 /// las líneas de dos bloques seguidos, y sin esto se fundían en uno al guardar. Es un número
 /// y no una marca de «aquí empieza» porque Intro copia el formato a la línea nueva.
 constexpr int FenceIdProperty = QTextFormat::UserProperty + 50;
+
+/// \brief Lo que lleva la valla además del lenguaje, con él delante (`python hl_lines="2"`).
+constexpr int InfoProperty = QTextFormat::UserProperty + 73;
 
 /// \brief Un número que no lleva todavía ningún bloque de código.
 int nextFenceId();
@@ -40,6 +44,10 @@ void numberFences(QTextDocument *doc);
 /// ` ```` ` con ` ``` ` dentro, se cerraba a la mitad) y dónde acaba el código (si antes hay
 /// un bloque sangrado, añade una línea en blanco a todos los vallados, otra en cada guardado).
 void markFences(QTextDocument *clone);
+
+/// \brief En la copia: Qt parte a 80 columnas las líneas del código sangrado. Se las cambia por
+/// marcas (ver `mdhtml::placeholder`).
+void replaceIndented(QTextDocument *clone, QStringList &pieces);
 
 /// \brief Corrige las vallas en el Markdown ya escrito. Antes que nada más, para que lo que
 /// venga detrás distinga bien qué es código.

@@ -62,6 +62,7 @@ QList<Paragraph> paragraphs(const QString &markdown)
     QList<Paragraph> out;
     const QStringList lines = markdown.split(QLatin1Char('\n'));
     const QList<int> columns = mdtablescan::columns(lines);
+    const QList<bool> code = mdfence::indentedCode(lines);
     mdfence::Tracker tracker;
     bool open = false;
     qsizetype start = 0;
@@ -69,7 +70,7 @@ QList<Paragraph> paragraphs(const QString &markdown)
         const QString &line = lines.at(i);
         const qsizetype end = start + line.size();
         const bool row = columns.at(i) > 0;
-        const bool text = tracker.feed(line) == mdfence::Tracker::Line::Text
+        const bool text = tracker.feed(line, code.at(i)) == mdfence::Tracker::Line::Text && !code.at(i)
                           && !QStringView{line}.mid(mdfence::quotePrefixLen(line)).trimmed().isEmpty();
         if (text && open && !row)
             out.last().end = end;

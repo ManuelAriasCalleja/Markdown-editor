@@ -5,6 +5,7 @@
 /// \brief Destinos de enlaces e imágenes, y el texto alternativo de estas.
 
 #include <QString>
+#include <QStringList>
 
 class QTextDocument;
 
@@ -27,6 +28,10 @@ void escapeTargets(QTextDocument *clone);
 /// cambia el formato, y uno con código dentro se guardaba partido en tres. Después de cambiar por
 /// marcas el énfasis y el código, que van en el formato.
 void unifyFormats(QTextDocument *clone);
+
+/// \brief Al guardar: Qt escribe la imagen y se olvida del enlace en el que está. Las cambia por
+/// texto, ya dentro del enlace (ver `mdhtml::placeholder`). Va después de `escapeTargets`.
+void replaceLinkedImages(QTextDocument *clone, QStringList &pieces);
 
 /// \brief El destino del enlace del fuente que toca `position`; vacío si no hay ninguno.
 QString targetAt(const QString &markdown, qsizetype position);

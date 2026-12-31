@@ -12,40 +12,19 @@
 #include <QTextFragment>
 
 #include "codespanfix.h"
-#include "sentinels.h"
+#include "emphasis.h"
+#include "rawhtml.h"
+#include "signs.h"
 
 namespace mdlink {
 
 namespace {
 
-// Al abrir, el signo que otro tomaría por suyo (`$`, `~`) o que partiría el texto alternativo viaja
-// como una letra que va detrás de esta marca. Al guardar es otra cosa (mdoutline).
-constexpr QChar kSign = mdsentinel::kOutlineMark;
-constexpr ushort kShift = 0x100;
+using mdsigns::kSign;
 
 bool isAsciiPunct(QChar c)
 {
     return c.unicode() > 0x20 && c.unicode() < 0x7F && !c.isLetterOrNumber();
-}
-
-void appendSign(QString &out, QChar c)
-{
-    out += kSign;
-    out += QChar(ushort(c.unicode() + kShift));
-}
-
-QString withSigns(const QString &text)
-{
-    if (!text.contains(kSign))
-        return text;
-    QString out;
-    for (qsizetype i = 0; i < text.size(); ++i) {
-        if (text.at(i) == kSign && i + 1 < text.size())
-            out += QChar(ushort(text.at(++i).unicode() - kShift));
-        else
-            out += text.at(i);
-    }
-    return out;
 }
 
 QString protectAlt(const QString &alt)
@@ -61,7 +40,7 @@ QString protectAlt(const QString &alt)
         if (escaped)
             c = text.at(++i);
         if (escaped || QStringLiteral("*_~`&<$^:").contains(c))
-            appendSign(out, c);
+            mdsigns::append(out, c);
         else
             out += c;
     }
@@ -75,7 +54,7 @@ QString protectTarget(const QString &target)
     QString out;
     for (const QChar c : target) {
         if (QStringLiteral("$^~*_").contains(c))
-            appendSign(out, c);
+            mdsigns::append(out, c);
         else
             out += c;
     }
@@ -107,6 +86,101 @@ QString writable(const QString &target)
     escaped.replace(QLatin1Char('>'), QStringLiteral("%3E"));
     escaped.replace(QLatin1Char('\n'), QStringLiteral("%0A"));
     return QLatin1Char('<') + escaped + QLatin1Char('>');
+}
+
+// Un enlace siempre está subrayado, así que el `_` que lo rodea no se le nota.
+QString protectUnderlined(const QString &markdown)
+{
+    static const QRegularExpression re(QStringLiteral("(?<=(?<!\\S)_)(?=\\[(?!\\^))"));
+    // Y dentro del texto del enlace tampoco: `[_a_ b](x)`.
+    static const QRegularExpression linkRe(QStringLiteral("(?<!\\\\)\\[([^\\[\\]\\n]*_[^\\[\\]\\n]*)\\](?=[(\\[])"));
+    static const QRegularExpression insideRe(
+        QStringLiteral("(?<![\\\\\\w])_((?=[^\\s_])[^_]*(?<=[^\\s_\\\\]))_(?!\\w)"));
+    if (!markdown.contains(QLatin1Char('_')))
+        return markdown;
+    QString out;
+    qsizetype last = 0;
+    const auto texts = mdcodespan::outsideCode(markdown);
+    for (const mdcodespan::Range &text : texts) {
+        QRegularExpressionMatchIterator it =
+            re.globalMatch(markdown.mid(text.start, text.end - text.start));
+        QList<QPair<qsizetype, QString>> marks;
+        while (it.hasNext())
+            marks << qMakePair(text.start + it.next().capturedStart(), mdsigns::kUnderlined);
+        it = linkRe.globalMatch(markdown.mid(text.start, text.end - text.start));
+        while (it.hasNext()) {
+            const QRegularExpressionMatch link = it.next();
+            QRegularExpressionMatchIterator parts = insideRe.globalMatch(link.captured(1));
+            while (parts.hasNext()) {
+                const QRegularExpressionMatch part = parts.next();
+                const qsizetype base = text.start + link.capturedStart(1);
+                marks << qMakePair(base + part.capturedStart(1), mdsigns::kUnderlineStart)
+                      << qMakePair(base + part.capturedEnd(1), mdsigns::kUnderlineEnd);
+            }
+        }
+        std::stable_sort(marks.begin(), marks.end(),
+                         [](const auto &a, const auto &b) { return a.first < b.first; });
+        for (const auto &mark : std::as_const(marks)) {
+            out += QStringView{markdown}.mid(last, mark.first - last);
+            out += mark.second;
+            last = mark.first;
+        }
+    }
+    out += QStringView{markdown}.mid(last);
+    return out;
+}
+
+// Pasa lo que dicen las señales a la imagen o al enlace que tienen detrás.
+void renderSignals(QTextDocument *doc)
+{
+    const auto formatAt = [doc](int position) {
+        QTextCursor c(doc);
+        c.setPosition(position + 1);  // el formato es el del carácter de antes
+        return c.charFormat();
+    };
+    const auto each = [doc](const QString &mark, auto visit) {
+        for (QTextCursor c = mdsigns::find(doc, mark); !c.isNull(); c = mdsigns::find(doc, mark, c)) {
+            const QTextCharFormat format = c.charFormat();
+            c.removeSelectedText();
+            if (!c.atBlockEnd())
+                visit(c, format);
+        }
+    };
+    each(mdsigns::kLinkedImage, [&](QTextCursor c, const QTextCharFormat &format) {
+        QTextCharFormat image = formatAt(c.position());
+        if (!format.isAnchor() || !image.isImageFormat())
+            return;
+        image.setAnchor(true);
+        image.setAnchorHref(format.anchorHref());
+        if (!format.toolTip().isEmpty())
+            image.setToolTip(format.toolTip());
+        c.movePosition(QTextCursor::NextCharacter, QTextCursor::KeepAnchor);
+        c.setCharFormat(image);
+    });
+    for (QTextCursor c = mdsigns::find(doc, mdsigns::kUnderlineStart); !c.isNull();
+         c = mdsigns::find(doc, mdsigns::kUnderlineStart, c)) {
+        const bool link = c.charFormat().isAnchor();
+        c.removeSelectedText();
+        QTextCursor end = mdsigns::find(doc, mdsigns::kUnderlineEnd, c);
+        if (end.isNull() || end.block() != c.block())
+            continue;
+        end.removeSelectedText();
+        if (link && end.position() > c.position())
+            mdemphasis::addUnderline(doc, c.position(), end.position());
+    }
+    each(mdsigns::kUnderlined, [&](const QTextCursor &c, const QTextCharFormat &format) {
+        const QTextCharFormat link = formatAt(c.position());
+        if (!format.fontUnderline() || format.isAnchor() || !link.isAnchor())
+            return;
+        for (auto it = c.block().begin(); !it.atEnd(); ++it) {
+            const QTextFragment f = it.fragment();
+            if (f.position() + f.length() <= c.position() || !f.charFormat().isAnchor()
+                || f.charFormat().anchorHref() != link.anchorHref())
+                continue;
+            mdemphasis::addUnderline(doc, f.position(), f.position() + f.length());
+            break;
+        }
+    });
 }
 
 struct Change {
@@ -149,17 +223,28 @@ QString protect(const QString &markdown)
             continue;  // en un bloque de código o en código en línea
         const int group = m.lastCapturedIndex();
         out += QStringView{markdown}.mid(last, m.capturedStart(group) - last);
-        out += group == 1 ? protectAlt(m.captured(1)) : protectTarget(m.captured(group));
+        if (group == 1) {
+            // Con un corchete abierto delante, la imagen está en un enlace, y Qt lo olvidaría.
+            const QStringView before =
+                QStringView{markdown}.mid(texts.at(next).start, m.capturedStart() - texts.at(next).start);
+            if (before.count(QLatin1Char('[')) > before.count(QLatin1Char(']')))
+                out.insert(out.size() - 2, mdsigns::kLinkedImage);
+            const QString alt = protectAlt(m.captured(1));
+            out += alt.isEmpty() ? mdsigns::kNoAltText : alt;
+        } else {
+            out += protectTarget(m.captured(group));
+        }
         last = m.capturedEnd(group);
     }
     out += QStringView{markdown}.mid(last);
-    return out;
+    return protectUnderlined(out);
 }
 
 void render(QTextDocument *doc)
 {
     if (!doc)
         return;
+    renderSignals(doc);
     QList<Change> changes;
     for (QTextBlock b = doc->begin(); b.isValid(); b = b.next()) {
         for (auto it = b.begin(); !it.atEnd(); ++it) {
@@ -170,7 +255,7 @@ void render(QTextDocument *doc)
                                   QTextFormat::ImageTitle, QTextFormat::AnchorHref}) {
                 const QString value = before.stringProperty(key);
                 if (value.contains(kSign))
-                    format.setProperty(key, withSigns(value));
+                    format.setProperty(key, mdsigns::decoded(value));
             }
             if (format != before)
                 changes << Change{fragment.position(), fragment.position() + fragment.length(),
@@ -180,10 +265,17 @@ void render(QTextDocument *doc)
     apply(doc, changes);
     // El texto de una dirección entre `<>`, y lo que al final no era una imagen ni un enlace.
     for (QTextCursor c = doc->find(QString(kSign)); !c.isNull(); c = doc->find(QString(kSign), c)) {
+        // Los seguidos, de una vez: una etiqueta lleva muchos.
+        const QString text = c.block().text();
         const int start = c.selectionStart();
+        const int base = c.block().position();
+        int end = start;
+        while (end - base + 1 < text.size() && text.at(end - base) == kSign)
+            end += 2;
         c.setPosition(start);
-        c.setPosition(start + 2, QTextCursor::KeepAnchor);
-        c.insertText(withSigns(c.selectedText()), c.charFormat());
+        c.setPosition(qMax(end, start + 1), QTextCursor::KeepAnchor);
+        const QTextCharFormat format = c.charFormat();
+        c.insertText(mdsigns::decoded(text.mid(start - base, end - start)), format);
     }
 }
 
@@ -218,6 +310,47 @@ void escapeTargets(QTextDocument *clone)
         }
     }
     apply(clone, changes);
+}
+
+void replaceLinkedImages(QTextDocument *clone, QStringList &pieces)
+{
+    if (!clone)
+        return;
+    QList<Change> images;
+    for (QTextBlock b = clone->begin(); b.isValid(); b = b.next())
+        for (auto it = b.begin(); !it.atEnd(); ++it) {
+            const QTextFragment f = it.fragment();
+            const QTextCharFormat format = f.charFormat();
+            // Sin texto alternativo, Qt escribe «image».
+            if (format.isImageFormat()
+                && ((format.isAnchor() && !format.anchorHref().isEmpty())
+                    || format.stringProperty(QTextFormat::ImageAltText).isEmpty()))
+                for (int i = 0; i < f.length(); ++i)
+                    images << Change{f.position() + i, f.position() + i + 1, format};
+        }
+    QTextCursor c(clone);
+    for (qsizetype i = images.size() - 1; i >= 0; --i) {
+        const QTextCharFormat &image = images.at(i).format;
+        QString text = QStringLiteral("![") + image.stringProperty(QTextFormat::ImageAltText)
+                       + QStringLiteral("](") + image.stringProperty(QTextFormat::ImageName);
+        QString title = image.stringProperty(QTextFormat::ImageTitle);
+        if (!title.isEmpty())
+            text += QStringLiteral(" \"") + title.replace(QLatin1Char('"'), QLatin1String("\\\""))
+                    + QLatin1Char('"');
+        QTextCharFormat link;
+        if (!image.anchorHref().isEmpty()) {
+            link.setAnchor(true);
+            link.setAnchorHref(image.anchorHref());
+        }
+        if (!image.toolTip().isEmpty())
+            link.setToolTip(image.toolTip());
+        c.setPosition(images.at(i).start);
+        c.setPosition(images.at(i).end, QTextCursor::KeepAnchor);
+        if (c.currentTable())
+            text.replace(QLatin1Char('|'), QLatin1String("\\|"));
+        c.insertText(mdhtml::placeholder(pieces.size()), link);
+        pieces << text + QLatin1Char(')');
+    }
 }
 
 void unifyFormats(QTextDocument *clone)

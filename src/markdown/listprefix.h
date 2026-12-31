@@ -7,6 +7,7 @@
 #include <QList>
 #include <QString>
 #include <QStringList>
+#include <QTextFormat>
 
 class QTextDocument;
 
@@ -60,6 +61,18 @@ private:
     QList<Level> m_levels;  // del 0, que es fuera de la lista
     qsizetype m_nextFence = 0;
 };
+
+/// \brief El elemento va detrás de una línea en blanco. Qt no lo distingue, y escribía juntos los de
+/// una lista que tiene los elementos separados.
+constexpr int LooseProperty = QTextFormat::UserProperty + 74;
+
+/// Al cargar: señala esos elementos, y luego lo anota en su bloque.
+QString protectLoose(const QString &markdown);
+void renderLoose(QTextDocument *doc);
+
+/// Al guardar: una marca en cada uno, que luego pone la línea en blanco.
+void markLoose(QTextDocument *clone);
+QString restoreLoose(const QString &markdown);
 
 }  // namespace mdlistprefix
 

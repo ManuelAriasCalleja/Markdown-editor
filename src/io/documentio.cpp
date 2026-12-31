@@ -28,10 +28,13 @@ namespace {
 // (delimitadores incluidos) y deja en `content` solo el cuerpo. Si no hay front
 // matter, devuelve "" y no toca `content`. Así setMarkdown() no lo malinterpreta
 // como una regla horizontal y los metadatos se conservan tal cual.
+// En YAML también lo cierran tres puntos: sin contarlos, se tomaba por metadatos todo lo que
+// hubiera hasta la siguiente raya del documento, que no llegaba a verse.
 QString takeFrontMatter(QString &content)
 {
     static const QRegularExpression re(
-        QStringLiteral("\\A(---|\\+\\+\\+)[ \\t]*\\r?\\n.*?\\r?\\n\\1[ \\t]*\\r?(\\n|\\z)"),
+        QStringLiteral("\\A(?:---[ \\t]*\\r?\\n.*?\\r?\\n(?:---|\\.\\.\\.)|\\+\\+\\+[ \\t]*\\r?\\n.*?\\r?\\n\\+\\+\\+)"
+                       "[ \\t]*\\r?(?:\\n|\\z)"),
         QRegularExpression::DotMatchesEverythingOption);
     const QRegularExpressionMatch m = re.match(content);
     if (!m.hasMatch())
