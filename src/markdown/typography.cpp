@@ -9,6 +9,7 @@
 #include <QTextTable>
 
 #include "codeblock.h"
+#include "tableedit.h"
 
 namespace mdtypography {
 namespace {
@@ -105,7 +106,16 @@ void apply(QTextDocument *doc)
 
     for (QTextBlock b = doc->begin(); b.isValid(); b = b.next()) {
         // Las tablas se dejan intactas (los márgenes hincharían las celdas).
-        if (inTable(b))
+        if (inTable(b)) {
+            // El fondo de una tabla citada va en la tabla entera.
+            QTextTable *table = QTextCursor(b).currentTable();
+            if (b.position() == table->firstPosition()
+                && b.blockFormat().intProperty(QTextFormat::BlockQuoteLevel) > 0
+                && mdtable::background(table).style() == Qt::NoBrush)
+                mdtable::setBackground(table, quoteBackground());
+            continue;
+        }
+        if (mdtable::isTableFiller(b) && b.blockFormat().hasProperty(QTextFormat::BlockQuoteLevel))
             continue;
 
         const QTextBlockFormat bf = b.blockFormat();

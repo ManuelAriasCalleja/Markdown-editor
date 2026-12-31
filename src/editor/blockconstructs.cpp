@@ -9,6 +9,7 @@
 #include <QTextCursor>
 #include <QTextDocument>
 #include <QTextEdit>
+#include <QTextTable>
 
 #include "codeblock.h"
 #include "markdownrender.h"
@@ -88,7 +89,13 @@ void BlockConstruct::toggle(QTextEdit *editor) const
     const bool removing = contains(cursor.blockFormat());
 
     // Al quitar, abarca todo el constructo; al poner, los bloques seleccionados.
+    const QTextCursor before = cursor;
     expandSelection(cursor, removing ? this : nullptr);
+    if (toggleInPlace(cursor, removing)) {
+        editor->setTextCursor(before);
+        editor->setFocus();
+        return;
+    }
     editor->setTextCursor(cursor);
 
     const QTextDocumentFragment fragment = buildReplacement(cursor, removing);
@@ -161,6 +168,42 @@ QTextDocumentFragment renderedFragment(const QString &markdown)
 bool Blockquote::contains(const QTextBlockFormat &bf) const
 {
     return bf.intProperty(QTextFormat::BlockQuoteLevel) > 0;
+}
+
+bool Blockquote::toggleInPlace(const QTextCursor &selection, bool removing) const
+{
+    QTextDocument *doc = selection.document();
+    QList<QTextTable *> tables;
+    QList<QTextBlock> blocks;
+    for (QTextBlock b = doc->findBlock(selection.selectionStart());
+         b.isValid() && b.position() <= selection.selectionEnd(); b = b.next()) {
+        QTextTable *table = QTextCursor(b).currentTable();
+        if (!table)
+            blocks << b;
+        else if (!tables.contains(table))
+            tables << table;
+    }
+    if (tables.isEmpty())
+        return false;
+    const int step = removing ? -1 : 1;
+    QTextCursor edit(doc);
+    edit.beginEditBlock();
+    for (const QTextBlock &b : std::as_const(blocks)) {
+        QTextBlockFormat format = b.blockFormat();
+        const int level = qMax(0, format.intProperty(QTextFormat::BlockQuoteLevel) + step);
+        const qreal margin = blockFormat().leftMargin() * level;
+        format.clearProperty(QTextFormat::BlockQuoteLevel);
+        format.clearBackground();
+        if (level > 0)
+            format.setProperty(QTextFormat::BlockQuoteLevel, level);
+        format.setLeftMargin(margin);
+        format.setRightMargin(margin);
+        QTextCursor(b).setBlockFormat(format);
+    }
+    for (QTextTable *table : std::as_const(tables))
+        mdtable::setQuoteLevel(table, qMax(0, mdtable::quoteLevel(table) + step));
+    edit.endEditBlock();
+    return true;
 }
 
 QTextDocumentFragment Blockquote::buildReplacement(const QTextCursor &selection,

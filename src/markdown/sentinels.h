@@ -56,6 +56,12 @@ constexpr QChar kFenceEnd(0xFDEE);    ///< última línea del código
 // Final de una celda de tabla (mdtable). Dentro de una celda no hay bloques de código.
 constexpr QChar kCellEnd = kFenceEnd;
 
+// Lo que Qt no lee de una tabla. Al cargar, en las celdas de la cabecera: delante de la primera,
+// el nivel de cita más uno (con `kItemFiller`; uno solo es una celda vacía), y detrás de cada una,
+// uno si va centrada y dos si va a la derecha. Al guardar, el nivel de cita delante de cada fila.
+constexpr QChar kCellAlignment(0xFFFF);          // al guardar es `kWordGap`
+constexpr QChar kQuotedRow = kFootnoteColon;     // aquella solo existe al cargar
+
 // Separación entre bloques (mdseparator).
 constexpr QChar kBlockSeparator(0xFDE6);  ///< párrafo de relleno entre dos bloques
 constexpr QChar kItemFiller(0xFDE7);      ///< elemento de lista que empieza por código, o celda vacía

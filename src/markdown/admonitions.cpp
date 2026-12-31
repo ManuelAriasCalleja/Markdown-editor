@@ -8,8 +8,10 @@
 #include <QTextBlock>
 #include <QTextCursor>
 #include <QTextDocument>
+#include <QTextTable>
 
 #include "literalescapes.h"
+#include "tableedit.h"
 
 namespace {
 
@@ -121,6 +123,13 @@ void mdadmonition::renderAdmonitionsInDocument(QTextDocument *doc)
             }
 
             QTextCursor bc(cur);
+            if (QTextTable *table = bc.currentTable()) {  // el fondo, en la tabla entera
+                if (cur.position() == table->firstPosition())
+                    mdtable::setBackground(table, tint);
+                continue;
+            }
+            if (mdtable::isTableFiller(cur))
+                continue;
             QTextBlockFormat bf;
             bf.setBackground(tint);
             bc.mergeBlockFormat(bf);  // solo añade el fondo; conserva la cita

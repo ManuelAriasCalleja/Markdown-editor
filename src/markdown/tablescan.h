@@ -24,7 +24,9 @@ int cellCount(QStringView row);
 /// \brief Carga: pone una marca en cada celda vacía, también en las que le faltan a una fila
 /// corta. Qt toma una celda sin texto por la continuación de la anterior y las combina: al guardar
 /// y reabrir, los datos cambiaban de columna. La quita `mdseparator::clearItemFillers`.
-QString fillEmptyCells(const QString &markdown);
+/// En la cabecera anota además lo que Qt no lee: la cita en la que está la tabla y, si no tiene
+/// más filas, la alineación. Lo recoge `mdtable::applyMarks`.
+QString protect(const QString &markdown);
 
 }  // namespace mdtablescan
 

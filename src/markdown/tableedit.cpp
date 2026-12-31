@@ -10,6 +10,7 @@
 #include "codespanfix.h"
 #include "diagramdoc.h"
 #include "emphasis.h"
+#include "fencescan.h"
 #include "htmlanchors.h"
 #include "linewrap.h"
 #include "linktargets.h"
@@ -21,6 +22,7 @@
 #include "sentinels.h"
 #include "supsub.h"
 
+#include <QBrush>
 #include <QHash>
 #include <QRegularExpression>
 #include <QStringList>
@@ -272,6 +274,187 @@ static QString separatorBelow(QStringView row, int columns)
     return line + QLatin1Char('|') + QStringLiteral("---|").repeated(columns);
 }
 
+int quoteLevel(const QTextTable *table)
+{
+    int level = 0;
+    if (!table)
+        return level;
+    for (int row = 0; row < table->rows(); ++row)  // en una fila nueva pueden no llevarlo
+        for (int col = 0; col < table->columns(); ++col)
+            level = qMax(level, table->cellAt(row, col).firstCursorPosition().blockFormat()
+                                    .intProperty(QTextFormat::BlockQuoteLevel));
+    return level;
+}
+
+static void setBlockQuote(const QTextBlock &block, int level)
+{
+    QTextBlockFormat format = block.blockFormat();
+    if (level > 0)
+        format.setProperty(QTextFormat::BlockQuoteLevel, level);
+    else
+        format.clearProperty(QTextFormat::BlockQuoteLevel);
+    QTextCursor(block).setBlockFormat(format);
+}
+
+bool isTableFiller(const QTextBlock &block)
+{
+    return block.isValid() && block.text().isEmpty() && !block.textList()
+           && !QTextCursor(block).currentTable() && block.previous().isValid()
+           && QTextCursor(block.previous()).currentTable();
+}
+
+void setBackground(QTextTable *table, const QBrush &brush)
+{
+    for (int row = 0; table && row < table->rows(); ++row)
+        for (int col = 0; col < table->columns(); ++col) {
+            QTextTableCell cell = table->cellAt(row, col);
+            QTextCharFormat format = cell.format();
+            if (brush.style() == Qt::NoBrush)
+                format.clearBackground();
+            else
+                format.setBackground(brush);
+            cell.setFormat(format);
+        }
+}
+
+QBrush background(const QTextTable *table)
+{
+    return table ? table->cellAt(0, 0).format().background() : QBrush();
+}
+
+void setQuoteLevel(QTextTable *table, int level)
+{
+    if (!table)
+        return;
+    constexpr qreal kQuoteMargin = 40;  // el que da Qt a cada nivel
+    for (int row = 0; row < table->rows(); ++row)
+        for (int col = 0; col < table->columns(); ++col) {
+            const QTextTableCell cell = table->cellAt(row, col);
+            for (auto it = cell.begin(); !it.atEnd(); ++it)
+                setBlockQuote(it.currentBlock(), level);
+        }
+    // El párrafo de detrás es de la misma cita: si no, la partiría.
+    const QTextBlock next = table->document()->findBlock(table->lastPosition() + 1);
+    if (isTableFiller(next))
+        setBlockQuote(next, level);
+    QTextTableFormat format = table->format();
+    format.setLeftMargin(kQuoteMargin * level);
+    table->setFormat(format);
+    if (level == 0)
+        setBackground(table, QBrush());
+}
+
+static QList<QTextTable *> tablesOf(const QTextDocument *doc)
+{
+    QList<QTextTable *> tables;
+    for (QTextBlock b = doc->begin(); b.isValid(); b = b.next())
+        if (QTextTable *table = QTextCursor(b).currentTable(); table && !tables.contains(table))
+            tables << table;
+    return tables;
+}
+
+void applyMarks(QTextDocument *doc)
+{
+    if (!doc)
+        return;
+    static const QRegularExpression quoteRe(QStringLiteral("^[\\x{FDE7}]{2,} ?"));
+    static const QRegularExpression alignRe(QStringLiteral(" ?(\\x{FFFF}+)$"));
+    const QList<QTextTable *> tables = tablesOf(doc);
+    for (QTextTable *table : tables) {
+        for (int col = 0; col < table->columns(); ++col) {
+            const QTextBlock block = table->cellAt(0, col).firstCursorPosition().block();
+            const QRegularExpressionMatch align = alignRe.match(block.text());
+            QTextCursor c(block);
+            if (align.hasMatch()) {
+                c.setPosition(block.position() + int(align.capturedStart()));
+                c.movePosition(QTextCursor::EndOfBlock, QTextCursor::KeepAnchor);
+                c.removeSelectedText();
+                QTextBlockFormat format;
+                format.setAlignment(align.capturedLength(1) == 1 ? Qt::AlignHCenter
+                                                                 : Qt::AlignRight);
+                c.mergeBlockFormat(format);
+            }
+            const QRegularExpressionMatch quote =
+                col == 0 ? quoteRe.match(block.text()) : QRegularExpressionMatch();
+            if (!quote.hasMatch())
+                continue;
+            const int level =
+                int(quote.capturedView().count(mdsentinel::kItemFiller)) - 1;
+            c.setPosition(block.position());
+            c.setPosition(block.position() + int(quote.capturedLength()), QTextCursor::KeepAnchor);
+            c.removeSelectedText();
+            setQuoteLevel(table, level);
+        }
+    }
+}
+
+// Las celdas de la copia dejan de llevar el nivel de cita, que Qt escribiría dentro de cada una.
+// Devuelve el de cada tabla.
+static QHash<const QTextTable *, int> takeQuoteLevels(QTextDocument *clone)
+{
+    QHash<const QTextTable *, int> levels;
+    const QList<QTextTable *> tables = tablesOf(clone);
+    for (QTextTable *table : tables) {
+        const int level = quoteLevel(table);
+        if (level == 0)
+            continue;
+        levels.insert(table, level);
+        setQuoteLevel(table, 0);
+    }
+    return levels;
+}
+
+static void markQuotedRows(const QHash<const QTextTable *, int> &levels)
+{
+    for (auto it = levels.cbegin(); it != levels.cend(); ++it)
+        for (int row = 0; row < it.key()->rows(); ++row)
+            it.key()->cellAt(row, 0).firstCursorPosition().insertText(
+                QString(it.value(), mdsentinel::kQuotedRow), QTextCharFormat());
+}
+
+// Pone las `>` a las filas marcadas y a las líneas en blanco que las separan del resto de su cita.
+static QString quoteRows(const QString &markdown)
+{
+    if (!markdown.contains(mdsentinel::kQuotedRow))
+        return markdown;
+    const auto prefix = [](int level) { return QStringLiteral("> ").repeated(level); };
+    const auto levelOf = [](const QString &line) {
+        return int(QStringView{line}.left(mdfence::quotePrefixLen(line)).count(QLatin1Char('>')));
+    };
+    QStringList out;
+    int last = 0;      // nivel de la última línea con texto
+    int blanks = 0;    // líneas en blanco desde entonces
+    int header = 0;    // la siguiente es la separadora de una tabla de este nivel
+    bool table = false;  // la última es de una tabla citada
+    const QStringList lines = markdown.split(QLatin1Char('\n'));
+    for (QString line : lines) {
+        if (line.trimmed().isEmpty()) {
+            ++blanks;
+            out << line;
+            continue;
+        }
+        int level = int(line.count(mdsentinel::kQuotedRow));
+        const bool row = level > 0;
+        if (row)
+            line = prefix(level) + line.remove(mdsentinel::kQuotedRow).trimmed();
+        else if (header > 0 && isSeparatorLine(line))
+            line = prefix(level = header) + line.trimmed();
+        else
+            level = levelOf(line);
+        header = row && !(table && blanks == 0) ? level : 0;
+        const int common = qMin(last, level);
+        if (blanks > 0 && common > 0 && (row || table)) {
+            out.resize(out.size() - blanks);
+            out << prefix(common).trimmed();
+        }
+        out << line;
+        table = row || (table && blanks == 0 && isSeparatorLine(line.mid(mdfence::quotePrefixLen(line))));
+        last = level;
+        blanks = 0;
+    }
+    return out.join(QLatin1Char('\n'));
+}
+
 static void markCellEnds(QTextDocument *clone)
 {
     QList<int> ends;
@@ -325,6 +508,7 @@ QString documentMarkdown(const QTextDocument *doc)
     std::unique_ptr<QTextDocument> clone(doc->clone());
     clone->setUndoRedoEnabled(false);  // nadie va a deshacer en la copia
     mdseparator::restoreFirstItem(doc, clone.get());
+    const QHash<const QTextTable *, int> quoteLevels = takeQuoteLevels(clone.get());
     mdanchor::restoreSource(clone.get());  // desde aquí, las anclas son texto
     // Las imágenes de previsualización de diagramas son presentación: fuera del
     // clon antes de serializar (no aparecen en el Markdown ni cuentan para
@@ -350,6 +534,7 @@ QString documentMarkdown(const QTextDocument *doc)
     mdnestedheading::replaceWithSentinels(clone.get());
     mdlink::unifyFormats(clone.get());
     markCellEnds(clone.get());
+    markQuotedRows(quoteLevels);
     const mdlistprefix::Blocks lists = mdlistprefix::insert(clone.get());
     const QString hardSpaces = mdwrap::insert(clone.get());
 
@@ -359,7 +544,7 @@ QString documentMarkdown(const QTextDocument *doc)
     md = mdwrap::remove(md, hardSpaces, lists);
     md = mdseparator::remove(md);
     md = mdnestedheading::restoreFromSentinels(md);
-    md = injectAlignments(md, columnAlignments(clone.get()));
+    md = quoteRows(injectAlignments(md, columnAlignments(clone.get())));
     md = mdmath::restoreMathFromSentinels(md, table);
     md = mdsupsub::restoreFromSentinels(md);
     md = mdemphasis::restoreFromSentinels(md);

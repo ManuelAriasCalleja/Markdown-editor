@@ -4,6 +4,7 @@
 #include <QTextEdit>
 #include <QTextTable>
 
+#include "blockconstructs.h"
 #include "markdownrender.h"
 #include "mathblocks.h"
 #include "tableedit.h"
@@ -21,6 +22,10 @@ private slots:
     void cells();
     void headerOnlyTables_data();
     void headerOnlyTables();
+    void quotedTables_data();
+    void quotedTables();
+    void quoteButton_data();
+    void quoteButton();
     void emptyCellsStayInPlace_data();
     void emptyCellsStayInPlace();
     void formulasStayInTheirCell_data();
@@ -63,6 +68,8 @@ void TestTableScan::headerOnlyTables_data()
     QTest::addColumn<QString>("md");
     QTest::newRow("sola") << "|a|b|\n|---|---|";
     QTest::newRow("celdas vacías") << "|a|||\n|---|---|---|";
+    QTest::newRow("alineada") << "|a.|b|c|\n|:-:|--:|---|";
+    QTest::newRow("alineada y citada") << "> |a|b|\n> |:-:|--:|";
     QTest::newRow("entre párrafos") << "uno\n\n|a|b|\n|---|---|\n\ndos";
     QTest::newRow("con otra detrás") << "|a|b|\n|---|---|\n\nx\n\n|c|d|\n|---|:-:|\n|1|2|";
 }
@@ -77,6 +84,78 @@ void TestTableScan::headerOnlyTables()
         QCOMPARE(mdtable::documentMarkdown(edit.document())
                      .replace(QLatin1String("\n\n\n"), QLatin1String("\n\n")).trimmed(), md);
     }
+}
+
+void TestTableScan::quotedTables_data()
+{
+    QTest::addColumn<QString>("md");
+    const QString table = QStringLiteral("> |a|b|\n> |---|:-:|\n> |1|2|");
+    QTest::newRow("sola") << table;
+    QTest::newRow("dentro de una cita") << "> x\n>\n" + table + "\n>\n> y";
+    QTest::newRow("en una admonición") << "> [!NOTE]\n>\n> x\n>\n" + table + "\n>\n> y\n\nz";
+    QTest::newRow("detrás, fuera") << table + "\n\nz";
+    QTest::newRow("de segundo nivel") << "> x\n>\n> > |a|b|\n> > |---|---|\n> > |1|2|\n>\n> y";
+    QTest::newRow("dos") << table + "\n>\n> y\n>\n" + table;
+    QTest::newRow("primera celda vacía") << "> | |b|\n> |---|---|\n> |1|2|";
+    QTest::newRow("y otra sin cita") << table + "\n\nz\n\n|c|d|\n|---|--:|\n|3|4|";
+    QTest::newRow("en código") << "```\n> |a|b|\n> |---|---|\n```";
+}
+
+void TestTableScan::quotedTables()
+{
+    QFETCH(QString, md);
+    for (int pass = 0; pass < 2; ++pass) {
+        QTextEdit edit;
+        mdrender::setMarkdownWithExtensions(&edit, md);
+        QCOMPARE(mdtable::documentMarkdown(edit.document())
+                     .replace(QLatin1String("\n> \n"), QLatin1String("\n>\n"))
+                     .replace(QLatin1String("\n\n\n"), QLatin1String("\n\n")).trimmed(), md);
+    }
+}
+
+void TestTableScan::quoteButton_data()
+{
+    QTest::addColumn<QString>("plain");
+    QTest::addColumn<QString>("quoted");
+    QTest::addColumn<QString>("at");      // dónde está el cursor
+    QTest::addColumn<bool>("everything");  // o todo seleccionado
+    const QString plain = QStringLiteral("|a|b|\n|---|---|\n|1|2|");
+    const QString quoted = QStringLiteral("> |a|b|\n> |---|---|\n> |1|2|");
+    QTest::newRow("desde una celda") << plain << quoted << "2" << false;
+    QTest::newRow("desde la primera") << plain << quoted << "a" << false;
+    QTest::newRow("no arrastra lo de al lado")
+        << "x\n\n" + plain + "\n\ny" << "x\n\n" + quoted + "\n\ny" << "1" << false;
+    QTest::newRow("todo") << "x\n\n" + plain + "\n\ny" << "> x\n>\n" + quoted + "\n>\n> y" << "x" << true;
+}
+
+void TestTableScan::quoteButton()
+{
+    QFETCH(QString, plain);
+    QFETCH(QString, quoted);
+    QFETCH(QString, at);
+    QFETCH(bool, everything);
+    QTextEdit edit;
+    mdrender::setMarkdownWithExtensions(&edit, plain);
+    const auto saved = [&edit] {
+        return mdtable::documentMarkdown(edit.document())
+            .replace(QLatin1String("\n\n\n"), QLatin1String("\n\n")).trimmed();
+    };
+    QTextCursor c = edit.document()->find(at);
+    if (everything)
+        c.select(QTextCursor::Document);
+    edit.setTextCursor(c);
+    edit.document()->clearUndoRedoStacks();
+    const Blockquote quote;
+    quote.toggle(&edit);
+    QCOMPARE(saved(), quoted);
+    edit.undo();
+    QCOMPARE(saved(), plain);
+    edit.redo();
+    // Para quitarla basta con estar dentro.
+    c = edit.document()->find(at);
+    edit.setTextCursor(c);
+    quote.toggle(&edit);
+    QCOMPARE(saved(), plain);
 }
 
 void TestTableScan::emptyCellsStayInPlace_data()

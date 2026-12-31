@@ -9,7 +9,10 @@
 #include <QString>
 #include <Qt>
 
+class QBrush;
+class QTextBlock;
 class QTextDocument;
+class QTextTable;
 
 /// Preservación de la alineación de columnas de las tablas Markdown.
 ///
@@ -31,6 +34,22 @@ QList<QList<Qt::Alignment>> columnAlignments(const QTextDocument *doc);
 /// nº de columnas no cuadra con una tabla, esa se deja intacta. Función pura.
 QString injectAlignments(const QString &md,
                          const QList<QList<Qt::Alignment>> &alignments);
+
+/// Nivel de la cita en la que está la tabla (0, en ninguna). Lo llevan sus celdas.
+int quoteLevel(const QTextTable *table);
+
+/// Mete la tabla en una cita de nivel `level`, o la saca con 0.
+void setQuoteLevel(QTextTable *table, int level);
+
+/// Fondo de todas las celdas (el de la tabla no lo pinta Qt donde toca si hay margen).
+void setBackground(QTextTable *table, const QBrush &brush);
+QBrush background(const QTextTable *table);
+
+/// ¿Es el párrafo vacío que Qt pone detrás de una tabla? No ocupa sitio: se pinta a su lado.
+bool isTableFiller(const QTextBlock &block);
+
+/// Tras `setMarkdown`: aplica a las tablas lo que ha anotado `mdtablescan::protect`.
+void applyMarks(QTextDocument *doc);
 
 /// Markdown del documento con la alineación de las tablas preservada. Es la ruta
 /// de serialización canónica del proyecto (reinyecta tablas, fórmulas y

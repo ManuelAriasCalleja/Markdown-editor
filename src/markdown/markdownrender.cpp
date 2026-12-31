@@ -26,6 +26,7 @@
 #include "nestedheadings.h"
 #include "sentinels.h"
 #include "supsub.h"
+#include "tableedit.h"
 #include "tablescan.h"
 
 namespace {
@@ -78,7 +79,7 @@ QString mdrender::protect(const QString &markdown)
         mdfootnote::protectFootnotes(mdnestedheading::protect(mdlink::protect(markdown))));
     out = mdemphasis::protect(mdsupsub::protect(mdescape::protect(out)));
     out = mdseparator::protectItemCode(mdseparator::joinBlankLines(out));
-    out = mdtablescan::fillEmptyCells(mdcodeblock::protectAdjacentFences(out));
+    out = mdtablescan::protect(mdcodeblock::protectAdjacentFences(out));
 
     // Qt toma por metadatos, y descarta, lo que haya entre un `---` inicial y el siguiente.
     // Los metadatos de verdad ya los ha separado DocumentIo: aquí son dos rayas, con texto
@@ -121,6 +122,7 @@ void mdrender::renderPasses(QTextDocument *doc)
     QTextCursor cursor(doc);
     cursor.beginEditBlock();
     mdseparator::removeStrayCellBlocks(doc);
+    mdtable::applyMarks(doc);  // antes de vaciar los rellenos, que son sus marcas
     mdseparator::clearItemFillers(doc);
     removeMarksFromFormats(doc);
     mdlink::render(doc);

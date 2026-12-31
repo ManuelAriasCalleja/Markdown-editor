@@ -283,8 +283,12 @@ añadir lógica nueva: hay un `tst_*` por módulo.
   - `mdtablescan`: quien busque en el fuente parejas de signos (`$…$`, `^…^`) tiene que parar en
     cada celda. Va por `mdcodespan::outsideCode`, que ya las separa, o por `columns`/`bars`. El
     relleno de las celdas lo escribe `mdtable`: Qt lo medía con las marcas dentro.
-  - `mdtablescan::fillEmptyCells`: Qt combina una celda sin texto con la anterior, aunque lleve
-    espacios. Al cargar va una marca en cada una, que quita `clearItemFillers`.
+  - `mdtablescan::protect`: Qt combina una celda sin texto con la anterior, aunque lleve
+    espacios. Al cargar va una marca en cada una, que quita `clearItemFillers`. En la cabecera anota
+    además la cita en la que está la tabla y, si no hay más filas, la alineación (`applyMarks`).
+  - Tablas citadas: el nivel de cita lo llevan las **celdas** (`mdtable::setQuoteLevel`), y también el
+    párrafo vacío que Qt deja detrás (`isTableFiller`). Al guardar se le quita a la copia y las `>` las
+    pone `quoteRows`. Con tablas de por medio, el botón Cita cambia solo el formato (`toggleInPlace`).
   - `mdseparator::joinBlankLines`: con dos líneas en blanco en un elemento de lista, md4c (el lector
     que usa Qt) lee como cabecera de bloque lo que es una posición, y una de cada 256 veces acaba
     ahí la lista. No escribir nunca dos.

@@ -50,6 +50,10 @@ public:
     }
 
 protected:
+    /// Pone o quita el constructo en la selección (ya expandida) cambiando solo el formato.
+    /// \return false si no puede: que se rehaga el texto.
+    virtual bool toggleInPlace(const QTextCursor &, bool) const { return false; }
+
     /// Construye el fragmento que sustituirá a la selección (ya expandida a
     /// bloques completos). `removing` indica si se está quitando el constructo.
     virtual QTextDocumentFragment buildReplacement(const QTextCursor &selection,
@@ -73,6 +77,8 @@ public:
     bool contains(const QTextBlockFormat &bf) const override;
 
 protected:
+    /// Con tablas de por medio: la selección no puede empezar en una celda y acabar fuera.
+    bool toggleInPlace(const QTextCursor &selection, bool removing) const override;
     QTextDocumentFragment buildReplacement(const QTextCursor &selection,
                                            bool removing) const override;
     QTextBlockFormat blockFormat() const override;

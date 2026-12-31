@@ -3,6 +3,7 @@
 
 #include "focuseditor.h"
 
+#include <QTextTable>
 #include <QAbstractTextDocumentLayout>
 #include <QApplication>
 #include <QEvent>
@@ -19,6 +20,7 @@
 
 #include "mathclipboard.h"
 #include "typography.h"
+#include "tableedit.h"
 
 namespace {
 // Barra lateral de las citas: ancho del trazo y hueco entre la barra y el texto.
@@ -127,6 +129,7 @@ void FocusEditor::paintEvent(QPaintEvent *event)
 
     // Arrancar en el bloque que cae al principio de la zona a repintar (no desde el
     // inicio del documento) mantiene el coste proporcional a lo visible, no al total.
+    const QTextTable *lastTable = nullptr;
     for (QTextBlock b = cursorForPosition(QPoint(0, band.top())).block(); b.isValid();
          b = b.next()) {
         const QRect top = cursorRect(QTextCursor(b));
@@ -135,6 +138,24 @@ void FocusEditor::paintEvent(QPaintEvent *event)
         const QTextBlockFormat bf = b.blockFormat();
         if (bf.intProperty(QTextFormat::BlockQuoteLevel) <= 0)
             continue;
+        if (mdtable::isTableFiller(b))
+            continue;
+        // Una tabla lleva una sola barra, de arriba abajo, y no una por celda.
+        if (QTextTable *table = QTextCursor(b).currentTable()) {
+            if (table == lastTable)
+                continue;
+            lastTable = table;
+            const QRectF frame = doc->documentLayout()->frameBoundingRect(table);
+            const int left = cursorRect(table->cellAt(0, 0).firstCursorPosition()).left()
+                             - qRound(table->format().cellPadding() + table->format().border());
+            const QBrush fill = mdtable::background(table);
+            painter.fillRect(QRect(left - kQuoteBarGap,
+                                   qRound(frame.top()) - verticalScrollBar()->value(),
+                                   kQuoteBarWidth, qRound(frame.height())),
+                             mdtypography::quoteBarColor(
+                                 fill.style() != Qt::NoBrush ? fill.color() : QColor(), textColor));
+            continue;
+        }
 
         // Extensión vertical y borde izquierdo del texto en coordenadas de viewport:
         // cursorRect ya las da con el scroll y la columna centrada aplicados, así que
