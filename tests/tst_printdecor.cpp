@@ -232,8 +232,10 @@ void TestPrintDecor::paperIsTheSameWithAndWithoutNumbers()
                      page.height() / 10 - 6);
     const QRect above(page.left() + 4, page.top() + 4, page.width() - 8, page.height() * 8 / 10);
     QCOMPARE(with.copy(above), without.copy(above));
-    QVERIFY(!boundsOf(with.copy(foot), isInk).isEmpty());
-    QVERIFY(boundsOf(without.copy(foot), isInk).isEmpty());
+    // El número es tan pequeño que puede quedarse en un gris.
+    const auto isMark = [](const QColor &c) { return c.lightness() < 220; };
+    QVERIFY2(!boundsOf(with.copy(foot), isMark).isEmpty(), "sin número");
+    QVERIFY2(boundsOf(without.copy(foot), isMark).isEmpty(), "con número");
 }
 
 // Cada línea es un trozo de texto (BT … ET) de alguna hoja; Qt parte los de más de 4096 letras.

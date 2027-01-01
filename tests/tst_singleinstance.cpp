@@ -431,9 +431,19 @@ void TestSingleInstance::registryIsNeverSeenHalfWritten()
     for (int i = 0; i < 3000; ++i)
         if (!SingleInstance::registeredNames(registry()).contains(fixed.name()))
             ++missing;
+    // Con el equipo muy cargado se lee sin haber conseguido el cerrojo. En Windows, eso impediría
+    // sustituirlo.
+    int torn = 0;
+    if (QSysInfo::kernelType() != QLatin1String("winnt"))
+        for (int i = 0; i < 20000; ++i) {
+            QFile file(registry());
+            if (!file.open(QIODevice::ReadOnly) || !file.readAll().contains(fixed.name().toUtf8()))
+                ++torn;
+        }
     finished = true;
     writer->wait();
     QCOMPARE(missing, 0);
+    QCOMPARE(torn, 0);
 }
 
 void TestSingleInstance::stoppingCollectsWhatHadArrived()

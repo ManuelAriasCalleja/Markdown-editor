@@ -15,6 +15,7 @@
 #include <QLockFile>
 #include <QMutex>
 #include <QPointer>
+#include <QSaveFile>
 #include <QSemaphore>
 #include <QStandardPaths>
 #include <QTimer>
@@ -59,8 +60,14 @@ void editRegistry(const QString &registry, F edit)
         return;
     QStringList names = readNames(registry);
     edit(names);
+    const QByteArray text = names.join(QLatin1Char('\n')).toUtf8();
+    // De una vez: quien no consiga el cerrojo a tiempo lo lee de todos modos, y no puede verlo a medias.
+    if (QSaveFile f(registry); f.open(QIODevice::WriteOnly | QIODevice::Text)
+                               && f.write(text) == text.size() && f.commit())
+        return;
+    // En Windows no se puede sustituir mientras alguien lo lee.
     if (QFile f(registry); f.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text))
-        f.write(names.join(QLatin1Char('\n')).toUtf8());
+        f.write(text);
 }
 
 void removeNames(const QString &registry, const QStringList &dead)
@@ -458,7 +465,7 @@ QStringList SingleInstance::registeredNames(const QString &registry)
 {
     if (registry.isEmpty())
         return {};
-    // Mientras otra instancia lo reescribe está a medias, y parecería que no hay nadie.
+    // Con el cerrojo: en Windows, leerlo impide a otra instancia sustituirlo.
     QLockFile lock(registry + QStringLiteral(".lock"));
     lock.setStaleLockTime(5000);
     (void)lock.tryLock(1000);

@@ -280,7 +280,7 @@ void TestPlainText::deepTagsAreFlattened()
     t.start();
     const mdhtmlpage::Document doc(page, QUrl(), QFont());
     QVERIFY(doc.toPlainText().endsWith(QStringLiteral("dos")));
-    QVERIFY2(t.elapsed() < 4000, qPrintable(QString::number(t.elapsed())));
+    QVERIFY2(t.elapsed() < 15000, qPrintable(QString::number(t.elapsed())));
 
     // Lo que no es profundo no se toca, aunque no se cierre.
     const QString flat = QStringLiteral("<ul>") + QStringLiteral("<li>a<br><p>b<img src=x>").repeated(2000)

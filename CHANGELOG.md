@@ -585,6 +585,7 @@ guardar miles de documentos reales. Lo que se sabe que queda está en `ERRORES-D
 - Los SVG de menos de una unidad no se dibujaban, y los de una o dos salían deformados.
 - Un documento que citara un SVG con `<use>` encadenados colgaba el programa al abrirlo.
 - En Windows, una imagen SVG con la ruta entera (`C:/…`) se saltaba las comprobaciones de las demás.
+- Con el equipo muy cargado, una ventana podía creer que no había otra abierta.
 - En Windows, una imagen con la ruta entera y un `#` o un `%` en el nombre no se veía ni se exportaba, y
   un enlace a un archivo con la ruta entera no lo abría.
 - Un tachado detrás de un enlace con una `~` en su texto se veía sin tachar.
