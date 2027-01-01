@@ -65,8 +65,9 @@ struct Tildes {
     bool risky = false;   ///< hay más en su párrafo, y a Qt le podrían valer de pareja
 };
 
-/// Las de \p text. En él, un carácter nulo separa un párrafo de otro.
-QList<Tildes> tildesIn(const QString &text);
+/// Las de \p text. En él, un carácter nulo separa un párrafo de otro. \p links son los textos de los
+/// enlaces (principio y longitud), por orden: lo de dentro de uno no se empareja con lo de fuera.
+QList<Tildes> tildesIn(const QString &text, const QList<QPair<int, int>> &links = {});
 
 }  // namespace mdsupsub
 

@@ -76,7 +76,7 @@ void TestFileErrors::writeReadOnlyFolderSuggestsAnotherFolder()
 void TestFileErrors::tooLongName()
 {
     QTemporaryDir dir;
-    const QString path = dir.filePath(QString(130, QChar(u'ж')));  // 260 bytes
+    const QString path = dir.filePath(QString(260, QChar(u'ж')));  // Windows cuenta letras, y los demás, bytes
     QVERIFY(mdfileerr::hint(path, mdfileerr::Op::Write).contains(QStringLiteral("demasiado largo")));
 }
 

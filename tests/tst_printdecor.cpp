@@ -32,6 +32,7 @@ private slots:
     void blocksFitThePaper();
     void paperIsTheSameWithAndWithoutNumbers();
     void everyLineIsInOnePage();
+    void lineAtTheVeryEndIsNotInThePage();
     void noLineIsCutBetweenPages();
     void hugeDocumentKeepsItsEnd();
 
@@ -184,6 +185,9 @@ void TestPrintDecor::paperIsTheSameWithAndWithoutNumbers()
             wide.fill(Qt::blue);
             QPainter(&wide).fillRect(2700, 0, 300, 300, Qt::red);
             QTextDocument doc;
+            QFont font = doc.defaultFont();
+            font.setStyleStrategy(QFont::NoSubpixelAntialias);  // daría bordes amarillos al negro
+            doc.setDefaultFont(font);
             doc.setMarkdown(QStringLiteral("texto\n\n![x](w.png)\n"));
             doc.addResource(QTextDocument::ImageResource, QUrl(QStringLiteral("w.png")), wide);
             mdexport::paintPaginated(p, &doc, numbers);
@@ -290,6 +294,25 @@ void TestPrintDecor::everyLineIsInOnePage()
                  qPrintable(QStringLiteral("%1 pt, %2 de %3: %4")
                                 .arg(size).arg(pdfTextCount(path)).arg(lines).arg(md.left(20))));
     }
+}
+
+// La que empieza a un punto del final es de la hoja siguiente (ver pageAt): en esta no se vería, pero estaba.
+void TestPrintDecor::lineAtTheVeryEndIsNotInThePage()
+{
+    QTemporaryDir dir;
+    const QString path = dir.filePath(QStringLiteral("t.pdf"));
+    QPrinter printer(QPrinter::HighResolution);
+    printer.setOutputFormat(QPrinter::PdfFormat);
+    printer.setOutputFileName(path);
+    QTextDocument doc;
+    doc.setPlainText(QStringLiteral("uno\ndos"));
+    doc.documentLayout()->setPaintDevice(&printer);
+    const qreal top = doc.documentLayout()->blockBoundingRect(doc.lastBlock()).top();
+    {
+        QPainter painter(&printer);
+        mdexport::paintDocumentPage(&painter, &doc, QRectF(0, 0, 5000, top + 1));
+    }
+    QCOMPARE(pdfTextCount(path), 1);
 }
 
 // Ninguna línea puede quedar a caballo entre dos hojas, tampoco las de las celdas. Una hoja que

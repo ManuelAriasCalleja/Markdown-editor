@@ -761,13 +761,12 @@ void TestDocClipboard::quoteBarIsLeftOfTheBullet()
     editor.resize(400, 300);
     editor.show();
     const QImage shot = editor.viewport()->grab().toImage();
-    const QColor base = editor.viewport()->palette().color(QPalette::Base);
     // La columna de la barra: la primera pintada, de izquierda a derecha, en la altura de cada párrafo.
     const auto barAt = [&](int number) {
         const QTextBlock block = editor.document()->findBlockByNumber(number);
         const int y = editor.cursorRect(QTextCursor(block)).center().y();
-        for (int x = 0; x < shot.width(); ++x)
-            if (shot.pixelColor(x, y) != base)
+        for (int x = 1; x < shot.width(); ++x)
+            if (shot.pixelColor(x, y) != shot.pixelColor(0, y))  // el fondo, que pone el estilo
                 return x;
         return -1;
     };

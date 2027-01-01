@@ -92,7 +92,8 @@ char32_t characterBefore(const QString &text, qsizetype at)
     const QChar c = text.at(at - 1);
     if (at > 1 && text.at(at - 2) == mdsigns::kSign)
         return undisguised(text.mid(at - 2, 2));
-    return c.isLowSurrogate() && at > 1 ? QChar::surrogateToUcs4(text.at(at - 2), c) : c.unicode();
+    return c.isLowSurrogate() && at > 1 ? QChar::surrogateToUcs4(text.at(at - 2), c)
+                                        : char32_t(c.unicode());
 }
 
 char32_t characterAt(const QString &text, qsizetype at)
@@ -103,7 +104,7 @@ char32_t characterAt(const QString &text, qsizetype at)
     if (c == mdsigns::kSign && at + 1 < text.size())
         return undisguised(text.mid(at, 2));
     return c.isHighSurrogate() && at + 1 < text.size() ? QChar::surrogateToUcs4(c, text.at(at + 1))
-                                                       : c.unicode();
+                                                       : char32_t(c.unicode());
 }
 
 // En un encabezado y en la primera fila de una tabla todo está en negrita.

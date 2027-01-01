@@ -659,9 +659,9 @@ void paintDocumentPage(QPainter *painter, QTextDocument *doc, const QRectF &page
     QAbstractTextDocumentLayout::PaintContext ctx;
     ctx.palette.setColor(QPalette::Text, Qt::black);
     ctx.palette.setColor(QPalette::WindowText, Qt::black);  // el de las rayas
-    // Un punto menos: si no, se pintaría también lo que empieza justo en la hoja siguiente, y de
-    // una imagen queda una raya.
-    ctx.clip = pageBody.adjusted(0, 0, 0, -1);
+    // Algo más de un punto menos: si no, se pintaría también lo que empieza justo en la hoja siguiente,
+    // o a un punto de ella (ver pageAt), y de una imagen queda una raya.
+    ctx.clip = pageBody.adjusted(0, 0, 0, -1.25);
     painter->save();
     painter->setClipRect(pageBody, Qt::IntersectClip);
     doc->documentLayout()->draw(painter, ctx);

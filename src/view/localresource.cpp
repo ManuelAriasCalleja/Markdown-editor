@@ -25,9 +25,11 @@ constexpr qint64 kMaxSize = 256LL * 1024 * 1024;
 constexpr qsizetype kMaxSvgSize = 32LL * 1024 * 1024;  // ya descomprimido
 
 // Sin dirección base (un documento sin guardar), la ruta llega sin esquema, y Qt la lee como un
-// archivo de todos modos.
+// archivo de todos modos. Y en Windows, `C:/x.png` llega con la unidad por esquema.
 QUrl located(const QUrl &url)
 {
+    if (url.scheme().size() == 1)
+        return QUrl::fromLocalFile(url.scheme() + QLatin1Char(':') + url.path(QUrl::FullyDecoded));
     if (!url.scheme().isEmpty())
         return url;
     QUrl file = url;

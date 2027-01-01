@@ -118,8 +118,7 @@ void MainWindow::createMenusAndActions()
     // configureStack(); aquí solo se construyen una vez, compartidas por todos.
 
     // F10 abre el primer menú, como en el resto del escritorio: Qt solo lo hace con Alt.
-    auto *menuKey = new QShortcut(QKeySequence(Qt::Key_F10), this);
-    connect(menuKey, &QShortcut::activated, this, [this] {
+    new QShortcut(QKeySequence(Qt::Key_F10), this, [this] {
         if (menuBar()->isVisible() && !menuBar()->isNativeMenuBar())
             menuBar()->setActiveAction(menuBar()->actions().constFirst());
     });

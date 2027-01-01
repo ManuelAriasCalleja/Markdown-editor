@@ -372,7 +372,7 @@ void TestBlockEditing::saves_data()
     };
     for (const char *md : {"<!-- c -->", "- <!-- c -->", "> <!-- c -->"}) {
         const QByteArray lead = QByteArray(md).left(md[0] == '<' ? 0 : 2);
-        const QByteArray below = lead == "- " ? "  " : lead;
+        const QByteArray below = lead == "- " ? QByteArray("  ") : lead;
         row(qPrintable(QStringLiteral("dos comentarios en un bloque, %1").arg(QLatin1String(md))), md,
             [=](EditorStack *s) {
                 s->editor()->moveCursor(QTextCursor::End);

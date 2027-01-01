@@ -65,7 +65,7 @@ void TestDiskFile::failedReadIsAFailure()
 void TestDiskFile::pipesAreNotOpened()
 {
     const QString mkfifo = QStandardPaths::findExecutable(QStringLiteral("mkfifo"));
-    if (mkfifo.isEmpty())
+    if (mkfifo.isEmpty() || QSysInfo::kernelType() == QLatin1String("winnt"))  // el de Git no las hace de verdad
         QSKIP("Sin mkfifo");
     QTemporaryDir dir;
     const QString path = dir.filePath(QStringLiteral("p.md"));

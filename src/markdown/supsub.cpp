@@ -100,7 +100,11 @@ QString withoutLooseTildes(const QString &markdown)
         return markdown;
     const QString mask = mdlinkscan::masked(markdown);
     QString out = markdown;
-    const QList<Tildes> runs = tildesIn(mask);
+    QList<QPair<int, int>> labels;
+    for (const mdlinkscan::Link &link : mdlinkscan::links(markdown))
+        if (!link.image)
+            labels << qMakePair(int(link.textStart), int(link.textEnd - link.textStart));
+    const QList<Tildes> runs = tildesIn(mask, labels);
     for (auto run = runs.crbegin(); run != runs.crend(); ++run) {
         if (run->paired || !run->risky)
             continue;
@@ -112,10 +116,13 @@ QString withoutLooseTildes(const QString &markdown)
 
 }  // namespace
 
-QList<Tildes> tildesIn(const QString &text)
+QList<Tildes> tildesIn(const QString &text, const QList<QPair<int, int>> &links)
 {
     QList<Tildes> runs;
     QList<qsizetype> open;  // las que podrían abrir
+    QList<qsizetype> outside;  // las de antes del enlace en el que se está
+    qsizetype inside = -1;     // dónde acaba ese enlace
+    auto link = links.cbegin();
     bool lax = false;       // ¿hay en el párrafo alguna que para Qt abra?
     qsizetype first = 0;    // la primera del párrafo
     const auto endParagraph = [&] {
@@ -124,9 +131,20 @@ QList<Tildes> tildesIn(const QString &text)
             runs[i].risky = lax && runs.size() - first > 1;
         first = runs.size();
         open.clear();
+        outside.clear();
         lax = false;
     };
     for (qsizetype i = 0; i < text.size(); ++i) {
+        if (inside >= 0 && i >= inside) {
+            open = std::exchange(outside, {});
+            inside = -1;
+        }
+        while (link != links.cend() && link->first + link->second <= i)
+            ++link;
+        if (inside < 0 && link != links.cend() && link->first <= i) {
+            outside = std::exchange(open, {});
+            inside = link->first + link->second;
+        }
         const QChar c = text.at(i);
         if (c == QChar(0)) {
             endParagraph();

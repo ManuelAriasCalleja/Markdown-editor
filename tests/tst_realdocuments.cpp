@@ -214,6 +214,7 @@ void TestRealDocuments::saves_data()
     same("superíndice y negrita en un enlace", "[^1^ **dos**](u) tres");
     same("superíndice y cursiva en un enlace", "[^1^ *dos*](u) tres");
     same("subíndice y tachado en un enlace", "[~1~ ~~dos~~](u) ~~tres~~");
+    to("tilde suelta en un enlace antes de un tachado", "[q~r](u) ~~q~r~~", "[q\\~r](u) ~~q\\~r~~");
     same("imagen dentro de un enlace", "[![T](a.svg)](https://x.y) b");
     same("con título", "[![T](a.svg \"u\")](https://x.y \"v\")");
     to("por referencia", "[![T][]][L]\n\n[T]: a.svg\n[L]: x", "[![T](a.svg)](x)");

@@ -1125,7 +1125,8 @@ private:
     {
         const bool ordered = isOrderedList(list);
         const QString environment = ordered ? QStringLiteral("enumerate") : QStringLiteral("itemize");
-        if (m_open.size() >= kMaxOpen || openOf(environment) >= kMaxOfAKind)
+        const int depth = openOf(environment);
+        if (m_open.size() >= kMaxOpen || depth >= kMaxOfAKind)
             return;
         m_itemLine = false;
         m_body += QStringLiteral("\\begin{%1}\n").arg(environment);
@@ -1137,7 +1138,7 @@ private:
             return;
         static const char *const counters[] = {"enumi", "enumii", "enumiii", "enumiv"};
         m_body += QStringLiteral("\\setcounter{%1}{%2}\n")
-                      .arg(QLatin1String(counters[openOf(environment) - 1]))
+                      .arg(QLatin1String(counters[depth]))
                       .arg(number - 1);
     }
 

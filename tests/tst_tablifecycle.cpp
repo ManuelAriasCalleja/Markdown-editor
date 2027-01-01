@@ -577,7 +577,7 @@ void TestTabLifecycle::handoverAsksOnce()
         QCOMPARE(w.hasOpenFile(a), editedAfter);
         QFile file(a);
         QVERIFY(file.open(QIODevice::ReadOnly));
-        QCOMPARE(file.readAll(), QByteArray("texto\n"));
+        QCOMPARE(file.readAll().replace("\r\n", "\n"), QByteArray("texto\n"));
     }
 }
 

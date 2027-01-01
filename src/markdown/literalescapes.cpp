@@ -267,7 +267,7 @@ void appendAmbiguous(QList<int> &positions, const QTextBlock &block, const QSet<
             if (written.at(i) == QLatin1Char('~'))
                 written[i] = QLatin1Char('.');
     }
-    const QList<mdsupsub::Tildes> runs = mdsupsub::tildesIn(written);
+    const QList<mdsupsub::Tildes> runs = mdsupsub::tildesIn(written, links);
     for (const mdsupsub::Tildes &run : runs) {
         // Donde cambia el formato habrá otra cosa al lado, y no se sabe si valdrá.
         const bool edge = edges.contains(int(run.start)) || edges.contains(int(run.end));

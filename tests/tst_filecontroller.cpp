@@ -89,8 +89,9 @@ private:
     {
         const auto timers = stack->file()->findChildren<QTimer *>(Qt::FindDirectChildrenOnly);
         QCOMPARE(timers.size(), 1);
+        QSignalSpy spy(timers.first(), &QTimer::timeout);
         timers.first()->start(1);
-        QTest::qWait(30);
+        QVERIFY(spy.wait(5000));  // en una máquina ocupada no llega en 1 ms
         timers.first()->start(5000);
     }
     // Pulsa el botón de rótulo `text` en el próximo aviso; en *shown deja su texto.
@@ -162,6 +163,7 @@ void TestFileController::initTestCase()
 {
     QCoreApplication::setOrganizationName(QStringLiteral("md-editor-test"));
     QStandardPaths::setTestModeEnabled(true);  // los borradores, fuera de los del usuario
+    QApplication::setAttribute(Qt::AA_DontUseNativeDialogs);  // en el de Windows no se puede escribir
     removeDrafts();
 }
 

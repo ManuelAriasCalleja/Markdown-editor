@@ -850,7 +850,7 @@ QString unicodeToLatexMath(char32_t cp)
     if (const auto it = others.constFind(cp); it != others.cend())
         return it.value();
     // Las mayúsculas griegas iguales a una latina no tienen orden: LaTeX usa la latina.
-    static constexpr char16_t greek[] = u"ΑΒΕΖΗΙΚΜΝΟΡΤΧ";
+    static constexpr char32_t greek[] = U"ΑΒΕΖΗΙΚΜΝΟΡΤΧ";
     static constexpr char latin[] = "ABEZHIKMNOPTX";
     for (int i = 0; latin[i]; ++i)
         if (cp == greek[i])
