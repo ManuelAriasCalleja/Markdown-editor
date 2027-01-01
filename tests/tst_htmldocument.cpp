@@ -59,6 +59,7 @@ private slots:
     void hostileImagesWithoutFile_data() { hostileImages_data(); }
     void hostileImagesWithoutFile();
     void networkImagesAreNotRead();
+    void drivePathsAreFiles();
     void missingImageAppearsLater();
     void compressedSvg();
     void unclosedTagsKeepTheRest_data();
@@ -390,6 +391,16 @@ void TestPlainText::hostileImagesWithoutFile()
     QImage page(200, 200, QImage::Format_RGB32);
     QPainter painter(&page);
     clone->drawContents(&painter);
+}
+
+// En una ruta de Windows, QUrl toma la unidad por el esquema.
+void TestPlainText::drivePathsAreFiles()
+{
+    QCOMPARE(mdresource::located(QUrl(QStringLiteral("C:/a b/x%231 100%25.png"))),
+             QUrl::fromLocalFile(QStringLiteral("c:/a b/x#1 100%.png")));
+    QCOMPARE(mdresource::located(QUrl(QStringLiteral("a%23.png"))).toLocalFile(), QStringLiteral("a#.png"));
+    for (const char *same : {"file:///a%23.png", "https://a.b/c", "data:,x", "mailto:a@b.c"})
+        QCOMPARE(mdresource::located(QUrl(QLatin1String(same))), QUrl(QLatin1String(same)));
 }
 
 void TestPlainText::missingImageAppearsLater()

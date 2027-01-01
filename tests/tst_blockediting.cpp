@@ -2,6 +2,8 @@
 // que se ve, y que al reabrirlo no cambie.
 #include <QtTest>
 
+#include <memory>
+
 #include <QAction>
 #include <QApplication>
 #include <QClipboard>
@@ -25,6 +27,8 @@
 
 #include "documentio.h"
 #include "editorstack.h"
+#include "exporters.h"
+#include "exportutil.h"
 #include "focuseditor.h"
 #include "formatcontroller.h"
 #include "insertcontroller.h"
@@ -1150,7 +1154,7 @@ void TestBlockEditing::imageNames()
     image.fill(Qt::red);
     if (!image.save(dir.filePath(name), "PNG"))
         QSKIP("El sistema no admite ese nombre de archivo");
-    QTextEdit editor;
+    FocusEditor editor;  // en Windows, el de Qt no lee una ruta entera con un `%23`
     editor.document()->setBaseUrl(QUrl::fromLocalFile(dir.path() + QLatin1Char('/')));
     for (const QString &path : {name, dir.filePath(name)}) {
         load(&editor, mdrender::imageMarkdown(mdrender::encodedPath(path), QStringLiteral("a")));
@@ -1161,6 +1165,11 @@ void TestBlockEditing::imageNames()
             editor.document()->resource(QTextDocument::ImageResource, QUrl(format.name()));
         QVERIFY2(loaded.isValid()
                      && (loaded.typeId() != QMetaType::QByteArray || !loaded.toByteArray().isEmpty()),
+                 qPrintable(format.name()));
+        // Al imprimir y exportar se lee de la copia.
+        const std::unique_ptr<QTextDocument> clone(mdexport::cloneForExport(editor.document()));
+        QVERIFY2(!mdexport::decodedImage(format.name(), clone.get()).isNull(), qPrintable(format.name()));
+        QVERIFY2(!mdexport::localFileFor(format.name(), clone->baseUrl()).isEmpty(),
                  qPrintable(format.name()));
         const QString md = saved(&editor);
         load(&editor, md);

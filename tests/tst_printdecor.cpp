@@ -185,10 +185,7 @@ void TestPrintDecor::paperIsTheSameWithAndWithoutNumbers()
             wide.fill(Qt::blue);
             QPainter(&wide).fillRect(2700, 0, 300, 300, Qt::red);
             QTextDocument doc;
-            QFont font = doc.defaultFont();
-            font.setStyleStrategy(QFont::NoSubpixelAntialias);  // daría bordes amarillos al negro
-            doc.setDefaultFont(font);
-            doc.setMarkdown(QStringLiteral("texto\n\n![x](w.png)\n"));
+            doc.setMarkdown(QStringLiteral("# texto\n\n![x](w.png)\n"));
             doc.addResource(QTextDocument::ImageResource, QUrl(QStringLiteral("w.png")), wide);
             mdexport::paintPaginated(p, &doc, numbers);
         });
@@ -211,7 +208,8 @@ void TestPrintDecor::paperIsTheSameWithAndWithoutNumbers()
     const auto isWhite = [](const QColor &c) { return c == Qt::white; };
     const auto isBlue = [](const QColor &c) { return c.blue() > 200 && c.red() < 60; };
     const auto isRed = [](const QColor &c) { return c.red() > 200 && c.blue() < 60 && c.green() < 60; };
-    const auto isYellow = [](const QColor &c) { return c.red() > 180 && c.green() > 180 && c.blue() < 120; };
+    // El amarillo no llega; por el color no se sabe, que en los bordes del negro puede haberlo.
+    const auto isInk = [](const QColor &c) { return c.lightness() < 110; };
 
     const QImage with = paper(true);
     const QImage without = paper(false);
@@ -222,7 +220,11 @@ void TestPrintDecor::paperIsTheSameWithAndWithoutNumbers()
         const qreal margin = page.width() * 20.0 / 210.0;
         QVERIFY2(qAbs(boundsOf(image, isBlue).left() - page.left() - margin) < 4, "margen izquierdo");
         QVERIFY2(qAbs(page.right() - boundsOf(image, isRed).right() - margin) < 4, "imagen cortada");
-        QVERIFY2(boundsOf(image, isYellow).isEmpty(), "tinta del tema");
+        // Hasta la imagen, que es diez veces más ancha que alta y tiene nueve décimas azules.
+        const QRect blue = boundsOf(image, isBlue);
+        const QRect text(QPoint(page.left() + 4, page.top() + 4),
+                         QPoint(page.right() - 4, blue.bottom() - blue.width() / 9 - 4));
+        QVERIFY2(!boundsOf(image.copy(text), isInk).isEmpty(), "tinta del tema");
     }
     // Solo cambia el pie.
     const QRect page = boundsOf(with, isWhite);
@@ -230,7 +232,6 @@ void TestPrintDecor::paperIsTheSameWithAndWithoutNumbers()
                      page.height() / 10 - 6);
     const QRect above(page.left() + 4, page.top() + 4, page.width() - 8, page.height() * 8 / 10);
     QCOMPARE(with.copy(above), without.copy(above));
-    const auto isInk = [](const QColor &c) { return c.lightness() < 110; };
     QVERIFY(!boundsOf(with.copy(foot), isInk).isEmpty());
     QVERIFY(boundsOf(without.copy(foot), isInk).isEmpty());
 }

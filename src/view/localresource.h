@@ -14,6 +14,10 @@ class QTextDocument;
 /// vista previa de las páginas web y las exportaciones; Qt, por su cuenta, abre cualquier cosa.
 namespace mdresource {
 
+/// \brief La dirección de archivo de una ruta que Qt leería como tal: sin esquema (un documento sin
+/// guardar no tiene dirección base) o con una unidad de Windows (`C:/x%231.png`). Las demás, igual.
+QUrl located(const QUrl &url);
+
 /// \brief ¿Es un archivo corriente, de este equipo y de un tamaño razonable? `/dev/zero` no se acaba
 /// nunca, y los de `/proc`, que dicen medir cero, a veces tampoco.
 ///

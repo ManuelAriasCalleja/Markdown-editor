@@ -35,6 +35,7 @@
 #include "htmlpage.h"
 #include "markdownrender.h"
 #include "linksafety.h"
+#include "localresource.h"
 #include "linktargets.h"
 #include "listcontinuation.h"
 #include "gotoheadingdialog.h"
@@ -785,6 +786,7 @@ void MainWindow::openLink(const QString &href)
         showStatusMessage(tr("Guarda antes el documento: «%1» se busca en su carpeta").arg(href));
         return;
     }
+    url = mdresource::located(url);  // en Windows, `C:/x.md`
     const QUrl base = m_stack->editor()->document()->baseUrl();
     // Un archivo de otro equipo no se mira hasta que se haya dicho que sí.
     const bool remote = mdlinksafety::isNetworkFile(url)

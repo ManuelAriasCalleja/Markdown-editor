@@ -62,6 +62,8 @@ QString localFileFor(const QString &name, const QUrl &baseUrl)
     QUrl u(name);
     if (u.isRelative())
         u = baseUrl.resolved(u);
+    if (!u.isRelative())
+        u = mdresource::located(u);  // `C:/x%231.png`
     if (u.isLocalFile()) {
         if (mdresource::canRead(u, baseUrl))
             return u.toLocalFile();

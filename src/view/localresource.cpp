@@ -24,19 +24,6 @@ namespace {
 constexpr qint64 kMaxSize = 256LL * 1024 * 1024;
 constexpr qsizetype kMaxSvgSize = 32LL * 1024 * 1024;  // ya descomprimido
 
-// Sin dirección base (un documento sin guardar), la ruta llega sin esquema, y Qt la lee como un
-// archivo de todos modos. Y en Windows, `C:/x.png` llega con la unidad por esquema.
-QUrl located(const QUrl &url)
-{
-    if (url.scheme().size() == 1)
-        return QUrl::fromLocalFile(url.scheme() + QLatin1Char(':') + url.path(QUrl::FullyDecoded));
-    if (!url.scheme().isEmpty())
-        return url;
-    QUrl file = url;
-    file.setScheme(QStringLiteral("file"));
-    return file;
-}
-
 bool isData(const QUrl &url)
 {
     return url.scheme() == QLatin1String("data");
@@ -73,7 +60,24 @@ QString textOf(const QByteArray &source)
     return decoder.hasError() ? QString::fromLatin1(bytes) : text;
 }
 
+// `C:/x.png`: para QUrl, la unidad es el esquema.
+bool hasDrive(const QUrl &url)
+{
+    return url.scheme().size() == 1;
+}
+
 }  // namespace
+
+QUrl located(const QUrl &url)
+{
+    if (hasDrive(url))
+        return QUrl::fromLocalFile(url.scheme() + QLatin1Char(':') + url.path(QUrl::FullyDecoded));
+    if (!url.scheme().isEmpty())
+        return url;
+    QUrl file = url;
+    file.setScheme(QStringLiteral("file"));
+    return file;
+}
 
 bool canRead(const QUrl &address, const QUrl &baseUrl)
 {
@@ -138,7 +142,8 @@ void guardImages(QTextDocument *clone)
             bool risky = isForbidden(url, base);
             if (!risky && canRead(url, base)) {
                 QFile file(located(url).toLocalFile());
-                risky = file.open(QIODevice::ReadOnly) && isSvg(&file, url);
+                // Con la unidad delante, Qt tomaría el `%23` de la ruta por parte del nombre.
+                risky = hasDrive(url) || (file.open(QIODevice::ReadOnly) && isSvg(&file, url));
             } else if (!risky && isData(url)) {
                 QByteArray bytes = dataOf(url);
                 QBuffer buffer(&bytes);
@@ -149,7 +154,10 @@ void guardImages(QTextDocument *clone)
                 continue;
             // Qt los busca por la dirección completa; con el nombre, si se vuelve a clonar, que
             // entonces pierde la dirección base.
-            const QVariant image = load(QTextDocument::ImageResource, url, base);
+            QVariant image = load(QTextDocument::ImageResource, url, base);
+            // Lo que se pone con addResource() no lo decodifica Qt.
+            if (const QImage decoded = QImage::fromData(image.toByteArray()); !decoded.isNull())
+                image = decoded;
             clone->addResource(QTextDocument::ImageResource, url, image);
             clone->addResource(QTextDocument::ImageResource, name, image);
         }
