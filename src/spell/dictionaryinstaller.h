@@ -5,7 +5,10 @@
 /// \brief Descarga de un diccionario de Hunspell a la carpeta del usuario.
 
 #include <QObject>
+#include <QByteArray>
 #include <QString>
+
+#include <functional>
 
 class QNetworkAccessManager;
 
@@ -20,8 +23,8 @@ class QNetworkAccessManager;
 /// diccionarios de LibreOffice, el mismo del que salen los que se empaquetan
 /// (`scripts/fetch-dictionaries.sh`); las URLs las da `mdspell::dictionaryUrls`.
 ///
-/// Se descargan los dos ficheros y solo al final se escriben: si el segundo falla,
-/// no queda un diccionario a medias que el motor intentaría cargar.
+/// Se descargan los dos ficheros y solo al final se escriben: si algo falla, no queda
+/// un diccionario a medias que el motor intentaría cargar.
 class DictionaryInstaller : public QObject
 {
     Q_OBJECT
@@ -36,12 +39,24 @@ public:
     /// No hace nada si ya hay una descarga en curso.
     void install(const QString &lang);
 
+    /// \brief Guarda el par en la carpeta del usuario, o ninguno de los dos.
+    /// \return false si no se pudo, y en `error` por qué (traducido).
+    static bool save(const QString &name, const QByteArray &aff, const QByteArray &dic,
+                     QString *error);
+
+    /// \brief Lo que se espera sin recibir nada antes de darla por perdida (medio minuto).
+    void setTimeout(int ms) { m_timeout = ms; }
+
 signals:
     /// \brief Descarga terminada. `ok` false → `error` explica qué falló (traducido).
     void finished(bool ok, const QString &error);
 
 private:
+    // Pide `url`; `done` recibe lo descargado. Un fallo acaba la descarga.
+    void fetch(const QString &url, const std::function<void(const QByteArray &)> &done);
+
     QNetworkAccessManager *m_net = nullptr;
+    int m_timeout = 30000;
     bool m_busy = false;
 };
 

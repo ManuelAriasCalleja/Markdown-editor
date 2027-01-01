@@ -1,4 +1,8 @@
 #include <QtTest>
+#include <QTextTable>
+#include <QImage>
+#include <QPainter>
+#include <QAbstractTextDocumentLayout>
 
 #include <QTextBlock>
 #include <QTextDocument>
@@ -21,10 +25,14 @@ private slots:
     void codeBlocksGetBackground();
     void quotesGetBackground();
     void admonitionsNotDoubleTinted();
+    void quotedRulesAreSeen();
     void headingsGetVerticalRhythm();
     void tablesLeftUntouched();
     void preservesModifiedFlag();
     void roundTripUnaffected();
+    void documentStyleIsNotAnEdit();
+    void tableBordersForOtherPrograms();
+    void printedCellsHaveOneBorder();
 
 private:
     // Carga `md` como al abrir (protect + setMarkdown + renderPasses) y aplica la
@@ -124,6 +132,59 @@ void TestTypography::admonitionsNotDoubleTinted()
     QVERIFY(bg.blue() > bg.red());  // tinte azulado del acento NOTE
 }
 
+// Qt pinta una raya con el fondo de su bloque: con el tinte de la cita no se veía.
+void TestTypography::quotedRulesAreSeen()
+{
+    for (const char *md : {"> uno\n>\n> ---\n>\n> dos\n", "> [!NOTE]\n> uno\n>\n> ---\n>\n> dos\n",
+                           "> uno\n>\n> > ---\n>\n> dos\n", "> - uno\n>\n>   ---\n>\n> dos\n"}) {
+        QTextDocument doc;
+        load(doc, QString::fromUtf8(md));
+        mdtypography::apply(&doc);
+        QTextBlock rule = doc.begin();
+        while (rule.isValid()
+               && !rule.blockFormat().hasProperty(QTextFormat::BlockTrailingHorizontalRulerWidth))
+            rule = rule.next();
+        QVERIFY2(rule.isValid(), md);
+        QVERIFY2(!rule.blockFormat().hasProperty(QTextFormat::BackgroundBrush), md);
+        // Pero se sabe cuál era, para la barra.
+        const QBrush tint = blockStarting(doc, QStringLiteral("dos")).blockFormat().background();
+        QVERIFY(tint.style() != Qt::NoBrush);
+        QCOMPARE(mdtypography::tint(rule.blockFormat()), tint);
+
+        doc.setTextWidth(300);
+        QImage image(300, int(doc.size().height()), QImage::Format_RGB32);
+        image.fill(Qt::white);
+        QPainter painter(&image);
+        QAbstractTextDocumentLayout::PaintContext ctx;
+        ctx.palette.setColor(QPalette::WindowText, Qt::black);
+        doc.documentLayout()->draw(&painter, ctx);
+        painter.end();
+        const QRectF box = doc.documentLayout()->blockBoundingRect(rule);
+        int darkest = 255;
+        for (int y = int(box.top()); y <= int(box.bottom()); ++y)
+            darkest = qMin(darkest, qGray(image.pixel(int(box.center().x()), y)));
+        QVERIFY2(darkest < 64, md);
+
+        // El párrafo que sale de ella (Intro) lleva el de los demás, salvo fuera de la cita.
+        QTextBlockFormat plain = rule.blockFormat();
+        plain.clearProperty(QTextFormat::BlockTrailingHorizontalRulerWidth);
+        QTextCursor(rule).setBlockFormat(plain);
+        mdtypography::styleFormats(&doc, 100, Qt::gray);
+        QCOMPARE(rule.blockFormat().background(), tint);
+    }
+
+    // Una raya a la que se le quita la cita ya no tiene tinte que devolver.
+    QTextDocument doc;
+    load(doc, QStringLiteral("> [!WARNING]\n> x\n>\n> ---\n"));
+    const QTextBlock rule = doc.lastBlock();
+    QVERIFY(rule.blockFormat().hasProperty(mdtypography::RuleTintProperty));
+    QTextBlockFormat loose = rule.blockFormat();
+    loose.clearProperty(QTextFormat::BlockQuoteLevel);
+    QTextCursor(rule).setBlockFormat(loose);
+    mdtypography::styleFormats(&doc, 100, Qt::gray);
+    QVERIFY(!rule.blockFormat().hasProperty(mdtypography::RuleTintProperty));
+}
+
 void TestTypography::headingsGetVerticalRhythm()
 {
     QTextDocument doc;
@@ -178,6 +239,66 @@ void TestTypography::roundTripUnaffected()
     const QString conTipografia = mdtable::documentMarkdown(&b).trimmed();
 
     QCOMPARE(conTipografia, sinTipografia);
+}
+
+void TestTypography::documentStyleIsNotAnEdit()
+{
+    QTextDocument doc;
+    load(doc, QStringLiteral("a\n\n|x|y|\n|---|---|\n|1|2|\n"));
+    doc.clearUndoRedoStacks();
+    QTextCursor c(&doc);
+    c.insertText(QStringLiteral("z"));
+    doc.undo();
+    QVERIFY(mdtypography::styleFormats(&doc, 150, Qt::red));
+    QVERIFY(!mdtypography::styleFormats(&doc, 150, Qt::red));  // ya está
+    QVERIFY(doc.isRedoAvailable());
+    QVERIFY(!doc.isUndoAvailable());
+    const auto *table = qobject_cast<QTextTable *>(doc.rootFrame()->childFrames().constFirst());
+    QCOMPARE(table->format().borderBrush().color(), QColor(Qt::red));
+    QCOMPARE(doc.begin().blockFormat().lineHeight(), 150.0);
+    doc.redo();
+    QCOMPARE(doc.begin().text(), QStringLiteral("za"));
+    QCOMPARE(doc.begin().blockFormat().lineHeight(), 150.0);
+}
+
+void TestTypography::tableBordersForOtherPrograms()
+{
+    QTextDocument doc;
+    load(doc, QStringLiteral("cellspacing=\"-1\"\n\n|x|y|\n|---|---|\n|1|2|\n"));
+    mdtypography::frameTables(&doc, Qt::red);
+    QString html = doc.toHtml();
+    mdtypography::fixTableBorders(html);
+    QVERIFY(!html.contains(QLatin1String("cellspacing=\"-1\"")));
+    QVERIFY(html.contains(QLatin1String("border-collapse:collapse;\" cellspacing=\"0\"")));
+    QVERIFY(html.contains(QLatin1String("cellspacing=&quot;-1&quot;")));
+}
+
+void TestTypography::printedCellsHaveOneBorder()
+{
+    QTextDocument doc;
+    load(doc, QStringLiteral("|x|y|\n|---|---|\n|1|2|\n"));
+    mdtypography::frameTables(&doc, Qt::red);
+    mdtypography::frameCells(&doc);
+    // Como en una impresora: cuatro veces la resolución de la pantalla.
+    QImage page(1600, 800, QImage::Format_RGB32);
+    page.setDotsPerMeterX(4 * QImage(1, 1, QImage::Format_RGB32).dotsPerMeterX());
+    page.setDotsPerMeterY(page.dotsPerMeterX());
+    page.fill(Qt::white);
+    doc.documentLayout()->setPaintDevice(&page);
+    QPainter painter(&page);
+    doc.drawContents(&painter);
+    painter.end();
+    const QTextTable *table = qobject_cast<QTextTable *>(doc.rootFrame()->childFrames().constFirst());
+    const QRectF frame = doc.documentLayout()->frameBoundingRect(const_cast<QTextTable *>(table));
+    int lines = 0;
+    bool inside = false;
+    for (int x = 0; x < page.width(); ++x) {
+        const bool red = page.pixelColor(x, int(frame.top()) + 10).red() > 200
+                         && page.pixelColor(x, int(frame.top()) + 10).green() < 100;
+        lines += red && !inside;
+        inside = red;
+    }
+    QCOMPARE(lines, 3);
 }
 
 QTEST_MAIN(TestTypography)

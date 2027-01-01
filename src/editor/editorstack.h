@@ -16,6 +16,7 @@
 #include "moveline.h"  // mdmoveline::Result (comandos de línea)
 
 class QByteArray;
+class QTextDocument;
 class QKeyEvent;
 class FocusEditor;
 class ImageObject;
@@ -63,6 +64,8 @@ class EditorStack : public QWidget
 {
     Q_OBJECT
 
+    friend class TestTabLifecycle;
+
 public:
     /// El widget contiene la vista (editor WYSIWYG + fuente). `findBar` y `outline`
     /// son los compartidos de la ventana (los usa SplitViewController). Los
@@ -91,15 +94,19 @@ public:
     FileController *file() const { return m_file; }
     DiskWatcher *diskWatcher() const { return m_diskWatcher; }
 
+    /// \brief ¿Hay cambios sin guardar? Cuenta también lo escrito en la vista de código que aún no
+    /// se ha volcado al documento, que `DocumentIo::isModified()` no ve.
+    bool hasChanges() const;
+
     /// Editor visible ahora mismo (WYSIWYG o fuente); delega en el split.
     QTextEdit *activeEditor() const;
     /// \brief Pone al día el estado de las acciones de formato con lo que hay bajo el
     /// cursor, salvo que el WYSIWYG esté oculto (ahí van deshabilitadas).
     void refreshFormatActions();
 
-    /// Aplica un borde visible a todas las tablas del documento (no se serializa a
-    /// Markdown). Lo dispara también la carga y la inserción de tablas.
-    void styleTables();
+    /// \brief ¿Es la pestaña que se está viendo? Las acciones de formato y de tabla son de la
+    /// ventana: las demás, aunque su documento cambie, no las tocan.
+    void setActive(bool active) { m_active = active; }
 
     /// Muestra el overlay del bloque de código (etiqueta de lenguaje + copiar) si
     /// `viewportPos` cae sobre un fence; si no, lo oculta. Lo llama el filtro de
@@ -121,6 +128,10 @@ public:
     /// Lo mismo, pero como una edición del usuario: se deshace de una vez. Es lo que usan las
     /// órdenes que reescriben el documento (mover una sección, limpiar el Markdown).
     void replaceBody(const QString &body);
+
+    /// Cambia cada vez que el documento se reescribe entero. Los QTextCursor de antes se quedan al
+    /// principio o al final, y no donde estaba lo que señalaban.
+    int contentRevision() const { return m_contentRevision; }
 
     /// Modo «máquina de escribir»: mantiene la línea del cursor centrada en
     /// vertical mientras se escribe. Lo activa/desactiva la ventana por ajuste; al
@@ -145,8 +156,7 @@ public:
     void setSearchMatches(const QList<mdfind::Match> &matches, QTextEdit *editor = nullptr);
 
     /// Interlineado del editor en porcentaje de la altura natural (100 = sencillo).
-    /// Es presentación pura (no se serializa); se reaplica tras cargar y en cada
-    /// sustitución del cuerpo, porque setMarkdown rehace los formatos de bloque.
+    /// Es presentación pura: ni se serializa ni entra en el historial.
     void setLineSpacing(int percent);
 
     /// Factor de escala del zoom de la interfaz (1.0 = 100 %) para las imágenes del
@@ -159,6 +169,9 @@ public:
     /// \brief Abre la página web del documento en el navegador. Este lee del disco, así
     /// que antes ofrece guardar los cambios.
     void openInBrowser();
+
+    /// Inserta texto tal cual en el editor activo.
+    void insertPlainText(const QString &text);
 
     /// Inserta Markdown en el editor activo: crudo en la vista de fuente (es texto
     /// Markdown) y renderizado como fragmento en WYSIWYG. Base de insertSnippet y de
@@ -218,7 +231,28 @@ signals:
     /// El archivo abierto desapareció del disco.
     void diskVanished();
 
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override;
+
 private:
+    // Deja el cursor del WYSIWYG donde se pueda insertar: fuera de la imagen de un diagrama, y con las
+    // fórmulas enteras en la selección.
+    void prepareInsertion();
+    // Compara el documento con lo guardado, y avisa a la ventana.
+    void checkModified();
+    // Ha cambiado: lo compara ya si es pequeño y, si no, en una pausa.
+    void scheduleModifiedCheck();
+    QTimer *m_modifiedTimer = nullptr;
+    int m_modifiedPause = 400;     // ms; crece con lo que cueste comparar
+    bool m_shownModified = false;  // lo último que se dijo
+    void refreshTableActions();
+    bool m_active = true;
+    bool m_mousePressed = false;      // sobre uno de los dos editores
+    QTimer *m_centerTimer = nullptr;  // centra la línea un rato después de un clic
+
+    // El interlineado y el borde de las tablas (mdtypography::styleFormats). true si cambian.
+    bool styleDocument();
+
     void refreshPreview();
     void setPreviewShown(bool shown);
     // Si el cursor del editor WYSIWYG está sobre una fórmula, anuncia su TeX (vía
@@ -256,6 +290,7 @@ private:
     // Vacía si el resaltado está apagado (color en `mdlinehighlight`).
     QList<QTextEdit::ExtraSelection> currentLineSelections(QTextEdit *ed) const;
     bool m_currentLineHighlight = false;
+    int m_contentRevision = 0;
 
     // Capa de coincidencias de búsqueda: fondo y tinta del tema en cada una, solo en
     // el editor al que pertenecen (`m_matchEditor`). Se guardan como cursores para que
@@ -269,17 +304,14 @@ private:
     // La coincidencia actual es la selección del editor, que Qt pinta encima de las
     // extraSelections con los colores de la paleta: se le cambian mientras lo sea.
     void updateSelectionColors(FocusEditor *ed);
-    QList<QTextCursor> m_searchMatches;
+    QList<mdfind::Match> m_searchMatches;
+    QMetaObject::Connection m_matchEdits;  // las recoloca al editar, hasta que se recuente
     QTextEdit *m_matchEditor = nullptr;
 
     // Aplica un comando de línea (mdmoveline) al editor de código si es el activo:
     // toma sus líneas y la del cursor, ejecuta `op` y reescribe el texto, dejando el
     // cursor en la línea resultante (misma columna, acotada). No-op en WYSIWYG.
     void applyLineOp(mdmoveline::Result (*op)(const QStringList &, int));
-
-    // Aplica el interlineado actual (m_lineSpacing) a todos los bloques de `ed`.
-    // Presentación pura: preserva la marca «modificado» de Qt (como styleTables).
-    void applyLineSpacing(QTextEdit *ed);
 
     qreal m_contentScale = 1.0;  // factor del zoom aplicado a las imágenes del documento
 

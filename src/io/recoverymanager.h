@@ -38,29 +38,35 @@ public:
     /// \brief Escribe/actualiza el borrador con el cuerpo Markdown dado y la ruta del
     /// documento original asociado ("" = sin título). `untitledText` marca un documento
     /// de texto plano sin título: sin ruta de la que deducirlo, se recuperaría como
-    /// Markdown.
-    void saveDraft(const QString &originalPath, const QString &body,
+    /// Markdown. Devuelve false si no se ha podido escribir.
+    bool saveDraft(const QString &originalPath, const QString &body,
                    bool untitledText = false);
 
     /// \brief Borra el borrador (no falla si no existe).
     void clearDraft();
 
-    /// \brief Contenido del borrador (cuerpo Markdown), o "" si no hay.
+    /// \brief Contenido del borrador, o "" si no hay.
     QString draftBody() const;
     /// \brief Ruta del documento original asociado, o "" (sin título / sin borrador).
     QString draftOriginalPath() const;
     /// \brief ¿El borrador es un texto plano sin título?
     bool draftIsUntitledText() const;
+    /// \brief ¿Lleva el documento entero? (ver Draft::whole)
+    bool draftIsWhole() const;
     /// \brief Momento del último guardado del borrador (para informar al recuperar).
     QDateTime draftTimestamp() const;
 
     /// \brief Un borrador huérfano encontrado al arrancar (de cualquier pestaña/sesión).
     struct Draft
     {
-        QString body;          ///< cuerpo Markdown del documento
+        QString body;          ///< el documento, con sus metadatos delante si los tiene
         QString originalPath;  ///< ruta del archivo asociado ("" = sin título)
         bool untitledText = false;  ///< texto plano sin título (ver saveDraft)
+        /// Lleva el documento entero. Uno de una versión anterior, no: le faltan los metadatos.
+        bool whole = false;
         QDateTime timestamp;   ///< último guardado del borrador
+        /// El archivo se ha guardado después que el borrador: ponérselo encima taparía lo nuevo.
+        bool outdated = false;
         QString bodyFile;      ///< ruta del .md del borrador (para borrarlo tras recuperar)
         QString metaFile;      ///< ruta del .path del borrador
     };
@@ -77,8 +83,8 @@ private:
     QString metaFilePath() const;   // <AppData>/recovery-draft-<slot>.path
     static QString baseDir();
 
-    // Lee el .path: la ruta, y si era la marca de texto plano sin título.
-    static QString readMeta(const QString &path, bool *untitledText);
+    // Lee el .path: la ruta, si era la marca de texto plano sin título y si el borrador va entero.
+    static QString readMeta(const QString &path, bool *untitledText, bool *whole);
     static QString readFile(const QString &path);
     static bool writeFile(const QString &path, const QString &text);
 

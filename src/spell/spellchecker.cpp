@@ -161,8 +161,9 @@ bool SpellChecker::isAvailable() const
 #endif
 }
 
-bool SpellChecker::isCorrect(const QString &word) const
+bool SpellChecker::isCorrect(const QString &written) const
 {
+    const QString word = mdspell::plainWord(written);
     if (word.isEmpty() || d->ignored.contains(word) || d->personal.contains(word))
         return true;
 #ifdef HAVE_HUNSPELL
@@ -170,8 +171,16 @@ bool SpellChecker::isCorrect(const QString &word) const
         return true;
     if (!d->utf8 && d->alphabet.isEmpty())
         return true;  // no se sabe leer este diccionario: mejor callar que marcarlo todo
-    const auto bytes = d->encode(word);
-    return bytes && d->hunspell->spell(*bytes);
+    const auto spelled = [this](const QString &form) {
+        const auto bytes = d->encode(form);
+        return bytes && d->hunspell->spell(*bytes);
+    };
+    if (spelled(word))
+        return true;
+    // Las marcas de unión se escriben en persa o en hindi; en los demás idiomas sobran.
+    QString bare = word;
+    bare.remove(QChar(0x200C)).remove(QChar(0x200D));
+    return bare != word && spelled(bare);
 #else
     return true;  // sin motor no marcamos nada
 #endif
@@ -181,7 +190,7 @@ QStringList SpellChecker::suggestions(const QString &word) const
 {
     QStringList out;
 #ifdef HAVE_HUNSPELL
-    if (const auto bytes = d->hunspell ? d->encode(word) : std::nullopt) {
+    if (const auto bytes = d->hunspell ? d->encode(mdspell::plainWord(word)) : std::nullopt) {
         for (const std::string &s : d->hunspell->suggest(*bytes))
             out << d->decode(s);
     }
@@ -194,11 +203,12 @@ QStringList SpellChecker::suggestions(const QString &word) const
 void SpellChecker::ignoreWord(const QString &word)
 {
     if (!word.isEmpty())
-        d->ignored.insert(word);
+        d->ignored.insert(mdspell::plainWord(word));
 }
 
-void SpellChecker::addToPersonal(const QString &word)
+void SpellChecker::addToPersonal(const QString &written)
 {
+    const QString word = mdspell::plainWord(written);
     if (word.isEmpty())
         return;
     d->personal.insert(word);

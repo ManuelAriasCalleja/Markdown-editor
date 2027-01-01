@@ -44,6 +44,7 @@ struct SyntaxColors {
     QColor math;     // foreground de los fragmentos con IsMathProperty
     QColor mark;     // fondo del resaltado `==texto==` (lo deriva ThemeController del tema)
     QColor link;     // enlaces (lo toma ThemeController del tema)
+    QColor page;     // la página (también del tema): de ella sale el color del título de un aviso
 };
 
 /// Colores de lo que encuentra la búsqueda: fondo y tinta de cada coincidencia, y
@@ -95,6 +96,10 @@ const QList<ThemeSpec> &allThemes();
 
 /// \brief Spec de un id (devuelve Light si no se encuentra, nunca falla).
 const ThemeSpec &specFor(ThemeId id);
+
+/// \brief Los colores que usa el resaltador con un tema: los suyos y los que salen de los demás
+/// (la marca `==texto==`, los enlaces y la página).
+SyntaxColors highlighterColors(const ThemeSpec &spec);
 
 /// \brief Convierte una clave persistente a su id (devuelve `fallback` si no existe).
 ThemeId idFromKey(const QString &key, ThemeId fallback);

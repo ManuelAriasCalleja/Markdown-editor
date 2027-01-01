@@ -35,7 +35,7 @@ sudo apt-get install libhunspell-dev          # 可选（拼写检查）
 ### 编译
 
 ```bash
-cmake -S . -B build && cmake --build build
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build
 ./build/md-editor [文件.md]
 ```
 
@@ -43,11 +43,12 @@ cmake -S . -B build && cmake --build build
 
 ### 在 Linux 上安装
 
-`install.sh` 脚本会编译一个体积最小的版本，并安装可执行文件、`.desktop` 启动项和桌面
+`install.sh` 脚本会编译程序，并安装可执行文件、`.desktop` 启动项和桌面
 图标：
 
 ```bash
 sudo ./install.sh                    # 安装到 /usr/local
+sudo ./install.sh -m                 # 体积最小的版本
 PREFIX="$HOME/.local" ./install.sh   # 用户级安装，无需 sudo
 ```
 

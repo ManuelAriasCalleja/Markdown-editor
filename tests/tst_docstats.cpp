@@ -1,5 +1,8 @@
 #include <QtTest>
 
+#include <QTextDocument>
+#include <QTextCursor>
+
 #include "docstats.h"
 
 // Pruebas de la estadística pura del documento (mdstats::analyze) que alimenta la
@@ -9,6 +12,7 @@ class TestDocStats : public QObject
     Q_OBJECT
 
 private slots:
+    void selectedCellsAreSeparateWords();
     void emptyTextIsAllZero();
     void countsWordsAndChars();
     void charsNoSpacesExcludesWhitespace();
@@ -183,6 +187,20 @@ void TestDocStats::countsCjkSentenceTerminators()
     QCOMPARE(mdstats::analyze(QString::fromUtf8(u8"好！真的？")).sentences, 2);
     // Y siguen colapsando en grupo, como los de la ASCII: «。。」» es un final.
     QCOMPARE(mdstats::analyze(QString::fromUtf8(u8"中文。。好")).sentences, 1);
+}
+
+void TestDocStats::selectedCellsAreSeparateWords()
+{
+    QTextDocument doc;
+    doc.setMarkdown(QStringLiteral("inicio\n\n| a | b |\n|---|---|\n| c | d |\n\nfin\n"));
+    QTextCursor c(&doc);
+    c.select(QTextCursor::Document);
+    const mdstats::DocStats selected = mdstats::analyze(c.selectedText());
+    const mdstats::DocStats whole = mdstats::analyze(doc.toPlainText());
+    QCOMPARE(selected.words, 6);
+    QCOMPARE(selected.chars, whole.chars);
+    QCOMPARE(selected.charsNoSpaces, whole.charsNoSpaces);
+    QCOMPARE(selected.paragraphs, whole.paragraphs);
 }
 
 QTEST_MAIN(TestDocStats)

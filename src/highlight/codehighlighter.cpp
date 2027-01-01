@@ -3,12 +3,15 @@
 
 #include "codehighlighter.h"
 
+#include "admonitions.h"
 #include "codeblock.h"
+#include "codescan.h"
 #include "literalhighlighter.h"
 #include "mark.h"
 #include "mathblocks.h"
+#include "rehighlight.h"
+#include "spellblock.h"
 #include "spellchecker.h"
-#include "spellscan.h"
 
 #include <QFont>
 #include <QTextBlock>
@@ -34,7 +37,7 @@ void CodeBlockHighlighter::setSyntaxColors(const mdtheme::SyntaxColors &colors)
     if (m_keywordColor == colors.keyword && m_stringColor == colors.string
         && m_commentColor == colors.comment && m_numberColor == colors.number
         && m_mathColor == colors.math && m_markColor == colors.mark
-        && m_linkColor == colors.link)
+        && m_linkColor == colors.link && m_pageColor == colors.page)
         return;
 
     m_keywordColor = colors.keyword;
@@ -44,8 +47,9 @@ void CodeBlockHighlighter::setSyntaxColors(const mdtheme::SyntaxColors &colors)
     m_mathColor = colors.math;
     m_markColor = colors.mark;
     m_linkColor = colors.link;
+    m_pageColor = colors.page;
     m_cache.clear();  // los colores de las reglas cambian con el tema
-    rehighlight();
+    rehighlightAll(*this);
 }
 
 const QList<CodeBlockHighlighter::Rule> &
@@ -72,19 +76,6 @@ CodeBlockHighlighter::rulesFor(const QString &language, const LangSpec &spec)
     rules.append({QRegularExpression(QStringLiteral("\\b[0-9][0-9._a-fA-FxXeE]*\\b")),
                   number});
 
-    QTextCharFormat string;
-    string.setForeground(m_stringColor);
-    rules.append({QRegularExpression(QStringLiteral("\"([^\"\\\\]|\\\\.)*\"")), string});
-    rules.append({QRegularExpression(QStringLiteral("'([^'\\\\]|\\\\.)*'")), string});
-
-    QTextCharFormat comment;
-    comment.setForeground(m_commentColor);
-    comment.setFontItalic(true);
-    if (spec.slash)
-        rules.append({QRegularExpression(QStringLiteral("//[^\n]*")), comment});
-    if (spec.hash)
-        rules.append({QRegularExpression(QStringLiteral("#[^\n]*")), comment});
-
     return *m_cache.insert(key, rules);
 }
 
@@ -100,6 +91,7 @@ void CodeBlockHighlighter::highlightBlock(const QString &text)
         highlightLinks();
         highlightMarks();
         highlightSpelling();
+        highlightAdmonition(text);
         return;
     }
 
@@ -115,11 +107,28 @@ void CodeBlockHighlighter::highlightBlock(const QString &text)
         }
     }
 
-    // Comentarios /* */ (pueden abarcar varias líneas dentro del bloque).
-    if (spec.block)
-        highlightMultilineComments(text);
-    else
-        setCurrentBlockState(0);
+    // Después de lo anterior: dentro de una cadena o un comentario no hay palabras clave.
+    QTextCharFormat string;
+    string.setForeground(m_stringColor);
+    QTextCharFormat comment;
+    comment.setForeground(m_commentColor);
+    comment.setFontItalic(true);
+    // Lo que queda sin cerrar no pasa de un bloque de código al siguiente.
+    const int state =
+        mdcodeblock::startsNextFence(currentBlock()) ? 0 : qMax(0, previousBlockState());
+    QList<mdsyntax::Token> tokens;
+    setCurrentBlockState(mdcodescan::scanLine(text, spec, state, &tokens));
+    for (const mdsyntax::Token &t : std::as_const(tokens))
+        setFormat(t.start, t.length, t.kind == mdsyntax::Kind::Comment ? comment : string);
+}
+
+void CodeBlockHighlighter::addFormat(int start, int length, const QTextCharFormat &extra)
+{
+    for (int i = start; i < start + length; ++i) {
+        QTextCharFormat merged = format(i);
+        merged.merge(extra);
+        setFormat(i, 1, merged);
+    }
 }
 
 void CodeBlockHighlighter::highlightMathFragments()
@@ -158,15 +167,25 @@ void CodeBlockHighlighter::highlightLinks()
     }
 }
 
+void CodeBlockHighlighter::highlightAdmonition(const QString &text)
+{
+    if (!m_pageColor.isValid() || !mdadmonition::isMarker(currentBlock()))
+        return;
+    const QString keyword = mdadmonition::markerKeyword(text);
+    QTextCharFormat fmt;
+    fmt.setForeground(mdadmonition::titleColor(keyword, m_pageColor));
+    const qsizetype end = text.indexOf(QChar::LineSeparator);
+    setFormat(0, int(end < 0 ? text.size() : end), fmt);
+}
+
 namespace {
 
 // Recorre los fragmentos de PROSA del bloque —saltando lo que no lo es: código en
 // línea (monoespaciado), fórmulas y enlaces— y llama a `apply` con el texto del
 // fragmento y su desplazamiento dentro del bloque.
 //
-// La regla de qué cuenta como prosa vivía copiada en el subrayado ortográfico y en
-// el resaltado de `==`: si mañana hay que excluir un cuarto tipo de fragmento, así
-// se toca en un solo sitio.
+// El corrector no va por aquí sino por `mdspell::wordsIn`: una palabra puede estar repartida
+// entre varios fragmentos.
 template <typename Apply>
 void forEachProseFragment(const QTextBlock &block, Apply apply)
 {
@@ -190,16 +209,21 @@ void CodeBlockHighlighter::highlightMarks()
         return;
     QTextCharFormat mark;
     mark.setBackground(m_markColor);
+    // Una marca puede llevar dentro negrita o código, que parten el texto en fragmentos: se
+    // busca en el bloque entero, sin contar los `==` de lo que no es prosa.
+    const QString text = currentBlock().text();
+    QString prose(text.size(), QChar::ObjectReplacementCharacter);
+    forEachProseFragment(currentBlock(), [&prose](const QString &piece, int offset) {
+        prose.replace(offset, piece.size(), piece);
+    });
     // El fondo es de la capa de presentación: no toca el Markdown (`==` viaja como
     // texto literal).
-    forEachProseFragment(currentBlock(), [this, &mark](const QString &text, int offset) {
-        for (const mdmark::Span &s : mdmark::spansIn(text)) {
-            // Solo el texto interior (entre los `==`), no los delimitadores.
-            const int innerLen = s.length - 4;
-            if (innerLen > 0)
-                setFormat(offset + s.start + 2, innerLen, mark);
-        }
-    });
+    for (const mdmark::Span &s : mdmark::spansIn(prose)) {
+        // Solo el texto interior (entre los `==`), no los delimitadores.
+        const int innerLen = s.length - 4;
+        if (innerLen > 0)
+            addFormat(s.start + 2, innerLen, mark);
+    }
 }
 
 void CodeBlockHighlighter::highlightSpelling()
@@ -208,42 +232,9 @@ void CodeBlockHighlighter::highlightSpelling()
         return;  // sin diccionario no se subraya nada (coste cero)
     const QTextCharFormat underline = misspelledFormat();
     // El subrayado es de la capa de presentación: no toca el Markdown.
-    forEachProseFragment(currentBlock(),
-                         [this, &underline](const QString &text, int offset) {
-        for (const mdspell::Word &w : mdspell::tokenize(text)) {
-            if (!m_spell->isCorrect(text.mid(w.start, w.length)))
-                setFormat(offset + w.start, w.length, underline);
-        }
-    });
-}
-
-void CodeBlockHighlighter::highlightMultilineComments(const QString &text)
-{
-    static const QRegularExpression startExpr(QStringLiteral("/\\*"));
-    static const QRegularExpression endExpr(QStringLiteral("\\*/"));
-
-    QTextCharFormat comment;
-    comment.setForeground(m_commentColor);
-    comment.setFontItalic(true);
-
-    setCurrentBlockState(0);
-
-    int startIndex = 0;
-    // Un comentario sin cerrar no pasa de un bloque de código al siguiente.
-    if (previousBlockState() != 1 || mdcodeblock::startsNextFence(currentBlock()))
-        startIndex = text.indexOf(startExpr);
-
-    while (startIndex >= 0) {
-        const QRegularExpressionMatch endMatch = endExpr.match(text, startIndex);
-        const int endIndex = endMatch.capturedStart();
-        int commentLength;
-        if (endIndex == -1) {
-            setCurrentBlockState(1);  // el comentario sigue en el bloque siguiente
-            commentLength = text.length() - startIndex;
-        } else {
-            commentLength = endIndex - startIndex + endMatch.capturedLength();
-        }
-        setFormat(startIndex, commentLength, comment);
-        startIndex = text.indexOf(startExpr, startIndex + commentLength);
-    }
+    const QTextBlock block = currentBlock();
+    const QString text = block.text();
+    for (const mdspell::Word &w : mdspell::wordsIn(block))
+        if (!m_spell->isCorrect(text.mid(w.start, w.length)))
+            addFormat(w.start, w.length, underline);
 }

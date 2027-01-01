@@ -41,7 +41,7 @@ QList<ThemeSpec> makeThemes()
         t.disabledText = QColor(0xa0, 0xa0, 0xa0);
         t.border = QColor(0xc0, 0xc0, 0xc0);
         t.syntax = {QColor(0x00, 0x00, 0xff), QColor(0xa3, 0x15, 0x15),
-                    QColor(0x00, 0x80, 0x00), QColor(0x09, 0x86, 0x58),
+                    QColor(0x00, 0x78, 0x00), QColor(0x08, 0x76, 0x4d),
                     QColor(0x0b, 0x6e, 0x7a)};
         t.search = {QColor(0xd5, 0x70, 0x00), QColor(0x00, 0x00, 0x00),
                     QColor(0x6a, 0x1b, 0x9a), QColor(0xff, 0xff, 0xff)};
@@ -73,7 +73,7 @@ QList<ThemeSpec> makeThemes()
         t.disabledText = QColor(0x7f, 0x7f, 0x7f);
         t.border = QColor(0x55, 0x55, 0x55);
         t.syntax = {QColor(0x56, 0x9c, 0xd6), QColor(0xce, 0x91, 0x78),
-                    QColor(0x6a, 0x99, 0x55), QColor(0xb5, 0xce, 0xa8),
+                    QColor(0x70, 0xa2, 0x5a), QColor(0xb5, 0xce, 0xa8),
                     QColor(0x7d, 0xd3, 0xfc)};
         t.search = {QColor(0xd9, 0x78, 0x0f), QColor(0x00, 0x00, 0x00),
                     QColor(0xff, 0xe1, 0x4d), QColor(0x00, 0x00, 0x00)};
@@ -104,8 +104,8 @@ QList<ThemeSpec> makeThemes()
         t.tooltipText = QColor(0xff, 0xff, 0xff);
         t.disabledText = QColor(0x8c, 0x95, 0x9f);
         t.border = QColor(0xd0, 0xd7, 0xde);
-        t.syntax = {QColor(0xcf, 0x22, 0x2e), QColor(0x0a, 0x30, 0x69),
-                    QColor(0x6e, 0x77, 0x81), QColor(0x05, 0x50, 0xae),
+        t.syntax = {QColor(0xc8, 0x21, 0x2c), QColor(0x0a, 0x30, 0x69),
+                    QColor(0x60, 0x68, 0x70), QColor(0x05, 0x50, 0xae),
                     QColor(0x82, 0x50, 0xdf)};
         t.search = {QColor(0xd5, 0x70, 0x00), QColor(0x00, 0x00, 0x00),
                     QColor(0x5a, 0x32, 0xa3), QColor(0xff, 0xff, 0xff)};
@@ -233,7 +233,7 @@ QList<ThemeSpec> makeThemes()
         t.button = QColor(0xee, 0xe8, 0xd5);           // base2
         t.buttonText = QColor(0x00, 0x2b, 0x36);       // base03
         t.brightText = QColor(0xd7, 0x27, 0x24);       // red oscurecido
-        t.link = QColor(0x20, 0x74, 0xaf);             // blue oscurecido
+        t.link = QColor(0x1f, 0x6f, 0xa8);             // blue oscurecido
         t.highlight = QColor(0x20, 0x74, 0xaf);        // blue oscurecido
         t.highlightedText = QColor(0xfd, 0xf6, 0xe3);  // base3
         t.tooltipBase = QColor(0xee, 0xe8, 0xd5);      // base2
@@ -241,10 +241,11 @@ QList<ThemeSpec> makeThemes()
         t.disabledText = QColor(0x93, 0xa1, 0xa1);     // base1
         t.border = QColor(0xca, 0xbf, 0xa0);           // base2 algo más oscuro
         // keyword=green, string=cyan, comment=base01, number=violet, math=blue,
-        // todos oscurecidos a ≥4.5:1 sobre base3.
-        t.syntax = {QColor(0x66, 0x75, 0x00), QColor(0x1f, 0x79, 0x72),
-                    QColor(0x58, 0x6e, 0x75), QColor(0x61, 0x66, 0xc0),
-                    QColor(0x20, 0x74, 0xaf)};
+        // todos oscurecidos a ≥4.5:1 sobre base3 y sobre el panel de código, también con la
+        // luz cálida (tst_themespec).
+        t.syntax = {QColor(0x5b, 0x69, 0x00), QColor(0x1c, 0x6e, 0x68),
+                    QColor(0x52, 0x66, 0x6d), QColor(0x52, 0x58, 0xba),
+                    QColor(0x1f, 0x6f, 0xa8)};
         t.search = {QColor(0xcb, 0x6a, 0x16), QColor(0x00, 0x00, 0x00),
                     QColor(0x5f, 0x27, 0x80), QColor(0xfd, 0xf6, 0xe3)};
         themes.append(t);
@@ -278,9 +279,9 @@ QList<ThemeSpec> makeThemes()
         t.disabledText = QColor(0x65, 0x7b, 0x83);     // base00
         t.border = QColor(0x58, 0x6e, 0x75);           // base01
         // keyword=green, string=cyan, comment=base1, number=violet, math=blue,
-        // los que no llegaban a 4.5:1 sobre base03 se aclaran conservando el matiz.
-        t.syntax = {QColor(0x85, 0x99, 0x00), QColor(0x2a, 0xa1, 0x98),
-                    QColor(0x93, 0xa1, 0xa1), QColor(0x85, 0x8a, 0xce),
+        // los que no llegaban a 4.5:1 sobre base03 o el panel de código se aclaran conservando el matiz.
+        t.syntax = {QColor(0x8d, 0xa2, 0x00), QColor(0x2c, 0xa9, 0xa0),
+                    QColor(0x93, 0xa1, 0xa1), QColor(0x8e, 0x93, 0xd2),
                     QColor(0x32, 0x95, 0xda)};
         t.search = {QColor(0xd9, 0x68, 0x2f), QColor(0x00, 0x00, 0x00),
                     QColor(0xf5, 0xd1, 0x42), QColor(0x00, 0x00, 0x00)};
@@ -320,6 +321,22 @@ const ThemeSpec &specFor(ThemeId id)
             return t;
     }
     return themes.first();  // Light: la tabla nunca está vacía
+}
+
+SyntaxColors highlighterColors(const ThemeSpec &spec)
+{
+    SyntaxColors colors = spec.syntax;
+    // Fondo del resaltado `==texto==`: mezcla del fondo del tema con un amarillo
+    // marcador (40 %). En temas claros da un amarillo pálido; en oscuros, un
+    // ámbar apagado. Así resalta pero el texto sigue legible en ambos.
+    const QColor marker(255, 214, 0);
+    const auto mix = [](int a, int b) { return int(a * 0.6 + b * 0.4); };
+    colors.mark = QColor(mix(spec.base.red(), marker.red()),
+                         mix(spec.base.green(), marker.green()),
+                         mix(spec.base.blue(), marker.blue()));
+    colors.link = spec.link;
+    colors.page = spec.base;
+    return colors;
 }
 
 ThemeId idFromKey(const QString &key, ThemeId fallback)

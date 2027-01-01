@@ -6,7 +6,6 @@
 #include <QCoreApplication>
 #include <QDesktopServices>
 #include <QDir>
-#include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QLocale>
@@ -18,7 +17,10 @@
 #include <QTextEdit>
 #include <QTimer>
 
+#include <algorithm>
+
 #include "appsettings.h"
+#include "diskfile.h"
 #include "documentio.h"
 #include "fileerrors.h"
 #include "focuseditor.h"
@@ -51,8 +53,8 @@ FileController::FileController(QTextEdit *editor, DocumentIo *documentIo,
 
 void FileController::startAutosave()
 {
-    // Lo abierto/recuperado al arrancar no cuenta como cambio pendiente.
-    m_autosaveDirty = false;
+    // Lo abierto al arrancar no cuenta como cambio pendiente.
+    m_autosaveDirty = m_documentIo->isModified() || m_split->isSourceDirty();
     m_autosaveTimer->start();
 }
 
@@ -60,7 +62,7 @@ QString FileController::currentBody() const
 {
     if (m_documentIo->isLiteral())
         return m_documentIo->literalText();
-    return m_split->isSourceDirty() ? m_split->sourceEditor()->toPlainText()
+    return m_split->isSourceDirty() ? m_split->sourceText()
                                     : mdtable::documentMarkdown(m_editor->document());
 }
 
@@ -93,20 +95,20 @@ bool FileController::openFile(const QString &path)
         return false;
     }
     // El front matter se conserva pero no se muestra: avisamos para que no
-    // parezca que se ha perdido.
+    // parezca que se ha perdido. Los avisos se suman: uno no puede tapar a otro.
+    QString message = path;
     if (m_documentIo->hasFrontMatter())
-        emit statusMessage(QCoreApplication::translate("MainWindow",
-                               "%1 — front matter conservado").arg(path), 0);
-    else if (m_documentIo->isModified())
-        emit statusMessage(QCoreApplication::translate("MainWindow",
+        message = QCoreApplication::translate("MainWindow",
+                                              "%1 — front matter conservado").arg(message);
+    if (m_documentIo->isModified())
+        message = QCoreApplication::translate("MainWindow",
                                "%1 — convertido a UTF-8: guárdalo para conservar el cambio")
-                               .arg(path), 0);
-    else if (m_documentIo->hadMixedEol())
-        emit statusMessage(QCoreApplication::translate("MainWindow",
+                               .arg(message);
+    if (m_documentIo->hadMixedEol())
+        message = QCoreApplication::translate("MainWindow",
                                "%1 — mezcla finales de línea: se unificarán al guardar")
-                               .arg(path), 0);
-    else
-        emit statusMessage(path, 0);
+                               .arg(message);
+    emit statusMessage(message, 0);
 
     restoreCursorPosition();  // reabre el documento donde se dejó
     return true;
@@ -116,12 +118,13 @@ bool FileController::loadFromDisk(const QString &path, const QString &title,
                                   const QString &what, bool *failed)
 {
     QString error;
+    // Al recargar un archivo que se convirtió y no se ha guardado vale la respuesta de entonces.
+    const QString known =
+        path == m_documentIo->currentFile() ? m_documentIo->legacyEncoding() : QString();
     if (m_documentIo->load(path, &error))
         return true;
 
-    if (m_documentIo->decodeFailed()) {
-        QFile file(path);
-        const QByteArray bytes = file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    if (QByteArray bytes; m_documentIo->decodeFailed() && mdfile::read(path, &bytes, &error)) {
         QString language = AppSettings::language();
         if (language.isEmpty())
             language = QLocale::system().name();
@@ -129,6 +132,13 @@ bool FileController::loadFromDisk(const QString &path, const QString &title,
             mdlegacy::declaredCharset(bytes, mdformat::forPath(path).charset);
         const QList<mdlegacy::Encoding> encodings =
             mdlegacy::candidates(bytes, language, declared);
+        const bool stillValid = std::any_of(
+            encodings.cbegin(), encodings.cend(),
+            [&known](const mdlegacy::Encoding &e) { return e.name == known; });
+        if (stillValid && m_documentIo->load(path, &error, known)) {
+            emit windowModifiedChanged(m_documentIo->isModified());
+            return true;
+        }
         if (!encodings.isEmpty()) {
             LegacyEncodingDialog dialog(path, bytes, encodings, m_parent);
             if (dialog.exec() != QDialog::Accepted)
@@ -216,14 +226,27 @@ bool FileController::saveAs()
 
     if (path.isEmpty())
         return false;
-    if (QFileInfo(path).suffix().isEmpty()) {
-        const bool toMarkdown = current.literal && chosenFilter == filterFor(markdown);
+    // Con «Todos los archivos» o en un texto literal, lo que va detrás del punto es lo que se
+    // ha pedido. Un Markdown con otra extensión se abriría como código.
+    const bool asMarkdown = chosenFilter == filterFor(markdown);
+    if (asMarkdown || QFileInfo(path).suffix().isEmpty()) {
+        const bool toMarkdown = current.literal && asMarkdown;
         const QStringList &extensions = (toMarkdown ? markdown : current).extensions;
         path = mdsavepath::withExtension(m_parent, path,
                                          extensions.isEmpty() ? QFileInfo(currentFile).suffix()
                                                               : extensions.constFirst());
         if (path.isEmpty())
             return false;
+    }
+    if (m_openElsewhere && m_openElsewhere(path)) {
+        // Quedarían dos pestañas del mismo archivo, cada una pisando lo que guarda la otra.
+        QMessageBox::warning(
+            m_parent, QCoreApplication::translate("MainWindow", "No se pudo guardar"),
+            QCoreApplication::translate("MainWindow",
+                "«%1» está abierto en otra pestaña, en esta ventana o en otra. Ciérrala antes de "
+                "reemplazarlo, o guarda este documento con otro nombre.")
+                .arg(QFileInfo(path).fileName()));
+        return false;
     }
 
     return writeToFile(path);
@@ -280,20 +303,52 @@ bool FileController::maybeSave()
     }
 }
 
-void FileController::autosaveDraft()
+bool FileController::maybeHandOver()
+{
+    if (!maybeSave())
+        return false;
+    m_discarded.reset();
+    if (m_documentIo->isModified())
+        m_discarded = draftText();
+    return true;
+}
+
+bool FileController::handedOverAsIs() const
+{
+    return m_discarded && *m_discarded == draftText();
+}
+
+QString FileController::draftText() const
+{
+    if (m_documentIo->isLiteral())
+        return currentBody();
+    return m_split->isSourceDirty() ? m_split->sourceWithFrontMatter()
+                                    : m_documentIo->withFrontMatter(currentBody());
+}
+
+bool FileController::autosaveDraft()
 {
     if (!m_autosaveDirty)
-        return;  // nada cambió desde el último volcado: no reescribir
-    m_autosaveDirty = false;
+        return true;  // nada cambió desde el último volcado: no reescribir
 
     // Hay cambios sin guardar si el documento difiere de lo último guardado, o si
     // se está editando en modo fuente (cuyos cambios aún no se han volcado).
     const bool modified = m_documentIo->isModified() || m_split->isSourceDirty();
-    if (modified)
-        m_recovery->saveDraft(m_documentIo->currentFile(), currentBody(),
-                              m_documentIo->isLiteral());
-    else
+    if (!modified) {
         m_recovery->clearDraft();  // el documento coincide con el disco
+    } else if (!m_recovery->saveDraft(m_documentIo->currentFile(), draftText(),
+                                      m_documentIo->isLiteral())) {
+        // Sigue pendiente: se vuelve a intentar en el próximo ciclo.
+        if (!m_autosaveFailed)
+            emit statusMessage(QCoreApplication::translate("MainWindow",
+                                   "No se puede escribir la copia de recuperación: guarda el "
+                                   "documento para no arriesgar los cambios."), 0);
+        m_autosaveFailed = true;
+        return false;
+    }
+    m_autosaveDirty = false;
+    m_autosaveFailed = false;
+    return true;
 }
 
 void FileController::rememberCursorPosition()
@@ -310,7 +365,7 @@ void FileController::restoreCursorPosition()
         return;
     const int pos = AppSettings::cursorPosition(file);
     if (pos <= 0)
-        return;
+        return;  // se queda al principio, donde lo deja la carga
     QTextEdit *editor = m_split->primaryEditor();
     QTextCursor cursor = editor->textCursor();
     // characterCount() incluye el carácter final de bloque; el último índice
@@ -320,17 +375,30 @@ void FileController::restoreCursorPosition()
     editor->ensureCursorVisible();
 }
 
-void FileController::restoreBody(const QString &body)
+void FileController::restoreBody(const QString &body, bool whole)
 {
-    if (m_documentIo->isLiteral())
+    if (m_documentIo->isLiteral()) {
         m_split->sourceEditor()->setPlainText(body);
-    else if (m_renderBody)
-        m_renderBody(body);
+        return;
+    }
+    QString text = body;
+    // Un borrador de una versión anterior no los trae: se quedan los del archivo. En uno de ahora,
+    // si no están es que se han quitado.
+    if (const QString frontMatter = DocumentIo::takeFrontMatter(text); whole || !frontMatter.isEmpty())
+        m_documentIo->setFrontMatter(frontMatter);
+    if (m_renderBody)
+        m_renderBody(text);
+    m_editor->moveCursor(QTextCursor::Start);
+    m_split->refreshSourceFromDocument();
 }
 
 void FileController::loadUntitledBody(mdformat::Id format, const QString &body)
 {
     m_split->toggleSourceMode(false);
+    if (!mdformat::byId(format).literal) {
+        m_documentIo->loadFromString(body);
+        return;
+    }
     // Conserva el formato aunque falte el archivo: un .txt renderizado como Markdown
     // perdería saltos de línea y espacios.
     m_documentIo->reset(format);
@@ -342,18 +410,18 @@ bool FileController::recoverDraft()
     if (!m_recovery->hasDraft())
         return false;
     return loadRecoveredDraft(m_recovery->draftOriginalPath(), m_recovery->draftBody(),
-                              m_recovery->draftIsUntitledText());
+                              m_recovery->draftIsUntitledText(), false, m_recovery->draftIsWhole());
 }
 
 bool FileController::loadRecoveredDraft(const QString &original, const QString &body,
-                                        bool untitledText)
+                                        bool untitledText, bool apart, bool whole)
 {
-    if (!original.isEmpty() && QFileInfo::exists(original)) {
+    if (!apart && !original.isEmpty() && QFileInfo::exists(original)) {
         // Abre el documento guardado (fija ruta, baseUrl y la línea base) y le
         // superpone el cuerpo del borrador: así queda asociado a su archivo pero
         // marcado como modificado (el borrador difiere de lo guardado).
         if (openFile(original))
-            restoreBody(body);
+            restoreBody(body, whole);
         else
             loadUntitledBody(mdformat::forPath(original).id, body);
     } else {
@@ -365,5 +433,7 @@ bool FileController::loadRecoveredDraft(const QString &original, const QString &
     emit windowModifiedChanged(m_documentIo->isModified());
     emit statusMessage(QCoreApplication::translate("MainWindow",
                            "Documento recuperado de la sesión anterior"), 5000);
-    return true;
+    // Ya, y no en el próximo ciclo: quien llama va a borrar el borrador de antes.
+    m_autosaveDirty = true;
+    return autosaveDraft();
 }

@@ -13,7 +13,9 @@
 #include <QTextTable>
 
 #include "fencescan.h"
+#include "mathblocks.h"
 #include "sentinels.h"
+#include "tableedit.h"
 
 namespace mdquote {
 
@@ -22,6 +24,15 @@ namespace {
 int levelOf(const QTextBlockFormat &format)
 {
     return format.intProperty(QTextFormat::BlockQuoteLevel);
+}
+
+// Lo que lleva delante lo que contiene al bloque: un elemento lo dice en su lista.
+int indentOf(const QTextBlock &block)
+{
+    if (const QTextTable *table = QTextCursor(mdtable::isTableFiller(block) ? block.previous() : block).currentTable())
+        return mdtable::listLevel(table);
+    return block.textList() ? qMax(0, block.textList()->format().indent() - 1)
+                            : block.blockFormat().indent();
 }
 
 QStringList pathOf(const QTextBlockFormat &format)
@@ -97,29 +108,53 @@ int splitLevel(const QTextBlockFormat &before, const QTextBlockFormat &after)
     return -1;
 }
 
+void joinQuotes(const QTextBlock &before, const QTextBlock &after, int quotes)
+{
+    for (int level = splitLevel(before.blockFormat(), after.blockFormat()); level >= 0 && level < quotes;
+         level = splitLevel(before.blockFormat(), after.blockFormat())) {
+        const QString own = pathOf(after.blockFormat()).at(level);
+        const QString id = pathOf(before.blockFormat()).at(level);
+        for (QTextBlock b = after; b.isValid() && levelOf(b.blockFormat()) > level; b = b.next()) {
+            QStringList path = pathOf(b.blockFormat());
+            if (path.value(level) != own)
+                break;
+            setId(path, level, id);
+            setPath(b, path);
+        }
+    }
+}
+
 QString protect(const QString &markdown)
 {
     if (!markdown.contains(QLatin1Char('>')))
         return markdown;
     static const QRegularExpression itemRe(
-        QStringLiteral("^(?:[ \\t]*(?:[-*+]|\\d{1,9}[.)])[ \\t]{1,4})+(?=>)"));
+        QStringLiteral("^(?:[ \\t]*(?:[-*+]|\\d{1,9}[.)])[ \\t]{1,4}+)+(?=>)"));
     // Lo que no puede seguir un párrafo de la cita de la línea de antes.
     static const QRegularExpression startRe(
         QStringLiteral("^ {0,3}(?:#{1,6}[ \\t]|[-*+][ \\t]|1[.)][ \\t]|```|~~~|(?:[-*_][ \\t]*){3,}$)"));
     const auto quotesIn = [](const QString &line) {
         return int(QStringView{line}.left(mdfence::quotePrefixLen(line)).count(QLatin1Char('>')));
     };
-    const QStringList lines = markdown.split(QLatin1Char('\n'));
+    QStringList lines = markdown.split(QLatin1Char('\n'));
     QStringList out;
     out.reserve(lines.size());
-    const QList<bool> indented = mdfence::indentedCode(lines);
-    mdfence::Tracker tracker;
+    QList<mdfence::Place> places;
+    const QList<bool> indented = mdfence::indentedCode(lines, nullptr, &places);
+    const QList<bool> formulas = mdmath::formulaLines(markdown, lines);
     int last = 0;     // nivel de cita de la última línea con texto
+    qsizetype kept = 0;  // hasta ahí, las de una cita sin nada que se queda
     int between = -1;  // el menor de las líneas en blanco que van detrás; -1 si no hay
     for (qsizetype i = 0; i < lines.size(); ++i) {
         const QString &line = lines.at(i);
-        const mdfence::Tracker::Line kind = tracker.feed(line, indented.at(i));
-        const int quotes = quotesIn(line);
+        const mdfence::Tracker::Line kind = places.at(i).kind;
+        const bool code = indented.at(i);
+        const int quotes = code ? places.at(i).quotes : quotesIn(line);
+        if (formulas.at(i)) {
+            between = -1;
+            out << line;
+            continue;
+        }
         if (kind == mdfence::Tracker::Line::Code || kind == mdfence::Tracker::Line::Closes) {
             last = quotes;
             between = -1;
@@ -128,11 +163,47 @@ QString protect(const QString &markdown)
         }
         if (line.mid(mdfence::quotePrefixLen(line)).trimmed().isEmpty()) {
             between = between < 0 ? quotes : qMin(between, quotes);
+            // De una cita que empieza por un `>` a secas dentro de un elemento, Qt hace otro elemento. Y una sin
+            // nada más no se ve: en una lista sobra.
+            if (places.at(i).opensQuote && last < quotes && i >= kept) {
+                qsizetype next = i + 1;
+                while (next < lines.size() && quotesIn(lines.at(next)) >= quotes
+                       && lines.at(next).mid(mdfence::quotePrefixLen(lines.at(next))).trimmed().isEmpty())
+                    ++next;
+                const bool empty = next == lines.size() || quotesIn(lines.at(next)) < quotes;
+                const bool bullet = i > 0 && places.at(i - 1).inner > places.at(i - 1).content
+                                    && mdfence::isBareBullet(lines.at(i - 1));
+                // Debajo de una viñeta sin nada, una línea en blanco acabaría su elemento: se quita.
+                const qsizetype from = mdfence::quotePrefixLen(line, last);
+                const qsizetype column = mdfence::columnsOf(line, from, line.indexOf(QLatin1Char('>'), from));
+                const bool within = bullet && places.at(i - 1).quotes == last && column >= places.at(i - 1).inner;
+                const bool goesOn = next < lines.size() && places.at(next).quotes == last
+                                    && places.at(next).content >= places.at(qMax(i, qsizetype(1)) - 1).inner;
+                // Si acaba un elemento de dentro, sin ella lo que sigue pasaría a ser suyo.
+                qsizetype above = i - 1;
+                while (above > 0 && (places.at(above).goesOn || lines.at(above).trimmed().isEmpty()))
+                    --above;
+                const bool ends = above >= 0 && places.at(above).quotes == last && column < places.at(above).inner;
+                if (empty && (places.at(i).depth == 0 || ends || (bullet && !(within && goesOn)))) {
+                    kept = next;
+                } else {
+                    if (!within)
+                        out << mdfence::blankLine(line.left(from));
+                    // Lo demás de la cita, en la columna en la que empieza: más adentro sería de ese elemento.
+                    for (qsizetype n = next; ends && n < lines.size() && places.at(n).quotes >= quotes; ++n) {
+                        const qsizetype bar = lines.at(n).indexOf(QLatin1Char('>'), mdfence::quotePrefixLen(lines.at(n), last));
+                        if (bar >= 0 && !lines.at(n).contains(QLatin1Char('\t')))
+                            lines[n] = lines.at(n).left(mdfence::quotePrefixLen(lines.at(n), last))
+                                       + QString(column, QLatin1Char(' ')) + lines.at(n).mid(bar);
+                    }
+                    i = next - 1;
+                    continue;
+                }
+            }
             out << line;
             continue;
         }
-        const bool code = indented.at(i);
-        if (between >= 0 && between < qMin(last, quotes) && !code) {
+        if (between >= 0 && between < qMin(last, quotes)) {
             qsizetype bar = -1;  // la `>` de la cita que empieza
             for (int n = 0; n <= between; ++n)
                 bar = line.indexOf(QLatin1Char('>'), bar + 1);
@@ -140,10 +211,8 @@ QString protect(const QString &markdown)
             out << prefix + mdsentinel::kBlockSeparator
                 << (prefix.trimmed().isEmpty() ? QString() : prefix);
         }
-        const QRegularExpressionMatch item = itemRe.match(line);
-        const int level = code ? 0
-                          : item.hasMatch() ? quotesIn(line.mid(item.capturedLength()))
-                                            : quotes;
+        const QRegularExpressionMatch item = code ? QRegularExpressionMatch() : itemRe.match(line);
+        const int level = item.hasMatch() ? quotesIn(line.mid(item.capturedLength())) : quotes;
         const bool lazy = between < 0 && level < last && !item.hasMatch()
                           && !startRe.match(line.mid(mdfence::quotePrefixLen(line))).hasMatch();
         if (!lazy)
@@ -205,10 +274,8 @@ void insertSeparators(QTextDocument *clone)
         QTextBlockFormat format;
         if (level > 0)
             format.setProperty(QTextFormat::BlockQuoteLevel, level);
-        if (!inTable(b))
-            format.setIndent(previous.textList()
-                                 ? b.blockFormat().indent()
-                                 : qMin(b.blockFormat().indent(), previous.blockFormat().indent()));
+        if (!inTable(b) || indentOf(b) > 0)
+            format.setIndent(previous.textList() ? indentOf(b) : qMin(indentOf(b), indentOf(previous)));
         QTextCursor c(clone);
         if (inTable(previous)) {
             // Al final de una celda se quedaría dentro de la tabla.

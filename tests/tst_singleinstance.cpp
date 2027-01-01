@@ -2,7 +2,11 @@
 
 #include "singleinstance.h"
 
+#include <QLocalServer>
+
+#include <atomic>
 #include <future>
+#include <memory>
 
 // Pruebas de la coordinación entre instancias: el protocolo y la línea de comandos
 // (puros), el registro por orden de creación y la entrega real por socket entre
@@ -20,7 +24,20 @@ private slots:
     void fallsBackWhenTheLatestCloses();
     void prunesDeadEntries();
     void adoptedReachesTheOrigin();
-    void detectsOtherLiveInstances();
+    void detectsEarlierLiveInstances();
+    void isFoundWithAnotherTemporaryFolder_data();
+    void isFoundWithAnotherTemporaryFolder();
+    void knowsWhatAnotherHasOpen();
+    void hungLatestIsSkipped();
+    void busyOwnerKeepsItsFile_data();
+    void busyOwnerKeepsItsFile();
+    void busyInstanceSaysWhatItHas();
+    void loneBusyInstanceIsWaitedFor();
+    void loneHungInstanceGivesThePathsBack();
+    void thousandsOfPathsArrive();
+    void registryIsNeverSeenHalfWritten();
+    void stoppingCollectsWhatHadArrived();
+    void launchWithoutPathsIsNotLost();
     void registryIsPrivateToTheUser();
     void openFilesGoToTheirOwner();
     void asyncSendDoesNotBlockAndDelivers();
@@ -161,22 +178,294 @@ void TestSingleInstance::adoptedReachesTheOrigin()
     QCOMPARE(msg.args, (QStringList{QStringLiteral("/x.md")}));
 }
 
-void TestSingleInstance::detectsOtherLiveInstances()
+void TestSingleInstance::detectsEarlierLiveInstances()
 {
-    SingleInstance me, other;
+    SingleInstance me, later;
     QVERIFY(me.listen(uniq("g"), registry()));
     // Solo yo (más una entrada huérfana de un cierre anómalo): no hay otra viva.
     QFile f(registry());
     QVERIFY(f.open(QIODevice::Append | QIODevice::Text));
     f.write(("\n" + uniq("huerfana")).toUtf8());
     f.close();
-    QVERIFY(!SingleInstance::otherInstancesAlive(me.name(), registry(), 300));
-    QCOMPARE(SingleInstance::registeredNames(registry()), (QStringList{me.name()}));  // y se retira
-    // Con otra viva, sí. (La conexión se acepta a nivel de sistema: no hace falta bucle.)
-    QVERIFY(other.listen(uniq("h"), registry()));
-    QVERIFY(SingleInstance::otherInstancesAlive(me.name(), registry(), 300));
+    QVERIFY(!SingleInstance::earlierInstancesAlive(me.name(), registry(), 300));
+    QCOMPARE(SingleInstance::registeredNames(registry()), (QStringList{me.name(), uniq("huerfana")}));
+    // De dos que arrancan a la vez, solo la segunda ve a otra: la primera se queda la sesión.
+    // (La conexión se acepta a nivel de sistema: no hace falta bucle.)
+    QVERIFY(later.listen(uniq("h"), registry()));
+    QVERIFY(!SingleInstance::earlierInstancesAlive(me.name(), registry(), 300));
+    QVERIFY(SingleInstance::earlierInstancesAlive(later.name(), registry(), 300));
+    QCOMPARE(SingleInstance::registeredNames(registry()),  // y la huérfana se retira
+             (QStringList{me.name(), later.name()}));
     // Registro inutilizable (vacío): sin otras, sin error.
-    QVERIFY(!SingleInstance::otherInstancesAlive(me.name(), QString(), 100));
+    QVERIFY(!SingleInstance::earlierInstancesAlive(later.name(), QString(), 100));
+}
+
+void TestSingleInstance::isFoundWithAnotherTemporaryFolder_data()
+{
+    QTest::addColumn<QByteArray>("runtime");
+    QTest::newRow("la del entorno") << qgetenv("XDG_RUNTIME_DIR");
+    QTest::newRow("sin carpeta de ejecución") << QByteArray();
+    QDir(m_dir.path()).mkdir(QString(100, QLatin1Char('x')));
+    const QString tooLong = m_dir.filePath(QString(100, QLatin1Char('x')));
+    QFile::setPermissions(tooLong, QFileDevice::ReadOwner | QFileDevice::WriteOwner
+                                       | QFileDevice::ExeOwner);
+    QTest::newRow("no cabe el socket") << QFile::encodeName(tooLong);
+}
+
+// Con el socket o el registro en la carpeta temporal, otro TMPDIR hacía dar por muerta a la que vive.
+void TestSingleInstance::isFoundWithAnotherTemporaryFolder()
+{
+    if (QSysInfo::kernelType() == QLatin1String("winnt"))
+        QSKIP("en Windows los sockets no son archivos");
+    QFETCH(QByteArray, runtime);
+    const QByteArray ownRuntime = qgetenv("XDG_RUNTIME_DIR");
+    const auto restore = qScopeGuard([&] {
+        ownRuntime.isNull() ? qunsetenv("XDG_RUNTIME_DIR") : qputenv("XDG_RUNTIME_DIR", ownRuntime);
+    });
+    runtime.isNull() ? qunsetenv("XDG_RUNTIME_DIR") : qputenv("XDG_RUNTIME_DIR", runtime);
+    SingleInstance first, second;
+    const QString name = SingleInstance::instanceName(QCoreApplication::applicationPid());
+    const QString registryFile = SingleInstance::registryFile();
+    QVERIFY2(QFileInfo(name).isAbsolute(), qPrintable(name));
+    QVERIFY(first.listen(name, registry()));
+    QVERIFY(second.listen(uniq("p"), registry()));
+    const QByteArray before = qgetenv("TMPDIR");
+    QTemporaryDir another;
+    qputenv("TMPDIR", QFile::encodeName(another.path()));
+    const bool found = SingleInstance::earlierInstancesAlive(second.name(), registry(), 300);
+    const QString registryFromThere = SingleInstance::registryFile();
+    if (before.isNull())
+        qunsetenv("TMPDIR");
+    else
+        qputenv("TMPDIR", before);
+    QVERIFY(found);
+    QCOMPARE(registryFromThere, registryFile);
+    QCOMPARE(SingleInstance::registeredNames(registry()), (QStringList{name, uniq("p")}));
+}
+
+void TestSingleInstance::knowsWhatAnotherHasOpen()
+{
+    SingleInstance self, other;
+    QVERIFY(other.listen(uniq("o1"), registry()));
+    QVERIFY(self.listen(uniq("o2"), registry()));
+    other.setOpenFilesProvider([](const QStringList &paths) {
+        return paths.filter(QStringLiteral("/a.md"));
+    });
+    self.setOpenFilesProvider([](const QStringList &paths) { return paths; });  // no cuenta
+    for (const bool open : {true, false}) {
+        const QString path = open ? QStringLiteral("/a.md") : QStringLiteral("/b.md");
+        auto done = std::async(std::launch::async, [&] {
+            return SingleInstance::isOpenInAnother(path, self.name(), registry(), 3000);
+        });
+        QTRY_VERIFY(done.wait_for(std::chrono::seconds(0)) == std::future_status::ready);
+        QCOMPARE(done.get(), open);
+    }
+}
+
+// Un servidor que acepta la conexión y nunca lee: lo que hace el sistema por un proceso colgado.
+static void addHung(QLocalServer &server, const QString &name, const QString &registry)
+{
+    QVERIFY(server.listen(name));
+    QFile f(registry);
+    QVERIFY(f.open(QIODevice::Append | QIODevice::Text));
+    f.write(("\n" + name).toUtf8());
+}
+
+void TestSingleInstance::hungLatestIsSkipped()
+{
+    SingleInstance alive;
+    QVERIFY(alive.listen(uniq("q"), registry()));
+    QLocalServer hung;
+    addHung(hung, uniq("r"), registry());
+    QSignalSpy spy(&alive, &SingleInstance::messageReceived);
+    for (const QStringList &paths : {QStringList{QStringLiteral("/b.md")}, QStringList()}) {
+        spy.clear();
+        auto done = std::async(std::launch::async, [&] {
+            return SingleInstance::deliverPaths(paths, nullptr, registry(), 3000);
+        });
+        QVERIFY(spy.wait(5000));
+        QVERIFY(done.get());
+        QCOMPARE(spy.first().first().value<SingleInstance::Message>().args, paths);
+    }
+}
+
+void TestSingleInstance::busyOwnerKeepsItsFile_data()
+{
+    QTest::addColumn<bool>("busyIsLatest");
+    QTest::addColumn<bool>("owns");
+    QTest::newRow("la última, que lo tiene") << true << true;
+    QTest::newRow("la última, que no lo tiene") << true << false;
+    QTest::newRow("una anterior, que lo tiene") << false << true;
+}
+
+// Cargando un documento grande no atiende a nada: si es ese mismo, no puede ir a otra; y si no lo es, no
+// hay por qué esperarla.
+void TestSingleInstance::busyOwnerKeepsItsFile()
+{
+    QFETCH(bool, busyIsLatest);
+    QFETCH(bool, owns);
+    const QStringList paths{QStringLiteral("/grande.md")};
+    std::atomic_int idleGot = 0;
+    std::atomic_bool ready = false;
+    // La que está libre, en su propio hilo; la ocupada es este.
+    const auto startIdle = [&] {
+        std::unique_ptr<QThread> thread(QThread::create([&] {
+            SingleInstance idle;
+            idle.listen(uniq("libre"), registry());
+            connect(&idle, &SingleInstance::messageReceived, &idle, [&] { ++idleGot; });
+            ready = true;
+            QEventLoop loop;
+            while (!QThread::currentThread()->isInterruptionRequested())
+                loop.processEvents(QEventLoop::AllEvents, 20);
+        }));
+        thread->start();
+        while (!ready)
+            QThread::msleep(5);
+        return thread;
+    };
+    SingleInstance busy;
+    std::unique_ptr<QThread> idle;
+    if (busyIsLatest)
+        idle = startIdle();
+    QVERIFY(busy.listen(uniq("ocupada"), registry()));
+    if (!busyIsLatest)
+        idle = startIdle();
+    if (owns)
+        busy.setOpenFiles(paths);
+    QSignalSpy spy(&busy, &SingleInstance::messageReceived);
+    auto done = std::async(std::launch::async, [&] {
+        return SingleInstance::deliverPaths(paths, nullptr, registry(), 5000);
+    });
+    // Este hilo no atiende a nadie mientras espera: está ocupado.
+    const bool soon = done.wait_for(std::chrono::milliseconds(1500)) == std::future_status::ready;
+    const bool delivered = done.get();
+    if (owns)
+        QVERIFY(spy.wait(5000));
+    QThread::msleep(100);
+    idle->requestInterruption();
+    idle->wait();
+    QVERIFY(delivered);
+    QVERIFY(soon);
+    QCoreApplication::processEvents();
+    QCOMPARE(spy.count(), owns ? 1 : 0);
+    QCOMPARE(idleGot.load(), owns ? 0 : 1);
+}
+
+void TestSingleInstance::busyInstanceSaysWhatItHas()
+{
+    SingleInstance self, busy;
+    QVERIFY(busy.listen(uniq("x1"), registry()));
+    QVERIFY(self.listen(uniq("x2"), registry()));
+    busy.setOpenFiles({QStringLiteral("/a.md")});
+    QVERIFY(SingleInstance::isOpenInAnother(QStringLiteral("/a.md"), self.name(), registry(), 3000));
+    QVERIFY(!SingleInstance::isOpenInAnother(QStringLiteral("/b.md"), self.name(), registry(), 3000));
+    // Lo que se le ha pedido abrir y aún no ha visto también cuenta.
+    QVERIFY(SingleInstance::sendTo(busy.name(), {SingleInstance::kOpen, {QStringLiteral("/b.md")}}, 1000));
+    QVERIFY(SingleInstance::isOpenInAnother(QStringLiteral("/b.md"), self.name(), registry(), 3000));
+}
+
+// Si no hay otra, se la espera; y si no vuelve en sí, lo abre quien llama y ella ya no.
+void TestSingleInstance::loneBusyInstanceIsWaitedFor()
+{
+    const QStringList paths{QStringLiteral("/n.md")};
+    for (const bool wakes : {true, false}) {
+        SingleInstance busy;
+        QVERIFY(busy.listen(uniq("y"), registry()));
+        QSignalSpy spy(&busy, &SingleInstance::messageReceived);
+        QStringList leftover;
+        auto done = std::async(std::launch::async, [&] {
+            return SingleInstance::deliverPaths(paths, &leftover, registry(), wakes ? 5000 : 1500);
+        });
+        if (wakes)
+            QThread::msleep(1000);
+        else
+            done.wait();
+        QTRY_VERIFY(done.wait_for(std::chrono::seconds(0)) == std::future_status::ready);
+        QCOMPARE(done.get(), wakes);
+        QTest::qWait(100);
+        QCOMPARE(spy.count(), wakes ? 1 : 0);
+        QCOMPARE(leftover, wakes ? QStringList() : paths);
+    }
+}
+
+void TestSingleInstance::loneHungInstanceGivesThePathsBack()
+{
+    QFile::remove(registry());
+    QLocalServer hung;
+    addHung(hung, uniq("s"), registry());
+    QStringList leftover;
+    QVERIFY(!SingleInstance::deliverPaths({QStringLiteral("/b.md")}, &leftover, registry(), 900));
+    QCOMPARE(leftover, QStringList{QStringLiteral("/b.md")});
+    QFile::remove(registry());
+}
+
+void TestSingleInstance::thousandsOfPathsArrive()
+{
+    SingleInstance server;
+    QVERIFY(server.listen(uniq("t"), registry()));
+    QSignalSpy spy(&server, &SingleInstance::messageReceived);
+    QStringList paths;
+    for (int i = 0; i < 8000; ++i)
+        paths << QStringLiteral("/%1/%2.md").arg(QString(80, QLatin1Char('x'))).arg(i);
+    auto done = std::async(std::launch::async, [&] {
+        return SingleInstance::deliverPaths(paths, nullptr, registry(), 5000);
+    });
+    QVERIFY(spy.wait(8000));
+    QVERIFY(done.get());
+    QCOMPARE(spy.first().first().value<SingleInstance::Message>().args, paths);
+}
+
+void TestSingleInstance::registryIsNeverSeenHalfWritten()
+{
+    SingleInstance fixed;
+    QVERIFY(fixed.listen(uniq("u"), registry()));
+    std::atomic_bool finished = false;
+    const std::unique_ptr<QThread> writer(QThread::create([&] {
+        while (!finished) {
+            SingleInstance passing;
+            passing.listen(uniq("v"), registry());
+        }
+    }));
+    writer->start();
+    int missing = 0;
+    for (int i = 0; i < 3000; ++i)
+        if (!SingleInstance::registeredNames(registry()).contains(fixed.name()))
+            ++missing;
+    finished = true;
+    writer->wait();
+    QCOMPARE(missing, 0);
+}
+
+void TestSingleInstance::stoppingCollectsWhatHadArrived()
+{
+    SingleInstance server;
+    QVERIFY(server.listen(uniq("w"), registry()));
+    QSignalSpy spy(&server, &SingleInstance::messageReceived);
+    auto sent = std::async(std::launch::async, [&] {
+        return SingleInstance::sendTo(uniq("w"),
+                                      {SingleInstance::kOpen, {QStringLiteral("/x.md")}}, 1000);
+    });
+    QVERIFY(sent.get());  // aceptado por el sistema; el servidor aún no lo ha mirado
+    QCOMPARE(spy.count(), 0);
+    server.stop();
+    QCOMPARE(spy.count(), 1);
+    QVERIFY(SingleInstance::registeredNames(registry()).isEmpty());
+    QVERIFY(!SingleInstance::sendTo(uniq("w"), {SingleInstance::kOpen, {}}, 200));
+}
+
+void TestSingleInstance::launchWithoutPathsIsNotLost()
+{
+    const QString open = SingleInstance::kOpen;
+    QVERIFY(!SingleInstance::relaunchArguments({}));
+    QVERIFY(!SingleInstance::relaunchArguments({{SingleInstance::kAdopted, {QStringLiteral("/a.md")}}}));
+    const auto blank = SingleInstance::relaunchArguments({{open, {}}});
+    QVERIFY(blank.has_value());
+    QVERIFY(SingleInstance::parseArguments(*blank).paths.isEmpty());
+    const auto files = SingleInstance::relaunchArguments(
+        {{open, {}}, {open, {QStringLiteral("/a.md")}}, {open, {QStringLiteral("/--b.md")}}});
+    QVERIFY(files.has_value());
+    QCOMPARE(*files, (QStringList{QStringLiteral("--"), QStringLiteral("/a.md"),
+                                  QStringLiteral("/--b.md")}));
 }
 
 void TestSingleInstance::registryIsPrivateToTheUser()

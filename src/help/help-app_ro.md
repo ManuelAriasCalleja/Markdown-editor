@@ -40,7 +40,7 @@ serializat înapoi în Markdown pur.
   categorie); reapare în meniul de mai sus alături de cele predefinite. **Gestionează
   șabloanele…** (la finalul acelui meniu) permite editarea sau ștergerea lor.
 - **Fișier → Deschide…** (Ctrl+O) deschide un `.md` existent. Aplicația reține
-  ultimele deschise în **Fișier → Deschise recent**.
+  ultimele deschise în **Fișier → Deschide recente**.
 - **Fișier → Importă** deschide un document dintr-un alt format, convertindu-l în
   Markdown într-o filă nouă fără titlu (originalul nu este modificat): **Din HTML…**
   (o pagină web), **Din EPUB…** (o carte; capitolele sunt citite în ordine) și **Alte
@@ -95,7 +95,7 @@ Poți avea mai multe documente deschise în același timp, fiecare în **fila** 
   cele care aveau un fișier pe disc).
 - Eticheta arată numele fișierului și un punct (•) când există modificări
   nesalvate.
-- **Clic dreapta** pe o filă oferă **Deschide folderul care conține**,
+- **Clic dreapta** pe o filă oferă **Deschide folderul documentului**,
   **Copiază numele fișierului** și **Copiază calea completă**.
 - La închiderea aplicației, documentele deschise sunt reținute și toate redeschise
   la următoarea pornire.
@@ -111,14 +111,14 @@ pentru metadate precum `title`, `lang` etc., folosite la export.
 Selectează un fragment și aplică formatarea din bara de instrumente sau din meniul
 **Format**:
 
-- **Aldin** (Ctrl+B), **Cursiv** (Ctrl+I), **Subliniat** (Ctrl+U),
+- **Îngroșat** (Ctrl+B), **Cursiv** (Ctrl+I), **Subliniat** (Ctrl+U),
   **Tăiat** (Ctrl+Shift+X).
 - **Cod în linie** (Ctrl+E) pentru fragmente `monospațiate`.
-- **Link** (Ctrl+K): adaugă `[text](url)` peste selecție.
+- **Legătură** (Ctrl+K): adaugă `[text](url)` peste selecție.
 - **Evidențiază** (Ctrl+Shift+H): încadrează selecția în `==marcaj==`; textul apare
   cu fundal de evidențiere. Deoarece `==` nu este sintaxă Markdown standard, se
   salvează ca text literal.
-- **Exponent** (Ctrl+Shift++) și **indice** (Ctrl+Shift+-): ridică sau coboară textul
+- **Exponent** (Ctrl+Shift+E) și **Indice** (Ctrl+Shift+-): ridică sau coboară textul
   selectat; salvate ca `^text^` și `~text~` (stil Pandoc).
 
 Butoanele din bară reflectă formatarea activă sub cursor.
@@ -132,10 +132,11 @@ editorul îl „sare” în loc să-l dubleze.
 bloc urmat de un spațiu transformă rândul pe loc (fără a lăsa marcajul): `#` …
 `######` + spațiu → titlu H1…H6; `>` → citat; `-`, `*` sau `+` → listă cu
 marcatori; `1.` (sau `1)`) → listă numerotată. Produce același format ca bara.
+Într-o listă, `[ ]` sau `[x]` + spațiu → casetă de sarcină.
 
 ## Titluri, liste și blocuri
 
-- **Titluri** H1–H6 din **Format → Titlu** sau cu Ctrl+1 … Ctrl+6.
+- **Titluri** H1–H6 din **Format → H1** … **H6** sau cu Ctrl+1 … Ctrl+6.
   **Promovează/retrogradează** titlul de la cursor cu un nivel prin
   Ctrl+Shift+[ / Ctrl+Shift+].
 - **Liste**: cu marcatori (Ctrl+Shift+U), numerotate (Ctrl+Shift+O) și de
@@ -148,13 +149,13 @@ marcatori; `1.` (sau `1)`) → listă numerotată. Produce același format ca ba
   limbajul unui bloc de cod (având cursorul în interior) pentru a-i evidenția
   sintaxa.
 - Când treci cu **mouse-ul** peste un bloc de cod, în colțul din dreapta sus apar **limbajul** (clic pentru a-l schimba) și un buton de **copiere**.
-- **Indentare**: **Format → Mărește/Micșorează indentarea** (Ctrl+] / Ctrl+[)
+- **Indentare**: **Format → Mărește indentarea** și **Micșorează indentarea** (Ctrl+] / Ctrl+[)
   imbrică listele și citatele.
 
 ## Transformarea textului și clipboardul
 
 - **Editare → Transformă textul** schimbă majusculele/minusculele:
-  **MAJUSCULE**, **minuscule** și **Capitalizează**. Acționează asupra selecției
+  **MAJUSCULE**, **minuscule** și **Capitalizează cuvintele**. Acționează asupra selecției
   sau, dacă nu există selecție, asupra cuvântului de sub cursor.
 - **Editare → Sortează liniile** sortează alfabetic liniile selectate. Aici
   selecția chiar este necesară: fără ea nu face nimic.
@@ -177,7 +178,7 @@ marcatori; `1.` (sau `1)`) → listă numerotată. Produce același format ca ba
 
 ## Linkuri și imagini
 
-- **Inserare → Link…** deschide o fereastră cu text și URL. O selecție existentă
+- **Inserare → Legătură…** deschide o fereastră cu text și URL. O selecție existentă
   este folosită ca text.
 - **Ctrl+clic** pe un link îl deschide în browserul sistemului; la trecerea cu
   mouse-ul, URL-ul apare într-un indiciu lângă cursor și în bara de stare.
@@ -191,7 +192,7 @@ marcatori; `1.` (sau `1)`) → listă numerotată. Produce același format ca ba
   URL). Dacă documentul este deja salvat, calea se scrie **relativă** la `.md`,
   ca documentul să rămână portabil.
 - **Lipirea unei imagini** din clipboard (Ctrl+V sau **Inserare → Lipește
-  imagine**) o salvează ca PNG lângă `.md` și o inserează ca
+  imaginea**) o salvează ca PNG lângă `.md` și o inserează ca
   `![alt](cale-relativă)` în loc să o încorporeze: astfel supraviețuiește
   conversiei dus-întors în Markdown (imaginile încorporate nu).
 - Tragerea unui fișier imagine peste fereastră **nu** o inserează: ca orice alt
@@ -209,7 +210,7 @@ marcatori; `1.` (sau `1)`) → listă numerotată. Produce același format ca ba
 
 ## Casete, simboluri și scurtături de text
 
-- **Inserare → Casetă** creează un *callout* în stil GitHub: un citat a cărui primă
+- **Inserare → Casetă evidențiată** creează un *callout* în stil GitHub: un citat a cărui primă
   linie este `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]` sau `[!CAUTION]`.
   Este afișat cu fundal colorat și titlu colorat și salvat ca Markdown compatibil
   cu GitHub.
@@ -240,12 +241,12 @@ care îl repeți des…
 
 ## Tabele
 
-- Când cursorul este **într-un tabel**, deasupra apare o **bară flotantă** cu butoane pentru a insera/șterge rânduri și coloane și a alinia coloana.
+- Când cursorul este **într-un tabel**, deasupra editorului apare un **rând de butoane** pentru a insera/șterge rânduri și coloane și a alinia coloana.
 - **Tab** trece la celula următoare, iar **Shift+Tab** la cea anterioară; **Tab** în ultima celulă adaugă un rând.
 - **Inserare → Tabel…** cere rânduri și coloane și creează tabelul acolo unde
   este cursorul.
 - **Inserare → Tabel din clipboard** transformă într-un tabel datele TSV/CSV
-  (coloane separate prin tabulatori sau virgule) copiate dintr-o foaie de calcul sau
+  (coloane separate prin tabulatori, virgule sau punct și virgulă) copiate dintr-o foaie de calcul sau
   dintr-un fișier CSV.
 - Acțiunile meniului **Tabel** (adaugă/elimină rând sau coloană, aliniază coloana)
   sunt active doar când cursorul este într-un tabel.
@@ -358,31 +359,31 @@ Elementele unei liste au poziția și prima lor valoare, ca să poată fi deoseb
 Poți **trage** o intrare din structură pentru a **reordona** acea secțiune —titlul,
 conținutul și subsecțiunile ei— în document, fără a schimba nivelul. În plus,
 **Inserare → Cuprins (TOC)** plasează în document o listă imbricată a titlurilor.
-**Vizualizare → Mergi la titlu…** (Ctrl+G) sare la un titlu tastând o parte din
+**Vizualizare → Salt la titlu…** (Ctrl+G) sare la un titlu tastând o parte din
 textul lui, iar **Salt la linie…** (Ctrl+L) duce cursorul la un anumit număr de
-linie (în vizualizarea sursă, la linia din Markdown). **Paleta de comenzi**
+linie (în vizualizarea sursă, la linia din Markdown). **Paletă de comenzi**
 (Ctrl+Shift+P) găsește și execută orice acțiune din meniuri tastând o parte din
 numele ei.
 
 ## Statistici despre document
 
-- **Vizualizare → Statistici despre document…** arată cuvinte, caractere (cu și
+- **Vizualizare → Statisticile documentului…** arată cuvinte, caractere (cu și
   fără spații), paragrafe, propoziții și timpul estimat de citire (al
   documentului sau al selecției).
-- **Vizualizare → Arată contorul de cuvinte** activează un contor permanent în bara
+- **Vizualizare → Afișează numărul de cuvinte** activează un contor permanent în bara
   de stare.
 - **Vizualizare → Afișează linia și coloana** arată poziția cursorului (linia și
   coloana) în bara de stare.
 
 ## Mod fără distrageri
 
-**Vizualizare → Fără distrageri** (F11) intră pe ecran complet cu meniul și barele
+**Vizualizare → Mod fără distrageri** (F11) intră pe ecran complet cu meniul și barele
 ascunse și textul centrat într-o coloană de citire. Structura, dacă este vizibilă,
 rămâne lipită de blocul central. ESC sau F11 ies.
 
 ## Mod de concentrare
 
-**Vizualizare → Mod de concentrare** (F12) te ajută să te concentrezi pe ceea ce scrii
+**Vizualizare → Mod focalizare** (F12) te ajută să te concentrezi pe ceea ce scrii
 fără a ieși din fereastra normală. Un singur comutator activează două lucruri
 deodată:
 
@@ -437,7 +438,7 @@ setarea aplicației sau, în ultimă instanță, din limba sistemului). În PDF 
 încorporate titlul și autorul când se află în front matter (`title`, `author`).
 
 Poți, de asemenea, să exporți **doar selecția în PDF** și să folosești
-**Previzualizarea tipăririi**.
+**Previzualizare tipărire**.
 
 **Fișier → Tipărește** (Ctrl+P) deschide dialogul sistemului; **Tipărește selecția**
 tipărește doar ce este selectat.
@@ -451,7 +452,7 @@ paginii în subsol (`N / M`) la tipărire și la exportul PDF.
 - **Vizualizare → Temă** oferă Luminoasă, Întunecată, GitHub Light, GitHub Dark,
   Monokai, Contrast ridicat, Solarized Light și Solarized Dark. **Urmează sistemul** potrivește tema
   luminoasă/întunecată cu cea a sistemului de operare.
-- **Vizualizare → Lumină caldă nocturnă** atenuează albastrurile fundalului în
+- **Vizualizare → Temă → Lumină caldă nocturnă** atenuează albastrurile fundalului în
   funcție de oră.
 - **Vizualizare → Spațiere între rânduri** stabilește înălțimea rândului în editor: Simplă, 1,5 rânduri sau Dublă.
 - **Vizualizare → Evidențiază linia curentă** marchează linia cursorului cu un fundal subtil.
@@ -487,12 +488,12 @@ ce scriai.
 | Tipărește                 | Ctrl+P           |
 | Preferințe                | Ctrl+,           |
 | Anulează / Refă           | Ctrl+Z / Ctrl+Y  |
-| Aldin / Cursiv            | Ctrl+B / Ctrl+I  |
+| Îngroșat / Cursiv         | Ctrl+B / Ctrl+I  |
 | Subliniat / Tăiat         | Ctrl+U / Ctrl+Shift+X |
 | Cod în linie              | Ctrl+E           |
-| Link                      | Ctrl+K           |
+| Legătură                  | Ctrl+K           |
 | Evidențiază (==marcaj==)  | Ctrl+Shift+H     |
-| Exponent / Indice         | Ctrl+Shift++ / Ctrl+Shift+- |
+| Exponent / Indice         | Ctrl+Shift+E / Ctrl+Shift+- |
 | Lipește ca text simplu    | Ctrl+Shift+V     |
 | Lipește ca Markdown       | Ctrl+Alt+V       |
 | Caută / Înlocuiește       | Ctrl+F / Ctrl+H  |

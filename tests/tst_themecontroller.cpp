@@ -1,5 +1,9 @@
 #include <QtTest>
 
+#include <QTimer>
+#include <QScopeGuard>
+#include <QComboBox>
+#include <QCheckBox>
 #include <QApplication>
 #include <QColor>
 #include <QCoreApplication>
@@ -11,6 +15,9 @@
 #include <QTextEdit>
 #include <QTextFragment>
 
+#include "themespec.h"
+#include "preferencesdialog.h"
+#include "mainwindow.h"
 #include "appsettings.h"
 #include "codehighlighter.h"
 #include "themecontroller.h"
@@ -23,6 +30,7 @@ class TestThemeController : public QObject
     Q_OBJECT
 
 private slots:
+    void preferencesFollowTheActiveTheme();
     void initTestCase();
     void cleanup();
     void appliesDarkAndEmitsSignal();
@@ -171,6 +179,38 @@ void TestThemeController::retargetRecolorsNewEditor()
     theme.retarget(&b, &hb);
 
     QCOMPARE(firstAnchorColor(b), mdtheme::specFor(mdtheme::ThemeId::Dark).link);
+}
+
+void TestThemeController::preferencesFollowTheActiveTheme()
+{
+    MainWindow w;
+    w.m_theme->applyTheme(mdtheme::ThemeId::Monokai);
+    bool done = false;
+    QTimer::singleShot(0, &w, [&] {
+        auto *dialog = qobject_cast<PreferencesDialog *>(QApplication::activeModalWidget());
+        QVERIFY(dialog);
+        const QScopeGuard close([dialog] { dialog->close(); });
+        const QString monokai = QStringLiteral("Monokai");
+        QComboBox *themes = nullptr;
+        for (QComboBox *combo : dialog->findChildren<QComboBox *>())
+            if (combo->findText(monokai) >= 0)
+                themes = combo;
+        QVERIFY(themes);
+        QCOMPARE(themes->currentText(), monokai);
+        const int before = themes->currentIndex();
+        for (QCheckBox *check : dialog->findChildren<QCheckBox *>())
+            if (check->text() == QStringLiteral("Seguir el sistema")) {
+                check->click();
+                check->click();
+            }
+        QVERIFY(w.m_theme->currentTheme() != mdtheme::ThemeId::Monokai);
+        QVERIFY(themes->currentIndex() != before);
+        themes->setCurrentIndex(before);  // y se puede volver a elegir
+        QCOMPARE(w.m_theme->currentTheme(), mdtheme::ThemeId::Monokai);
+        done = true;
+    });
+    QMetaObject::invokeMethod(&w, &MainWindow::openPreferences);
+    QVERIFY(done);
 }
 
 QTEST_MAIN(TestThemeController)

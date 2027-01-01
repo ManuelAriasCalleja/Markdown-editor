@@ -29,7 +29,7 @@ QString shortened(QStringView text)
 {
     constexpr int kMaxLength = 60;
     const bool cut = text.size() > kMaxLength;
-    QString result = text.left(kMaxLength).toString().simplified();
+    QString result = mdsyntax::leftWhole(text, kMaxLength).toString().simplified();
     if (cut)
         result += QChar(0x2026);
     return result;
@@ -378,25 +378,17 @@ Result iniOutline(const QString &text)
     QList<std::pair<QString, int>> sections;  // `[a]` contiene a `[a.b]`
     bool repeated = false;                    // `[[a]]`, elemento de una lista
     int state = 0;
-    int brackets = 0;  // lista de varias líneas sin cerrar
-    static const QRegularExpression section(QStringLiteral("^\\s*\\[[^\\[\\]\",]*[^\\[\\]\",\\d\\s.]"));
     const QStringList lines = text.split(QLatin1Char('\n'));
     for (qsizetype n = 0; n < lines.size(); ++n) {
         const QString &line = lines.at(n);
-        const int before = state;
+        const int list = mddatasyntax::iniListIndent(state);
         QList<Token> tokens;
         state = mddatasyntax::scanIni(line, state, &tokens);
         const qsizetype i = firstNonBlank(line);
-        if (i == line.size() || tokens.isEmpty())
-            if (brackets == 0)
-                continue;
-        if (before > 0)
-            continue;  // sigue un texto de varias líneas
-        const Token first = tokens.isEmpty() ? Token() : tokens.constFirst();
-        const bool starts = !tokens.isEmpty() && first.start == i;
-        if (starts && first.kind == Kind::Tag
-            && (brackets == 0 || (i == 0 && section.match(line).hasMatch()))) {
-            brackets = 0;
+        if (tokens.isEmpty() || tokens.constFirst().start != i)
+            continue;
+        const Token first = tokens.constFirst();
+        if (first.kind == Kind::Tag) {
             QString name = line.mid(i, first.length);
             repeated = name.startsWith(QLatin1String("[[")) && name.endsWith(QLatin1String("]]"));
             name = name.mid(repeated ? 2 : 1).chopped(repeated ? 2 : 1).trimmed();
@@ -406,34 +398,13 @@ Result iniOutline(const QString &text)
             const int item = items.add(int(qMin<qsizetype>(sections.size(), kMaxLevel)) + 1,
                                        shortened(name), n, i);
             sections.append({name, item});
-            continue;
-        }
-        qsizetype from = i;
-        if (brackets == 0) {
-            if (!starts || first.kind != Kind::Attribute)
-                continue;
-            const qsizetype keyEnd = first.start + first.length;
+        } else if (first.kind == Kind::Attribute && (list < 0 || i <= list)) {
+            // Más adentro que la clave de una lista abierta es parte de ella.
             items.add(int(qMin<qsizetype>(sections.size(), kMaxLevel)) + 1,
                       unquoted(QStringView(line).mid(i, first.length)), n, i);
-            from = firstNonBlank(line, keyEnd) + 1;
+            const qsizetype from = firstNonBlank(line, first.start + first.length) + 1;
             if (repeated)
                 items.label(sections.constLast().second, simpleValue(line, from, tokens));
-            from = firstNonBlank(line, from);
-            if (from >= line.size() || line.at(from) != QLatin1Char('['))
-                continue;
-        }
-        // Lo que siga hasta cerrar la lista no son claves ni secciones.
-        qsizetype t = 0;
-        for (qsizetype k = from; k < line.size(); ++k) {
-            while (t < tokens.size() && tokens.at(t).start + tokens.at(t).length <= k)
-                ++t;
-            if (t < tokens.size() && tokens.at(t).start <= k
-                && (tokens.at(t).kind == Kind::String || tokens.at(t).kind == Kind::Comment))
-                continue;
-            if (line.at(k) == QLatin1Char('['))
-                ++brackets;
-            else if (line.at(k) == QLatin1Char(']'))
-                brackets = qMax(0, brackets - 1);
         }
     }
     return items.take();

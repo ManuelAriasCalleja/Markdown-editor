@@ -6,6 +6,8 @@
 #include <QChar>
 #include <QHash>
 
+#include <algorithm>
+
 #include "installcmd.h"
 
 namespace mdspell {
@@ -44,6 +46,19 @@ char32_t charAt(const QString &text, int i)
         return QChar::surrogateToUcs4(c, text.at(i + 1));
     return c.unicode();
 }
+// Lo que solo puede ir detrás de una letra: las tildes sueltas de un texto descompuesto (como los
+// de macOS), el guion opcional y las marcas de unión de algunas escrituras.
+bool continuesWord(char32_t c)
+{
+    const QChar::Category category = QChar::category(c);
+    return category == QChar::Mark_NonSpacing || category == QChar::Mark_SpacingCombining
+        || c == 0x00AD || c == 0x200C || c == 0x200D;
+}
+// El signo de los ordinales (1.º, 2.ª, nº), que para Unicode es una letra.
+bool isOrdinal(QChar c)
+{
+    return c == QChar(0x00BA) || c == QChar(0x00AA);
+}
 bool isWordChar(char32_t c)
 {
     return (QChar::isLetterOrNumber(c) || (c < 0x10000 && isApostrophe(QChar(char16_t(c)))))
@@ -65,7 +80,7 @@ QList<Word> tokenize(const QString &text)
         bool hasDigit = false;
         bool hasLetter = false;
         bool hasSymbolLetter = false;
-        while (i < n && isWordChar(charAt(text, i))) {
+        while (i < n && (isWordChar(charAt(text, i)) || continuesWord(charAt(text, i)))) {
             const char32_t c = charAt(text, i);
             if (QChar::requiresSurrogates(c))
                 hasSymbolLetter = true;
@@ -81,6 +96,14 @@ QList<Word> tokenize(const QString &text)
             continue;
         int ws = start;
         int we = i;
+        if (std::any_of(text.cbegin() + ws, text.cbegin() + we, isOrdinal)) {
+            // Lo de delante del punto es de la misma abreviatura: n.º, M.ª
+            if (isOrdinal(text.at(ws)) && ws > 0 && text.at(ws - 1) == QLatin1Char('.')
+                && !words.isEmpty() && words.last().length <= 2
+                && words.last().start + words.last().length == ws - 1)
+                words.removeLast();
+            continue;
+        }
         while (ws < we && isApostrophe(text.at(ws)))
             ++ws;
         while (we > ws && isApostrophe(text.at(we - 1)))
@@ -89,6 +112,13 @@ QList<Word> tokenize(const QString &text)
             words.append({ws, we - ws});
     }
     return words;
+}
+
+QString plainWord(const QString &word)
+{
+    QString plain = word;
+    plain.remove(QChar(0x00AD));
+    return plain.normalized(QString::NormalizationForm_C);
 }
 
 QString pickDictionary(const QString &lang, const QStringList &available)
@@ -163,39 +193,52 @@ QString dictionaryInstallCommand(const QString &lang, const QString &productType
     return mdinstall::packageCommand(platform, dictionaryPackage(lang));
 }
 
-QPair<QString, QString> dictionaryUrls(const QString &lang)
+namespace {
+// Un diccionario del repositorio: con qué nombre se guarda y dónde está allí.
+struct Download {
+    QString name;
+    QString path;
+};
+// Cada idioma lleva a una variante (las de scripts/fetch-dictionaries.sh, ver el .h), que es la que
+// reciben los países que no están.
+Download downloadFor(const QString &lang)
 {
-    // Misma tabla que scripts/fetch-dictionaries.sh (ver el comentario del .h).
-    static const QHash<QString, QString> kPaths = {
-        {QStringLiteral("es_es"), QStringLiteral("es/es_ES")},
-        {QStringLiteral("en_us"), QStringLiteral("en/en_US")},
-        {QStringLiteral("de_de"), QStringLiteral("de/de_DE_frami")},
-        {QStringLiteral("fr_fr"), QStringLiteral("fr_FR/dictionaries/fr")},
-        {QStringLiteral("it_it"), QStringLiteral("it_IT/it_IT")},
-        {QStringLiteral("pt_br"), QStringLiteral("pt_BR/pt_BR")},
-        {QStringLiteral("pl_pl"), QStringLiteral("pl_PL/pl_PL")},
-        {QStringLiteral("nl_nl"), QStringLiteral("nl_NL/nl_NL")},
-        {QStringLiteral("ro_ro"), QStringLiteral("ro/ro_RO")},
+    static const QHash<QString, Download> kDownloads = {
+        {QStringLiteral("es"), {QStringLiteral("es_ES"), QStringLiteral("es/es_ES")}},
+        {QStringLiteral("es_mx"), {QStringLiteral("es_MX"), QStringLiteral("es/es_MX")}},
+        {QStringLiteral("es_ar"), {QStringLiteral("es_AR"), QStringLiteral("es/es_AR")}},
+        {QStringLiteral("en"), {QStringLiteral("en_US"), QStringLiteral("en/en_US")}},
+        {QStringLiteral("en_gb"), {QStringLiteral("en_GB"), QStringLiteral("en/en_GB")}},
+        {QStringLiteral("en_au"), {QStringLiteral("en_AU"), QStringLiteral("en/en_AU")}},
+        {QStringLiteral("en_ca"), {QStringLiteral("en_CA"), QStringLiteral("en/en_CA")}},
+        {QStringLiteral("en_za"), {QStringLiteral("en_ZA"), QStringLiteral("en/en_ZA")}},
+        {QStringLiteral("de"), {QStringLiteral("de_DE"), QStringLiteral("de/de_DE_frami")}},
+        {QStringLiteral("de_at"), {QStringLiteral("de_AT"), QStringLiteral("de/de_AT_frami")}},
+        {QStringLiteral("de_ch"), {QStringLiteral("de_CH"), QStringLiteral("de/de_CH_frami")}},
+        {QStringLiteral("fr"), {QStringLiteral("fr_FR"), QStringLiteral("fr_FR/dictionaries/fr")}},
+        {QStringLiteral("it"), {QStringLiteral("it_IT"), QStringLiteral("it_IT/it_IT")}},
+        {QStringLiteral("pt"), {QStringLiteral("pt_BR"), QStringLiteral("pt_BR/pt_BR")}},
+        {QStringLiteral("pt_pt"), {QStringLiteral("pt_PT"), QStringLiteral("pt_PT/pt_PT")}},
+        {QStringLiteral("pl"), {QStringLiteral("pl_PL"), QStringLiteral("pl_PL/pl_PL")}},
+        {QStringLiteral("nl"), {QStringLiteral("nl_NL"), QStringLiteral("nl_NL/nl_NL")}},
+        {QStringLiteral("ro"), {QStringLiteral("ro_RO"), QStringLiteral("ro/ro_RO")}},
     };
-    // Un idioma sin región (es, de…) se resuelve a la variante que se empaqueta,
-    // que es lo que el usuario espera al pedir «español» sin más.
-    static const QHash<QString, QString> kBase = {
-        {QStringLiteral("es"), QStringLiteral("es_es")},
-        {QStringLiteral("en"), QStringLiteral("en_us")},
-        {QStringLiteral("de"), QStringLiteral("de_de")},
-        {QStringLiteral("fr"), QStringLiteral("fr_fr")},
-        {QStringLiteral("it"), QStringLiteral("it_it")},
-        {QStringLiteral("pt"), QStringLiteral("pt_br")},
-        {QStringLiteral("pl"), QStringLiteral("pl_pl")},
-        {QStringLiteral("nl"), QStringLiteral("nl_nl")},
-        {QStringLiteral("ro"), QStringLiteral("ro_ro")},
-    };
-
     QString key = lang.toLower();
     key.replace(QLatin1Char('-'), QLatin1Char('_'));
-    if (!kPaths.contains(key))
-        key = kBase.value(key.section(QLatin1Char('_'), 0, 0));
-    const QString path = kPaths.value(key);
+    const auto exact = kDownloads.constFind(key.section(QLatin1Char('_'), 0, 1));
+    return exact != kDownloads.cend() ? *exact
+                                      : kDownloads.value(key.section(QLatin1Char('_'), 0, 0));
+}
+}  // namespace
+
+QString downloadName(const QString &lang)
+{
+    return downloadFor(lang).name;
+}
+
+QPair<QString, QString> dictionaryUrls(const QString &lang)
+{
+    const QString path = downloadFor(lang).path;
     if (path.isEmpty())
         return {};
 

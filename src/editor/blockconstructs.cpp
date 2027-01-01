@@ -4,17 +4,26 @@
 #include "blockconstructs.h"
 
 #include <QChar>
+#include <QRegularExpression>
 #include <QStringList>
 #include <QTextBlock>
 #include <QTextCursor>
 #include <QTextDocument>
 #include <QTextEdit>
+#include <QTextFragment>
 #include <QTextTable>
 
+#include <memory>
+
+#include "admonitions.h"
 #include "codeblock.h"
+#include "htmlanchors.h"
+#include "listprefix.h"
 #include "markdownrender.h"
+#include "mathblocks.h"
 #include "quotes.h"
 #include "tableedit.h"
+#include "typography.h"
 
 // ---------------------------------------------------------------------------
 // Transformaciones de texto puras
@@ -45,9 +54,9 @@ QString mdblock::removeBlockquoteMarkers(const QString &markdown)
     return result.join(QLatin1Char('\n'));
 }
 
-QString mdblock::fenceCode(const QString &plainText)
+bool mdblock::admitsBlocks(const QTextBlock &block)
 {
-    return QLatin1String("```\n") + plainText + QLatin1String("\n```");
+    return !mdcodeblock::isCode(block.blockFormat()) && !QTextCursor(block).currentTable();
 }
 
 // ---------------------------------------------------------------------------
@@ -56,9 +65,24 @@ QString mdblock::fenceCode(const QString &plainText)
 
 namespace {
 
+// ¿Son dos líneas seguidas del mismo bloque de código? El sangrado no tiene valla.
+bool sameCode(const QTextBlock &a, const QTextBlock &b)
+{
+    const QTextBlockFormat before = a.blockFormat();
+    const QTextBlockFormat after = b.blockFormat();
+    const int fences = int(before.hasProperty(QTextFormat::BlockCodeFence))
+                       + int(after.hasProperty(QTextFormat::BlockCodeFence));
+    if (fences > 0)
+        return mdcodeblock::sameFence(before, after);
+    return mdcodeblock::isCode(before) && mdcodeblock::isCode(after)
+           && before.intProperty(QTextFormat::BlockQuoteLevel)
+                  == after.intProperty(QTextFormat::BlockQuoteLevel);
+}
+
 // Expande el cursor a bloques completos. Si `c` no es nulo, abarca además todos
 // los bloques contiguos que pertenecen al mismo constructo (p. ej. todas las
-// líneas de un bloque de código o de una cita de varias líneas).
+// líneas de un bloque de código o de una cita de varias líneas). Un bloque de código no se parte
+// nunca: lo que se ponga en una de sus líneas es para todo él.
 void expandSelection(QTextCursor &cursor, const BlockConstruct *c)
 {
     QTextDocument *doc = cursor.document();
@@ -75,6 +99,11 @@ void expandSelection(QTextCursor &cursor, const BlockConstruct *c)
         while (last < doc->blockCount() - 1 && together(last, last + 1))
             ++last;
     }
+    while (first > 0 && sameCode(doc->findBlockByNumber(first - 1), doc->findBlockByNumber(first)))
+        --first;
+    while (last < doc->blockCount() - 1
+           && sameCode(doc->findBlockByNumber(last), doc->findBlockByNumber(last + 1)))
+        ++last;
 
     const QTextBlock fb = doc->findBlockByNumber(first);
     const QTextBlock lb = doc->findBlockByNumber(last);
@@ -82,11 +111,32 @@ void expandSelection(QTextCursor &cursor, const BlockConstruct *c)
     cursor.setPosition(lb.position() + lb.length() - 1, QTextCursor::KeepAnchor);
 }
 
+// insertFragment une el primer bloque del fragmento con el vacío en el que se inserta, que se queda
+// sin su formato (un encabezado, una valla). Si es un elemento de lista no lo une, y el vacío sobra.
+void repairFirstBlock(QTextCursor &cursor, int start, const QTextDocumentFragment &fragment)
+{
+    QTextDocument source;
+    QTextCursor(&source).insertFragment(fragment);
+    const QTextBlock first = source.begin();
+    const QTextBlock inserted = cursor.document()->findBlock(start);
+    QTextCursor edit(inserted);
+    if (first.textList() && !inserted.textList()) {
+        if (inserted.length() == 1 && inserted.next().isValid())
+            edit.deleteChar();
+        return;
+    }
+    QTextBlockFormat format = first.blockFormat();
+    format.clearProperty(QTextFormat::ObjectIndex);
+    edit.mergeBlockFormat(format);
+}
+
 } // namespace
 
 void BlockConstruct::toggle(QTextEdit *editor) const
 {
     QTextCursor cursor = editor->textCursor();
+    if (!allowedAt(cursor))
+        return;
     const bool removing = contains(cursor.blockFormat());
 
     // Al quitar, abarca todo el constructo; al poner, los bloques seleccionados.
@@ -109,6 +159,7 @@ void BlockConstruct::toggle(QTextEdit *editor) const
     cursor.setBlockFormat(QTextBlockFormat());
     cursor.setBlockCharFormat(QTextCharFormat());
     cursor.insertFragment(fragment);
+    repairFirstBlock(cursor, start, fragment);
     const int end = cursor.position();
 
     if (!removing) {
@@ -130,6 +181,7 @@ void BlockConstruct::toggle(QTextEdit *editor) const
                 bc.mergeBlockCharFormat(bcf);
         }
     }
+    mdlistprefix::joinLists(cursor.document(), start, end);
     cursor.endEditBlock();
     editor->setTextCursor(cursor);
     editor->setFocus();
@@ -150,7 +202,17 @@ QString selectionToMarkdown(const QTextCursor &cursor)
     QTextDocument tmp;
     QTextCursor tc(&tmp);
     tc.insertFragment(cursor.selection());
-    return mdtable::documentMarkdown(&tmp).trimmed();
+    // La selección no lleva el formato del primer bloque: un encabezado o una valla se perdían.
+    if (!tmp.begin().textList()) {
+        QTextBlockFormat format =
+            cursor.document()->findBlock(cursor.selectionStart()).blockFormat();
+        format.clearProperty(QTextFormat::ObjectIndex);
+        format.clearProperty(mdadmonition::LayoutProperty);  // fuera de la cita ya no es un aviso
+        QTextCursor(&tmp).mergeBlockFormat(format);
+    }
+    // Sin las líneas en blanco, pero con la sangría de la primera: puede ser de un código.
+    static const QRegularExpression blankRe(QStringLiteral("\\A(?:[ \\t]*\\n)+|\\s+\\z"));
+    return mdtable::documentMarkdown(&tmp).remove(blankRe);
 }
 
 // Construye un fragmento a partir de Markdown re-renderizado con el MISMO pipeline
@@ -200,6 +262,7 @@ bool Blockquote::toggleInPlace(const QTextCursor &selection, bool removing) cons
         const qreal margin = blockFormat().leftMargin() * level;
         format.clearProperty(QTextFormat::BlockQuoteLevel);
         format.clearBackground();
+        format.clearProperty(mdtypography::RuleTintProperty);  // el de una raya
         if (level > 0)
             format.setProperty(QTextFormat::BlockQuoteLevel, level);
         format.setLeftMargin(margin);
@@ -208,6 +271,7 @@ bool Blockquote::toggleInPlace(const QTextCursor &selection, bool removing) cons
     }
     for (QTextTable *table : std::as_const(tables))
         mdtable::setQuoteLevel(table, qMax(0, mdtable::quoteLevel(table) + step));
+    mdlistprefix::joinLists(doc, selection.selectionStart(), selection.selectionEnd());
     edit.endEditBlock();
     return true;
 }
@@ -220,7 +284,22 @@ QTextDocumentFragment Blockquote::buildReplacement(const QTextCursor &selection,
         return {};  // cita vacía: el formato lo pone toggle() vía blockFormat()
     const QString out = removing ? mdblock::removeBlockquoteMarkers(md)
                                  : mdblock::addBlockquoteMarkers(md);
-    return renderedFragment(out);
+    const QTextDocumentFragment fragment = renderedFragment(out);
+    // El párrafo vacío del final no se escribe en Markdown. Si es donde está el cursor, lo que se
+    // tecleara después iría pegado al de antes. La línea vacía de un código sí se escribe.
+    const QTextBlock last = selection.document()->findBlock(selection.selectionEnd());
+    if (!removing || md.isEmpty() || last.length() > 1 || last.textList()
+        || last.blockFormat().hasProperty(QTextFormat::BlockCodeFence)
+        || last.blockFormat().hasProperty(QTextFormat::BlockCodeLanguage)
+        || last.blockFormat().hasProperty(QTextFormat::BlockTrailingHorizontalRulerWidth))
+        return fragment;
+    QTextDocument whole;
+    QTextCursor end(&whole);
+    end.insertFragment(fragment);
+    repairFirstBlock(end, 0, fragment);
+    end.movePosition(QTextCursor::End);
+    end.insertBlock(QTextBlockFormat(), QTextCharFormat());
+    return QTextDocumentFragment(&whole);
 }
 
 QTextBlockFormat Blockquote::blockFormat() const
@@ -240,6 +319,50 @@ QTextBlockFormat Blockquote::blockFormat() const
 // Bloque de código
 // ---------------------------------------------------------------------------
 
+QString mdblock::literalText(const QTextCursor &selection)
+{
+    const std::unique_ptr<QTextDocument> clone(selection.document()->clone());
+    clone->setUndoRedoEnabled(false);
+    int start = selection.selectionStart();
+    int end = selection.selectionEnd();
+    mdanchor::restoreSource(clone.get(), &start, &end);
+    mdmath::releaseStrays(clone.get());
+
+    QList<QPair<int, int>> formulas = mdmath::mathGroupBounds(clone.get());
+    QStringList lines;
+    for (QTextBlock b = clone->findBlock(start); b.isValid() && b.position() <= end; b = b.next()) {
+        QString line;
+        int done = b.position();  // hasta aquí está ya escrito
+        for (auto it = b.begin(); !it.atEnd(); ++it) {
+            const QTextFragment f = it.fragment();
+            const QTextCharFormat format = f.charFormat();
+            if (f.position() + f.length() <= done)
+                continue;  // el resto de una fórmula
+            while (!formulas.isEmpty() && formulas.first().second <= f.position())
+                formulas.removeFirst();
+            if (!formulas.isEmpty() && formulas.first().first == f.position()) {
+                line += mdmath::wrapTex(format.stringProperty(mdmath::MathTexProperty),
+                                        format.boolProperty(mdmath::MathBlockProperty));
+                done = formulas.first().second;
+            } else if (format.isImageFormat()) {
+                const QTextImageFormat image = format.toImageFormat();
+                line += mdrender::imageMarkdown(
+                            image.name(), image.stringProperty(QTextFormat::ImageAltText))
+                            .repeated(f.length());
+            } else {
+                line += f.text();
+            }
+        }
+        lines << line;
+    }
+    return lines.join(QLatin1Char('\n')).replace(QChar::LineSeparator, QLatin1Char('\n'));
+}
+
+bool CodeBlock::allowedAt(const QTextCursor &cursor) const
+{
+    return !cursor.currentTable();  // en una celda no cabe
+}
+
 bool CodeBlock::contains(const QTextBlockFormat &bf) const
 {
     return bf.hasProperty(QTextFormat::BlockCodeFence);
@@ -253,10 +376,7 @@ bool CodeBlock::continues(const QTextBlockFormat &a, const QTextBlockFormat &b) 
 QTextDocumentFragment CodeBlock::buildReplacement(const QTextCursor &selection,
                                                   bool removing) const
 {
-    // El código es literal: trabajamos con texto plano (los saltos de bloque
-    // vienen como separador de párrafo de Qt, U+2029).
-    QString text = selection.selectedText();
-    text.replace(QChar(QChar::ParagraphSeparator), QLatin1Char('\n'));
+    const QString text = mdblock::literalText(selection);
 
     if (removing) {
         // Reinsertar como texto plano: no reinterpreta '*', '#', etc. como
@@ -265,7 +385,11 @@ QTextDocumentFragment CodeBlock::buildReplacement(const QTextCursor &selection,
     }
     if (text.isEmpty())
         return {};  // bloque vacío: el formato lo pone toggle() vía blockFormat()
-    return QTextDocumentFragment::fromMarkdown(mdblock::fenceCode(text));
+    // Sin pasar por Markdown: una valla en el propio texto cerraría el bloque, y Qt cambia los
+    // tabuladores por espacios.
+    QTextDocument code;
+    QTextCursor(&code).insertText(text, blockCharFormat());
+    return QTextDocumentFragment(&code);
 }
 
 QTextBlockFormat CodeBlock::blockFormat() const

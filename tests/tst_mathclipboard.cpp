@@ -4,6 +4,7 @@
 
 #include <QMimeData>
 #include <QTextCursor>
+#include <QTextBlock>
 #include <QTextDocument>
 
 #include "focuseditor.h"
@@ -11,7 +12,7 @@
 #include "mathblocks.h"
 #include "tableedit.h"
 
-// Pruebas de copiar y pegar fórmulas dentro del editor (mathclipboard). Se pasa por el editor
+// Pruebas de copiar y pegar fórmulas dentro del editor (mdclip). Se pasa por el editor
 // de verdad, que es quien reparte lo que se copia y lo que se pega.
 class TestMathClipboard : public QObject
 {
@@ -25,6 +26,10 @@ private slots:
     void textWithoutFormulasIsUntouched();
     void partOfTheDocumentIsCopied();
     void sourceViewGetsTheTex();
+    void emphasisIsCopied();
+    void textNextToAFormulaIsCopied();
+    void cutTakesTheWholeFormula();
+    void droppedTextIsNotPartOfAFormula();
 
 private:
     // Da acceso a lo que Qt solo ofrece a las clases derivadas.
@@ -104,7 +109,6 @@ void TestMathClipboard::textWithoutFormulasIsUntouched()
     editor.setTextCursor(c);
     const std::unique_ptr<QMimeData> data(editor.createMimeDataFromSelection());
     QCOMPARE(data->text(), QStringLiteral("uno dos"));
-    QCOMPARE(data->formats().filter(QStringLiteral("md-editor")).size(), 0);
     Editor to;
     to.insertFromMimeData(data.get());
     QCOMPARE(to.markdown(), QStringLiteral("uno **dos**"));
@@ -135,6 +139,73 @@ void TestMathClipboard::sourceViewGetsTheTex()
     source.setAcceptRichText(false);
     source.insertFromMimeData(data.get());
     QCOMPARE(source.toPlainText(), QStringLiteral("a $x^2$ b"));
+}
+
+void TestMathClipboard::emphasisIsCopied()
+{
+    for (const char *text : {"**$x^2$** y", "**n $x^2$** y", "~~a $x$~~", "a *$\\frac{a}{b}$*"}) {
+        const QString md = QString::fromUtf8(text);
+        Editor from(md);
+        const auto data = copyAll(from);
+        Editor to;
+        to.insertFromMimeData(data.get());
+        QCOMPARE(to.markdown(), md);
+    }
+}
+
+// Con texto que tiene el formato de una fórmula, lo copiado se cortaba por otro sitio.
+void TestMathClipboard::textNextToAFormulaIsCopied()
+{
+    Editor from(QStringLiteral("$a_1$ y $a_1$\n\nSea $x^2$ el área y basta"));
+    for (qsizetype i = 2; i >= 0; --i) {
+        const auto group = mdmath::mathGroupBounds(from.document()).at(i);
+        QTextCursor c(from.document());
+        c.setPosition(group.second);
+        c.insertText(QStringLiteral("=="), c.charFormat());
+        c.setPosition(group.first + 1);
+        const QTextCharFormat format = c.charFormat();
+        c.setPosition(group.first);
+        c.insertText(QStringLiteral("=="), format);
+    }
+    QTextCursor c(from.document()->lastBlock());
+    c.movePosition(QTextCursor::EndOfBlock, QTextCursor::KeepAnchor);
+    from.setTextCursor(c);
+    const std::unique_ptr<QMimeData> data(from.createMimeDataFromSelection());
+    Editor to;
+    to.insertFromMimeData(data.get());
+    QCOMPARE(to.markdown(), QStringLiteral("Sea ==$x^2$== el área y basta"));
+}
+
+void TestMathClipboard::cutTakesTheWholeFormula()
+{
+    Editor editor(QStringLiteral("ab $x^2+y$ cd"));
+    QTextCursor c(editor.document());
+    c.setPosition(4);
+    c.setPosition(6, QTextCursor::KeepAnchor);
+    editor.setTextCursor(c);
+    editor.cut();
+    QCOMPARE(editor.markdown(), QStringLiteral("ab  cd"));
+}
+
+void TestMathClipboard::droppedTextIsNotPartOfAFormula()
+{
+    QMimeData data;
+    data.setText(QStringLiteral("SOL"));
+    QStringList results;
+    const auto dropped = [&](const char *md, int from, int to) {
+        Editor editor(QString::fromUtf8(md));
+        QTextCursor c(editor.document());
+        c.setPosition(from);
+        c.setPosition(to, QTextCursor::KeepAnchor);
+        editor.setTextCursor(c);
+        editor.insertFromMimeData(&data);
+        results << editor.markdown();
+    };
+    dropped("a $x^2$ b", 4, 4);  // detrás
+    dropped("a $x^2$ b", 3, 3);  // en medio
+    dropped("a $x^2$ b", 3, 4);  // sobre una parte
+    QCOMPARE(results, QStringList({QStringLiteral("a $x^2$SOL b"), QStringLiteral("a $x^2$SOL b"),
+                                   QStringLiteral("a SOL b")}));
 }
 
 QTEST_MAIN(TestMathClipboard)

@@ -27,6 +27,8 @@ private slots:
     void sortsDescending();
     void preservesInlineFormatting();
     void mergedCellsKeepTheirContent();
+    void sortsFormulasAndImages();
+    void newRowsKeepTheAlignment();
 
 private:
     static QTextTable *firstTable(const QTextDocument *doc);
@@ -144,6 +146,59 @@ void TestTableSortUi::mergedCellsKeepTheirContent()
     QCOMPARE(columnBody(table, 2), QStringList({"", "c2", "d2"}));
     w.m_stack->editor()->undo();
     QCOMPARE(cellText(table, 1, 1), QStringLiteral("c1"));
+}
+
+// Una fórmula en dos alturas y una imagen son un solo carácter, el mismo en todas las filas.
+void TestTableSortUi::sortsFormulasAndImages()
+{
+    MainWindow w;
+    const QString header = QStringLiteral("|k|n|\n|---|---|\n");
+    for (const QString &format : {QStringLiteral("|$\\frac{%1}{2}$|%1|\n"),
+                                  QStringLiteral("|![%1](x.png)|%1|\n")}) {
+        w.m_stack->setBodyMarkdown(header + format.arg(3) + format.arg(1) + format.arg(2));
+        QTextTable *table = firstTable(w.m_stack->editor()->document());
+        QVERIFY(table);
+        cursorInCell(w, table, 1, 0);
+        w.m_stack->table()->sortByColumn(true);
+        QCOMPARE(columnBody(table, 1), QStringList({"1", "2", "3"}));
+        w.m_stack->table()->sortByColumn(false);
+        QCOMPARE(columnBody(table, 1), QStringList({"3", "2", "1"}));
+    }
+}
+
+// Una fila nueva junto a la cabecera, o sin más datos debajo, dejaba la tabla sin alineación.
+void TestTableSortUi::newRowsKeepTheAlignment()
+{
+    MainWindow w;
+    const QString header = QStringLiteral("|a|b|c|\n|:-:|--:|---|\n");
+    const auto separator = [&w] {
+        const QStringList lines =
+            mdtable::documentMarkdown(w.m_stack->editor()->document()).split(QLatin1Char('\n'));
+        const int at = int(lines.indexOf(QRegularExpression(QStringLiteral("^(> )?\\|[-:|]+$"))));
+        return lines.value(at);
+    };
+    const QString expected = QStringLiteral("|:-:|--:|---|");
+    for (const auto &[row, below] : {std::pair(0, true), std::pair(0, false), std::pair(1, false), std::pair(1, true)}) {
+        w.m_stack->setBodyMarkdown(header + QStringLiteral("|1|2|3|\n"));
+        QTextTable *table = firstTable(w.m_stack->editor()->document());
+        QVERIFY(table);
+        w.m_stack->editor()->document()->clearUndoRedoStacks();
+        cursorInCell(w, table, row, 0);
+        w.m_stack->table()->insertRow(below);
+        QCOMPARE(table->rows(), 3);
+        QCOMPARE(separator(), expected);
+        w.m_stack->editor()->undo();
+        QCOMPARE(table->rows(), 2);
+        QVERIFY(!w.m_stack->editor()->document()->isUndoAvailable());
+    }
+    QTextTable *table = firstTable(w.m_stack->editor()->document());
+    cursorInCell(w, table, 1, 0);
+    w.m_stack->table()->deleteRow();
+    QCOMPARE(separator(), expected);
+    cursorInCell(w, table, 0, 2);
+    QVERIFY(w.m_stack->navigateTableCell(true));  // el tabulador añade una fila
+    QCOMPARE(table->rows(), 2);
+    QCOMPARE(separator(), expected);
 }
 
 QTEST_MAIN(TestTableSortUi)

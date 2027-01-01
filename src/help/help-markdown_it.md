@@ -37,7 +37,7 @@ nuovo paragrafo.
 ```
 
 Fino a sei livelli (`######`). In md-editor puoi anche applicarle da
-**Formato → Intestazione** o con Ctrl+1 … Ctrl+6.
+**Formato → H1** … **H6** o con Ctrl+1 … Ctrl+6.
 
 ## Enfasi
 

@@ -9,6 +9,7 @@
 #include <QTextCharFormat>
 #include <QTextFormat>
 
+class QTextCursor;
 class QTextDocument;
 
 /// \brief Soporte de fórmulas TeX en el documento. El problema raíz es que
@@ -20,7 +21,8 @@ class QTextDocument;
 ///
 /// El módulo es puro (sin GUI ni estado): solo manipula cadenas.
 ///
-/// Las fórmulas inline (`$...$`) deben abrir y cerrar en la misma línea; las de
+/// Las fórmulas inline (`$...$`) pueden cruzar un salto de línea simple de su párrafo, y
+/// quedan en una sola línea; las de
 /// bloque (`$$...$$`) sí pueden cruzar varias líneas (estilo Pandoc/Obsidian):
 /// `findMath` las rastrea con un estado de apertura y `protectMath` codifica sus
 /// saltos internos en un centinela para que quepan en el inline-code.
@@ -38,6 +40,9 @@ struct Span {
 /// saltando regiones donde Markdown no las interpretaría (bloques de código con
 /// vallas ``` y spans de código en línea con `).
 QList<Span> findMath(const QString &text);
+
+/// \brief De cada línea de `markdown`, si empieza dentro de una fórmula de varias: lo que lleve es TeX.
+QList<bool> formulaLines(const QString &markdown, const QStringList &lines);
 
 /// \brief Envuelve cada fórmula de `markdown` en una valla de inline-code de dobles
 /// comillas invertidas: `$x$` → `` ``$x$`` ``. Así setMarkdown() la conserva
@@ -104,6 +109,10 @@ QString commandToUnicode(const QString &cmd);
 /// parser TeX (invertidas) para no duplicarlas. Pensado para el exportador LaTeX.
 QString unicodeToLatex(char32_t cp);
 
+/// \brief Lo mismo para un carácter que ya está dentro de una fórmula: sin los `$`, y también
+/// con lo que en la prosa se deja como está (`×`, `°`, una `Α` griega).
+QString unicodeToLatexMath(char32_t cp);
+
 /// \brief Carácter Unicode combinante del acento `cmd` (`hat`→◌̂, `bar`→◌̄, `vec`→◌⃗,
 /// `tilde`/`dot`/`ddot`/`acute`/`grave`/`check`/`breve`), o QChar nulo si no es
 /// un acento. Se pone DETRÁS del carácter base para que se superponga. Compartido
@@ -118,12 +127,37 @@ QChar accentCombiningChar(const QString &cmd);
 QString takeCharacter(const QString &tex, int &i);
 QString readTokenAsUnicode(const QString &tex, int &i);
 
+/// \brief Lee el argumento de una orden o de un `^`/`_` como TeX: salta los espacios, y es lo de
+/// dentro de un grupo `{…}`, un carácter o una orden con sus propios argumentos (`\frac12`,
+/// `\hat x`, `x_\text{max}`). Vacío, sin avanzar, si no hay ninguno. Compartido inline/2D.
+QString readArgument(const QString &tex, int &i);
+
+/// \brief Avanza `i`, que está tras un `\\`, más allá de su `*` y su `[4pt]`.
+void skipRowOptions(const QString &tex, int &i);
+
+/// \brief Un entorno (`\begin{pmatrix}…\end{pmatrix}`): su nombre y el TeX de sus celdas, por filas.
+struct TexEnvironment {
+    QString name;
+    QString columns;  ///< las de un `array`: `l|cc`
+    QList<QStringList> rows;
+};
+
+/// \brief Lee un entorno. `i` entra en el `{nombre}` que sigue a `\begin` y sale tras su
+/// `\end{…}`; sin cerrar, llega hasta el final. Compartido inline/2D.
+TexEnvironment readEnvironment(const QString &tex, int &i);
+
+/// \brief ¿Es un comando de fuente con argumento (`\text`, `\mathrm`, `\mathbf`…)?
+bool isFontCommand(const QString &cmd);
+
+/// \brief El texto de su argumento: el de `\text` es literal, y el de los demás, matemático.
+QString fontCommandText(const QString &cmd, const QString &arg);
+
 /// \brief ¿Es un comando de alfabeto matemático con argumento (`\mathcal`/`\mathscr`/
-/// `\mathfrak`)? El render lo trata como el bloque `\text` pero mapeando cada letra.
+/// `\mathfrak`/`\mathbb`)? El render lo trata como el bloque `\text` pero mapeando cada letra.
 bool isStyledAlphabetCommand(const QString &cmd);
 
 /// \brief Convierte cada letra latina de `arg` a su variante matemática Unicode según
-/// `cmd` (script para `\mathcal`/`\mathscr`, fraktur para `\mathfrak`); el resto de
+/// `cmd` (script para `\mathcal`/`\mathscr`, fraktur para `\mathfrak`, hueca para `\mathbb`); el resto de
 /// caracteres pasa sin cambios. Compartido por el render inline y el 2D.
 QString styledMathAlphabet(const QString &cmd, const QString &arg);
 
@@ -164,6 +198,15 @@ QList<MathRun> renderTexAsRuns(const QString &tex, const QTextCharFormat &baseFm
 /// la inserción/edición interactiva (FormulaController).
 QList<MathRun> renderFormulaRuns(const QString &tex, bool block);
 
+/// \brief Prepara lo tecleado como fórmula: le quita los `$` que lo envuelvan (`$$` la hace de
+/// bloque) y, en línea, los saltos.
+/// \return ¿Se volvería a leer la misma fórmula del archivo?
+bool normalizeInput(QString &tex, bool &block);
+
+/// \brief El TeX de una fórmula de varias líneas, en una: para TeX un salto es un espacio, y en el
+/// documento partiría la fórmula en varios párrafos (y se guardaba una copia por cada uno).
+QString singleLine(const QString &tex);
+
 /// \brief Envuelve una expresión TeX en sus delimitadores: `$tex$` (inline) o `$$tex$$`
 /// (bloque). Centraliza la convención de delimitadores del editor.
 QString wrapTex(const QString &tex, bool block);
@@ -185,13 +228,33 @@ void unrenderMathInDocument(QTextDocument *doc);
 /// se haya renderizado como varios runs). Útil para que la UI pueda expandir
 /// una selección al grupo entero antes de operaciones destructivas (paste,
 /// delete) y no romper la fórmula a mitad.
-QList<QPair<int, int>> mathGroupBounds(QTextDocument *doc);
+QList<QPair<int, int>> mathGroupBounds(const QTextDocument *doc);
+
+/// \brief El cursor, sin partir ninguna fórmula: la selección se amplía a las que toque, y sin
+/// selección, dentro de una, va detrás de ella.
+QTextCursor wholeFormulas(const QTextCursor &cursor);
+
+/// \brief ¿Hay alguna fórmula, entera o en parte, en la selección?
+bool touchesFormula(const QTextCursor &cursor);
+
+/// \brief `format`, o uno limpio si es el de una fórmula o un objeto: lo que se escribiera con él
+/// pasaría a ser parte de ella.
+QTextCharFormat plainFormat(const QTextCharFormat &format);
+
+/// \brief ¿Hay texto con el formato de una fórmula sin ser de ella? (lo soltado o escrito al lado)
+bool hasStrays(const QTextDocument *doc);
+/// \brief Convierte ese texto en texto corriente. No cambia la longitud del documento.
+void releaseStrays(QTextDocument *doc);
 
 /// \brief Tabla de fórmulas extraídas en el orden en el que aparecen en el documento:
 /// cada entrada lleva el TeX y si es bloque ($$...$$) o inline ($...$).
 struct MathSentinelTable {
     QList<QPair<QString, bool>> entries;
 };
+
+/// \brief En la copia que se va a guardar, las fórmulas que han acabado dentro de un bloque de código
+/// pasan a ser su TeX, con una línea (U+2028) por cada una de las suyas: son líneas del código.
+void writeAsText(QTextDocument *clone);
 
 /// \brief En `doc` (que el llamador clonó), sustituye cada fragmento de fórmula por un
 /// par de caracteres centinela (mdsentinel) + el índice
@@ -201,6 +264,18 @@ struct MathSentinelTable {
 /// \return La tabla que permite reconstruir luego los `$tex$`.
 /// \param escapeCells Escapa las `|` de las que están en una tabla, que la partirían.
 MathSentinelTable replaceMathWithSentinels(QTextDocument *doc, bool escapeCells = false);
+
+/// \brief En `clone`, con las fórmulas, el código y el énfasis ya cambiados por centinelas, pone una
+/// barra a los `$` del texto que al reabrir se emparejarían con los de una fórmula (`US$$x$`) o harían
+/// una entre ellos (`$x_1$` tecleado). Los demás se quedan como están.
+/// En los párrafos con algún `$$`, que puede emparejarse con otro de otro párrafo, solo señala todos sus `$`,
+/// con un trozo de `pieces`
+/// (`mdhtml::placeholder`): eso depende de los bloques que haya en medio, y lo decide `escapePairs`.
+void escapeLooseDollars(QTextDocument *clone, const MathSentinelTable &table, QStringList &pieces);
+
+/// \brief Con el Markdown ya escrito, pone una barra a los `$$` señalados que al reabrir abrirían una
+/// fórmula, y quita las señales.
+QString escapePairs(const QString &markdown);
 
 /// \brief Sustituye en `markdown` cada centinela `<apertura><n><cierre>` por la
 /// fórmula original `$tex$` o `$$tex$$` que indique la tabla.

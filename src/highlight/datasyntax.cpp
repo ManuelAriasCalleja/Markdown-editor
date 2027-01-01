@@ -73,6 +73,33 @@ bool startsComment(const QString &line, qsizetype i)
     return line.at(i) == QLatin1Char('#') && (i == 0 || line.at(i - 1).isSpace());
 }
 
+// Longitud de la clave de YAML que empieza en `from`, fuera de `[…]` y `{…}`: ahí esos signos,
+// la coma y una almohadilla pegada son texto (`/users/{id}:`, `c#:`). O 0.
+qsizetype blockKeyLength(const QString &line, qsizetype from)
+{
+    const auto ends = [&](qsizetype i) {
+        return line.at(i) == QLatin1Char(':')
+               && (i + 1 == line.size() || line.at(i + 1).isSpace());
+    };
+    const QChar first = line.at(from);
+    if (first == QLatin1Char('"') || first == QLatin1Char('\'')) {
+        const qsizetype end = stringEnd(line, from, first == QLatin1Char('"'));
+        const qsizetype colon = end < 0 ? line.size() : skipSpaces(line, end);
+        return colon < line.size() && ends(colon) ? end - from : 0;
+    }
+    if (QStringLiteral("#[]{},&*!|>%@`").contains(first)
+        || (first == QLatin1Char('-') && (from + 1 == line.size() || line.at(from + 1).isSpace())))
+        return 0;
+    for (qsizetype i = from; i < line.size() && !startsComment(line, i); ++i) {
+        if (!ends(i))
+            continue;
+        while (i > from && line.at(i - 1).isSpace())
+            --i;
+        return i - from;
+    }
+    return 0;
+}
+
 }  // namespace
 
 int scanJson(const QString &line, int, QList<Token> *tokens)
@@ -123,6 +150,9 @@ int scanCss(const QString &line, int state, QList<Token> *tokens)
     // Fuera del bucle: en una hoja comprimida toda ella es una línea.
     const bool selectorList = line.trimmed().endsWith(QLatin1Char(','));
 
+    // El próximo `{`, `;` o `}`: se guarda, o cada nombre volvería a recorrer la línea.
+    qsizetype stop = -1;
+
     qsizetype i = 0;
     while (i < line.size()) {
         const qsizetype start = i;
@@ -165,9 +195,9 @@ int scanCss(const QString &line, int state, QList<Token> *tokens)
                        && line.at(skipSpaces(line, i + 4)) != QLatin1Char('\'')) {
                 // Sin comillas puede llevar `;` y `//` (una imagen `data:`).
                 const qsizetype end = line.indexOf(QLatin1Char(')'), i);
-                const qsizetype stop = end < 0 ? line.size() : end;
-                add(tokens, i + 4, stop, Kind::String);
-                i = stop;
+                const qsizetype close = end < 0 ? line.size() : end;
+                add(tokens, i + 4, close, Kind::String);
+                i = close;
             } else if (isName(c)) {
                 while (i < line.size() && isName(line.at(i)))
                     ++i;
@@ -188,12 +218,12 @@ int scanCss(const QString &line, int state, QList<Token> *tokens)
             const qsizetype colon = skipSpaces(line, i);
             bool property = depth > 0 && isName(c) && colon < line.size()
                             && line.at(colon) == QLatin1Char(':');
-            for (qsizetype k = colon; property && k < line.size(); ++k) {
-                if (line.at(k) == QLatin1Char('{'))
-                    property = false;
-                else if (line.at(k) == QLatin1Char(';') || line.at(k) == QLatin1Char('}'))
-                    break;
-            }
+            if (property && stop < colon)
+                for (stop = colon; stop < line.size(); ++stop)
+                    if (QStringLiteral("{;}").contains(line.at(stop)))
+                        break;
+            if (property && stop < line.size() && line.at(stop) == QLatin1Char('{'))
+                property = false;
             if (property && selectorList && colon + 1 < line.size()
                 && isName(line.at(colon + 1)))
                 property = false;  // `a:hover,` de una lista de selectores
@@ -246,6 +276,7 @@ int scanYaml(const QString &line, int state, QList<Token> *tokens)
         "(?:\"(?:[^\"\\\\]|\\\\.)*\"|'[^']*'|[^\\s#\"'\\[\\]{},&*!|>%@`-][^#\\[\\]{},]*?"
         "|-[^\\s#\\[\\]{},][^#\\[\\]{},]*?)(?=\\s*:(?:\\s|$))"));
     qsizetype keyIndent = indent;
+    bool block = true;       // solo se ha pasado por la sangría y los guiones
     bool flow = false;       // dentro de `[…]` o `{…}`
     bool keyAllowed = true;  // al principio, tras un `- ` y tras `{` o `,`
     while (i < line.size()) {
@@ -266,7 +297,8 @@ int scanYaml(const QString &line, int state, QList<Token> *tokens)
             continue;
         }
         if (keyAllowed) {
-            const int length = matchAt(key, line, i);
+            const qsizetype length = block ? blockKeyLength(line, i) : matchAt(key, line, i);
+            block = false;
             if (length > 0) {
                 if (keyIndent != indent)
                     keyIndent = i;
@@ -312,49 +344,103 @@ int scanYaml(const QString &line, int state, QList<Token> *tokens)
     return Normal;
 }
 
+namespace {
+
+// Estado de scanIni: en los dos bits bajos, cadena de varias líneas de TOML abierta (1 = `"""`,
+// 2 = `'''`); en los ocho siguientes, la sangría de la clave cuya lista sigue abierta; en el
+// resto, cuántos corchetes quedan por cerrar.
+struct IniState {
+    int quotes = 0;
+    int indent = 0;
+    int depth = 0;
+};
+constexpr int kMaxIniIndent = 255;
+constexpr int kMaxIniDepth = 1'000'000;
+
+IniState unpackIni(int state)
+{
+    state = qMax(0, state);
+    return {(state & 3) % 3, (state >> 2) & kMaxIniIndent, state >> 10};
+}
+
+int packIni(const IniState &s)
+{
+    return s.quotes | (s.depth > 0 ? s.indent << 2 | s.depth << 10 : 0);
+}
+
+}  // namespace
+
+int iniListIndent(int state)
+{
+    const IniState s = unpackIni(state);
+    return s.depth > 0 ? s.indent : -1;
+}
+
 int scanIni(const QString &line, int state, QList<Token> *tokens)
 {
-    // Estado: cadena de varias líneas de TOML abierta: 1 = `"""`, 2 = `'''`.
-    state = qMax(0, state);
+    IniState s = unpackIni(state);
     qsizetype i = 0;
-    const auto closeLong = [&](int which, qsizetype start, qsizetype from) {
-        const QString quotes = which == 1 ? QStringLiteral("\"\"\"") : QStringLiteral("'''");
+    const auto closeLong = [&](qsizetype start, qsizetype from) {
+        const QString quotes = s.quotes == 1 ? QStringLiteral("\"\"\"") : QStringLiteral("'''");
         const qsizetype end = line.indexOf(quotes, from);
         i = end < 0 ? line.size() : end + 3;
         add(tokens, start, i, Kind::String);
+        if (end >= 0)
+            s.quotes = 0;
         return end >= 0;
     };
-    if (state > 0) {
-        if (!closeLong(state, 0, 0))
-            return state;
+    bool opens = false;  // lo siguiente es un valor, y puede ser una lista
+    if (s.quotes > 0) {
+        if (!closeLong(0, 0))
+            return packIni(s);
     } else {
         i = skipSpaces(line, 0);
         if (i == line.size())
-            return 0;
+            return packIni(s);
         const QChar c = line.at(i);
         if (c == QLatin1Char('#') || c == QLatin1Char(';')) {
             add(tokens, i, line.size(), Kind::Comment);
-            return 0;
+            return packIni(s);
         }
         if (c == QLatin1Char('[')) {
-            const qsizetype end = line.lastIndexOf(QLatin1Char(']'));
-            const qsizetype hash = line.indexOf(QLatin1String(" #"), i);
+            // El comentario de detrás puede llevar otro corchete.
+            static const QRegularExpression beforeComment(QStringLiteral("\\]\\s+[#;]"));
+            const qsizetype commented = line.indexOf(beforeComment, i);
             const qsizetype close =
-                hash > 0 ? line.lastIndexOf(QLatin1Char(']'), hash) : end;
-            // `[sección]`; las líneas interiores de una lista de TOML acaban en coma.
-            if (close > i && !line.trimmed().endsWith(QLatin1Char(','))) {
+                commented > 0 ? commented : line.lastIndexOf(QLatin1Char(']'));
+            // `[sección]`. Dentro de una lista solo lo es la que no puede ser una de sus filas:
+            // es que la lista está sin cerrar, o que no era una lista.
+            static const QRegularExpression section(
+                QStringLiteral("\\[\\[?[^\\[\\]\",]*[^\\[\\]\",\\d\\s.]"));
+            if (close > i && !line.trimmed().endsWith(QLatin1Char(','))
+                && (s.depth == 0 || (i == 0 && matchAt(section, line, 0) > 0))) {
                 add(tokens, i, close + 1, Kind::Tag);
                 i = close + 1;
+                s.depth = 0;
             }
         } else {
-            static const QRegularExpression key(
-                QStringLiteral("(?:\"[^\"]*\"|'[^']*'|[^=:\"'#;\\[\\]{},])+(?=[=:])"));
-            const int length = matchAt(key, line, i);
+            // Con corchetes emparejados: `Name[es]`, `user[www]`.
+            static const QRegularExpression key(QStringLiteral(
+                "(?:\"[^\"]*\"|'[^']*'|[^=:\"'#;\\[\\]{},])"
+                "(?:\"[^\"]*\"|'[^']*'|\\[[^=\\[\\]]*\\]|[^=:\"'#;\\[\\]{},])*(?=[=:])"));
+            constexpr int kMaxKey = 2000;
+            // Una fila de la lista puede ser una hora, y sus dos puntos no son los de una clave.
+            static const QRegularExpression time(
+                QStringLiteral("(?:\\d{4}-\\d\\d-\\d\\d[Tt ])?\\d\\d:\\d\\d"));
+            const int length = s.depth > 0 && matchAt(time, line, i) > 0
+                                   ? 0
+                                   : matchAt(key, line, i, kMaxKey);
             if (length > 0) {
                 qsizetype end = i + length;
                 while (end > i && line.at(end - 1).isSpace())
                     --end;
                 add(tokens, i, end, Kind::Attribute);
+                if (s.depth == 0 || i <= s.indent) {
+                    // Otra clave a la altura de la primera: `formato=[%H` no abría una lista.
+                    s.depth = 0;
+                    s.indent = int(qMin<qsizetype>(i, kMaxIniIndent));
+                    opens = true;
+                }
                 i += length + 1;
             }
         }
@@ -363,16 +449,25 @@ int scanIni(const QString &line, int state, QList<Token> *tokens)
     while (i < line.size()) {
         const qsizetype start = i;
         const QChar c = line.at(i);
-        if (c.isSpace() || QStringLiteral("[]{},=").contains(c)) {
+        if (c.isSpace()) {
+            ++i;
+            continue;
+        }
+        if (c == QLatin1Char('[') && (opens || s.depth > 0))
+            s.depth = qMin(s.depth + 1, kMaxIniDepth);
+        else if (c == QLatin1Char(']'))
+            s.depth = qMax(0, s.depth - 1);
+        opens = false;
+        if (QStringLiteral("[]{},=").contains(c)) {
             ++i;
         } else if (startsComment(line, i)
                    || (c == QLatin1Char(';') && line.at(qMax<qsizetype>(0, i - 1)).isSpace())) {
             add(tokens, i, line.size(), Kind::Comment);
             break;
         } else if (line.mid(i, 3) == QLatin1String("\"\"\"") || line.mid(i, 3) == QLatin1String("'''")) {
-            const int which = c == QLatin1Char('"') ? 1 : 2;
-            if (!closeLong(which, i, i + 3))
-                return which;
+            s.quotes = c == QLatin1Char('"') ? 1 : 2;
+            if (!closeLong(i, i + 3))
+                return packIni(s);
         } else if ((c == QLatin1Char('"') || c == QLatin1Char('\''))
                    && stringEnd(line, i, c == QLatin1Char('"')) > 0) {
             i = stringEnd(line, i, c == QLatin1Char('"'));
@@ -386,7 +481,7 @@ int scanIni(const QString &line, int state, QList<Token> *tokens)
             addScalar(line, start, i, tokens);
         }
     }
-    return 0;
+    return packIni(s);
 }
 
 }  // namespace mddatasyntax

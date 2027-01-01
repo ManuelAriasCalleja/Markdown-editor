@@ -3,7 +3,10 @@
 
 #include "autopair.h"
 
+#include <QTextBlock>
 #include <QTextCursor>
+
+#include "mathblocks.h"
 
 namespace mdautopair {
 
@@ -53,13 +56,28 @@ bool apply(QTextCursor &cursor, QChar typed, const QList<Pair> &pairs)
         if (typed != p.open)
             continue;
         if (hasSel) {
-            const QString sel = cursor.selectedText();
-            cursor.insertText(QString(p.open) + sel + p.close);
-            const int closePos = cursor.position() - 1;        // antes del cierre
-            cursor.setPosition(closePos - sel.size());
-            cursor.setPosition(closePos, QTextCursor::KeepAnchor);  // re-selecciona el interior
+            // Alrededor, sin volver a escribir lo de dentro: perdería su formato, y las fórmulas.
+            const int start = cursor.selectionStart();
+            const int end = cursor.selectionEnd();
+            QTextCursor c = cursor;
+            c.beginEditBlock();
+            c.setPosition(end);
+            const QTextCharFormat closing = mdmath::plainFormat(c.charFormat());
+            c.setPosition(start + 1);
+            const QTextCharFormat opening = mdmath::plainFormat(c.charFormat());
+            c.setPosition(end);
+            c.insertText(QString(p.close), closing);
+            c.setPosition(start);
+            c.insertText(QString(p.open), opening);
+            c.endEditBlock();
+            cursor.setPosition(start + 1);  // re-selecciona el interior
+            cursor.setPosition(end + 1, QTextCursor::KeepAnchor);
             return true;
         }
+        // Un acento detrás de otro es una valla o un código de varios: la pareja sobraría.
+        if (typed == p.close && !cursor.atBlockStart()
+            && cursor.block().text().at(cursor.positionInBlock() - 1) == typed)
+            return false;
         // Sin selección: auto-cierra solo si lo siguiente no es palabra, para no
         // partir «(texto» que el usuario iba a cerrar a mano más a la derecha.
         if (next.isNull() || !next.isLetterOrNumber()) {

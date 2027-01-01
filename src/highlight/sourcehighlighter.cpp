@@ -5,6 +5,7 @@
 
 #include "datasyntax.h"
 #include "htmlsyntax.h"
+#include "rehighlight.h"
 
 #include <QFont>
 #include <QTextCharFormat>
@@ -13,8 +14,8 @@ namespace {
 
 bool isMarkup(mdformat::Syntax syntax)
 {
-    return syntax == mdformat::Syntax::Html || syntax == mdformat::Syntax::Xml
-           || syntax == mdformat::Syntax::Dtd;
+    return syntax == mdformat::Syntax::Html || syntax == mdformat::Syntax::Xhtml
+           || syntax == mdformat::Syntax::Xml || syntax == mdformat::Syntax::Dtd;
 }
 
 }  // namespace
@@ -26,6 +27,7 @@ int SourceHighlighter::scan(mdformat::Syntax syntax, const QString &text, int st
     using mdhtmlsyntax::Dialect;
     switch (syntax) {
     case Syntax::Html: return mdhtmlsyntax::scanLine(text, state, tokens, Dialect::Html);
+    case Syntax::Xhtml:  // es XML: `<script src="x"/>` no abre nada
     case Syntax::Xml: return mdhtmlsyntax::scanLine(text, state, tokens, Dialect::Xml);
     case Syntax::Dtd: return mdhtmlsyntax::scanLine(text, state, tokens, Dialect::Dtd);
     case Syntax::Json: return mddatasyntax::scanJson(text, state, tokens);
@@ -45,13 +47,13 @@ void SourceHighlighter::attach(QTextDocument *document, mdformat::Syntax syntax)
     if (target != this->document())
         setDocument(target);
     else if (rescan && target)
-        rehighlight();
+        rehighlightAll(*this);
 }
 
 void SourceHighlighter::setSyntaxColors(const mdtheme::SyntaxColors &colors)
 {
     m_colors = colors;
-    rehighlight();
+    rehighlightAll(*this);
 }
 
 void SourceHighlighter::highlightBlock(const QString &text)

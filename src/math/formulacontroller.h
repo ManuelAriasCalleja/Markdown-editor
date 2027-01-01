@@ -34,8 +34,8 @@ public:
     /// \return true si actuó (atendió el clic, aunque el usuario cancele).
     bool editFormulaAt(const QPoint &viewportPos);
     /// \brief Intercepta teclas cerca o dentro de una fórmula: bloquea el tecleo de
-    /// imprimibles dentro (se editan con doble clic) y convierte Backspace/Delete en
-    /// el borde en borrado atómico del grupo.
+    /// imprimibles dentro (se editan con doble clic), convierte Backspace/Delete en
+    /// el borde en borrado atómico del grupo y no deja partirla.
     /// \return true si consumió el evento.
     bool handleMathKeyPress(QKeyEvent *event);
     /// \brief Si la selección toca o atraviesa fórmulas, la extiende a los grupos enteros
@@ -47,10 +47,19 @@ public slots:
     void insertFormula();
 
 signals:
+    /// \brief Justo antes de insertar en el cursor, que aún se puede mover.
+    void aboutToInsert();
     /// \brief Emite un mensaje para la barra de estado.
     void statusMessage(const QString &text, int timeoutMs);
 
 private:
+    // Junto a una fórmula, o en el párrafo que se abre tras ella, el editor escribiría con su
+    // formato, y lo escrito, pegado o insertado pasaría a ser parte de ella.
+    void leaveFormulaFormat();
+
+    // Lo que borra o sustituye una selección con fórmulas se las lleva enteras.
+    bool handleSelectionKeyPress(QKeyEvent *event);
+
     // Diálogo de fórmula con previsualización en vivo, precargado con
     // `initialTex`/`initialBlock`. Escribe en *tex/*block y devuelve true si se
     // acepta con TeX no vacío.

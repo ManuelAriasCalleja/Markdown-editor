@@ -3,8 +3,11 @@
 
 #include "fileerrors.h"
 
+#include "diskfile.h"
+
 #include <QCoreApplication>
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QMessageBox>
 #include <QStorageInfo>
@@ -44,6 +47,9 @@ QString hint(const QString &path, Op op)
                       "o borrado, o que esté en una unidad que ya no está conectada.");
         if (info.isDir())
             return tr("Es una carpeta, no un archivo. Elige un archivo dentro de ella.");
+        if (mdfile::isSpecial(path))
+            return tr("No es un archivo corriente, sino una tubería o un dispositivo, y no se "
+                      "puede editar.");
         if (!info.isReadable())
             return tr("No tienes permiso para leerlo. Pide acceso a su propietario o "
                       "cambia sus permisos.");
@@ -56,6 +62,10 @@ QString hint(const QString &path, Op op)
                   "unidad se haya desconectado). Elige otra carpeta.").arg(dir);
     if (info.isDir())
         return tr("Ya hay una carpeta con ese nombre. Elige otro nombre.");
+    // El límite habitual de los sistemas de archivos, en bytes: una letra puede ocupar varios.
+    if (constexpr qsizetype kMaxName = 255;
+        !info.exists() && QFile::encodeName(info.fileName()).size() > kMaxName)
+        return tr("El nombre del archivo es demasiado largo. Elige uno más corto.");
     if (info.exists() && !info.isWritable())
         return tr("El archivo es de solo lectura o pertenece a otro usuario. Guárdalo "
                   "con otro nombre o en otra carpeta, o cambia sus permisos.");

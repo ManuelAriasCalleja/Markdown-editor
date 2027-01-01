@@ -25,12 +25,19 @@ constexpr int InfoProperty = QTextFormat::UserProperty + 73;
 /// \brief Un número que no lleva todavía ningún bloque de código.
 int nextFenceId();
 
+/// \brief ¿Es de un bloque de código, vallado o sangrado?
+bool isCode(const QTextBlockFormat &format);
+
 /// \brief ¿Son dos líneas del MISMO bloque de código, si están seguidas? Tienen que coincidir
-/// el lenguaje y el número.
+/// el lenguaje, el número y la cita en la que están.
 bool sameFence(const QTextBlockFormat &a, const QTextBlockFormat &b);
 
 /// \brief ¿Empieza en `block` un bloque de código pegado a otro anterior?
 bool startsNextFence(const QTextBlock &block);
+
+/// \brief Carga: una línea que sigue a un párrafo y empieza muy adentro por una valla o una `>` es
+/// texto de ese párrafo. La une a la de antes, para que nadie la tome por otra cosa.
+QString joinContinuations(const QString &markdown);
 
 /// \brief Carga: marca en el Markdown la apertura de cada bloque de código que va detrás de
 /// otro sin nada en medio (solo líneas en blanco), también dentro de citas y listas.
@@ -45,8 +52,9 @@ void numberFences(QTextDocument *doc);
 /// un bloque sangrado, añade una línea en blanco a todos los vallados, otra en cada guardado).
 void markFences(QTextDocument *clone);
 
-/// \brief En la copia: Qt parte a 80 columnas las líneas del código sangrado. Se las cambia por
-/// marcas (ver `mdhtml::placeholder`).
+/// \brief En la copia: Qt parte a 80 columnas las líneas del código sangrado, y a partir de él
+/// separa mal todo lo que siga. Cada bloque pasa a ser un párrafo con una marca (ver
+/// `mdhtml::placeholder`). Después de `mdseparator::insert`, que necesita saber que es código.
 void replaceIndented(QTextDocument *clone, QStringList &pieces);
 
 /// \brief Corrige las vallas en el Markdown ya escrito. Antes que nada más, para que lo que

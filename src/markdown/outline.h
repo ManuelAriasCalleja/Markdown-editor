@@ -12,6 +12,7 @@
 #include <QString>
 
 class QTextDocument;
+class QTextDocumentFragment;
 
 /// \brief Un encabezado del documento, para el índice (TOC).
 struct OutlineHeading {
@@ -27,7 +28,7 @@ namespace mdoutline {
 QList<OutlineHeading> headingsOf(const QTextDocument *doc);
 
 /// \brief Ordinales (0..N-1, orden de documento) de los encabezados VISIBLES bajo
-/// `filter`: los que contienen el texto (sin distinguir mayúsculas) y, para que el
+/// `filter`: los que contienen el texto (sin distinguir mayúsculas ni tildes) y, para que el
 /// árbol siga teniendo sentido, todos sus ancestros. Un `filter` vacío devuelve
 /// todos. Pura (sin GUI), testeable.
 QSet<int> visibleOrdinals(const QList<OutlineHeading> &headings, const QString &filter);
@@ -43,6 +44,10 @@ int shiftedLevel(int current, int delta);
 /// (p. ej. H1 seguido de H3) se compactan en vez de dejar sangrías vacías. Una
 /// lista vacía produce una cadena vacía. Es pura (sin GUI) para poder probarla.
 QString tableOfContentsMarkdown(const QList<OutlineHeading> &headings);
+
+/// \brief El mismo índice, listo para insertarlo. Los signos que al guardar y reabrir dejarían de
+/// ser texto (una etiqueta, una fórmula) van anotados como escapados.
+QTextDocumentFragment tableOfContents(const QList<OutlineHeading> &headings);
 
 /// \brief Línea que ocupa cada encabezado de `doc` en su Markdown serializado, en el mismo
 /// orden que `headingsOf`. Es -1 en los que van dentro de una lista o de una cita: son parte

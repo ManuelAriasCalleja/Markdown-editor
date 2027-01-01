@@ -75,7 +75,7 @@ qreal delimWidth(const QFont &f) { return std::max(3.0, QFontMetricsF(f).average
 qreal delimPad(const QFont &f)   { return QFontMetricsF(f).averageCharWidth() * 0.25; }
 
 // Delimitadores de matriz.
-enum Delim { DelimNone = 0, DelimParen, DelimBracket, DelimBrace, DelimBar };
+enum Delim { DelimNone = 0, DelimParen, DelimBracket, DelimBrace, DelimBar, DelimDoubleBar };
 
 // Caja del árbol de maquetación. Según `kind`, `kids` tiene aridad fija:
 //   HList  -> ítems en fila.
@@ -96,7 +96,7 @@ struct Box {
     bool hasSup = false, hasSub = false, hasOver = false, hasUnder = false;
     bool hasIndex = false;            // Sqrt
     int rows = 0, cols = 0, delim = DelimNone;  // Matrix / Binom
-    bool leftAlign = false;           // Matrix: celdas a la izquierda (cases)
+    QString align;                    // Matrix: l, c o r de cada columna; sin ella, centrada
     bool braceLeftOnly = false;       // Matrix: solo delimitador izquierdo (cases)
     qreal w = 0, asc = 0, dsc = 0;
     qreal height() const { return asc + dsc; }
@@ -140,29 +140,6 @@ QString readGroup(const QString &s, int &i)
     return content;
 }
 
-// Lee el argumento de un `^`/`_`: un grupo `{...}`, un comando `\cmd`/`\x` o un
-// único carácter. Devuelve la subcadena TeX (con la `\` si la había) para que
-// el llamador la re-parsee recursivamente.
-QString readScriptArg(const QString &s, int &i)
-{
-    const int n = s.size();
-    if (i >= n)
-        return QString();
-    const QChar c = s.at(i);
-    if (c == QLatin1Char('{'))
-        return readGroup(s, i);
-    if (c == QLatin1Char('\\')) {
-        const int start = i;
-        ++i;
-        if (i < n && s.at(i).isLetter())
-            readCommand(s, i);
-        else if (i < n)
-            takeCharacter(s, i);
-        return s.mid(start, i - start);
-    }
-    return takeCharacter(s, i);
-}
-
 Box buildHList(const QString &tex, const QFont &font);
 
 // Tras construir un átomo, absorbe los `^`/`_` que le sigan. Si el átomo es un
@@ -176,7 +153,7 @@ Box attachScripts(const QString &tex, int &i, Box base, const QFont &font)
     while (i < n && (tex.at(i) == QLatin1Char('^') || tex.at(i) == QLatin1Char('_'))) {
         const bool up = tex.at(i) == QLatin1Char('^');
         ++i;
-        const QString arg = readScriptArg(tex, i);
+        const QString arg = readArgument(tex, i);
         Box s = buildHList(arg, scriptFont(font));
         if (up) { sup = s; hs = true; }
         else    { sub = s; hb = true; }
@@ -231,26 +208,8 @@ Box makeSqrt(const QString &tex, int after, int &i, const QFont &font)
         if (k < n && tex.at(k) == QLatin1Char(']')) ++k;
         while (k < n && tex.at(k) == QLatin1Char(' ')) ++k;
     }
-    QString radTex;
-    if (k < n && tex.at(k) == QLatin1Char('{')) {
-        i = k;
-        radTex = readGroup(tex, i);
-    } else if (k < n) {
-        // Sin llaves: el radicando es el siguiente token (`\sqrt 2`, `\sqrt\pi`).
-        i = k;
-        if (tex.at(k) == QLatin1Char('\\')) {
-            const int s = i;
-            ++i;
-            if (i < n && tex.at(i).isLetter()) readCommand(tex, i);
-            else if (i < n) ++i;
-            radTex = tex.mid(s, i - s);
-        } else {
-            radTex = QString(tex.at(k));
-            i = k + 1;
-        }
-    } else {
-        i = k;
-    }
+    i = k;
+    const QString radTex = readArgument(tex, i);  // sin llaves, lo siguiente (`\sqrt 2`)
     Box b;
     b.kind = Box::Sqrt;
     b.font = font;
@@ -265,62 +224,9 @@ int matrixDelim(const QString &env)
     if (env == QLatin1String("pmatrix")) return DelimParen;
     if (env == QLatin1String("bmatrix")) return DelimBracket;
     if (env == QLatin1String("Bmatrix")) return DelimBrace;
-    if (env == QLatin1String("vmatrix") || env == QLatin1String("Vmatrix")) return DelimBar;
+    if (env == QLatin1String("vmatrix")) return DelimBar;
+    if (env == QLatin1String("Vmatrix")) return DelimDoubleBar;
     return DelimNone;  // matrix y entornos desconocidos: sin delimitador
-}
-
-// Filas y celdas de un entorno. `i` entra tras el `\begin{env}` y sale tras su `\end{…}`.
-// Lo que hay dentro de unas llaves o de otro entorno es de la celda, separadores incluidos.
-QList<QStringList> readMatrixCells(const QString &tex, int &i)
-{
-    const int n = tex.size();
-    QList<QStringList> rows(1);
-    int start = i;
-    int braces = 0;
-    int environments = 0;
-    const auto closeCell = [&](int end) {
-        rows.last().append(tex.mid(start, end - start).trimmed());
-    };
-    while (i < n) {
-        const QChar c = tex.at(i);
-        const bool top = braces == 0 && environments == 0;
-        if (c == QLatin1Char('\\')) {
-            const QStringView rest = QStringView(tex).sliced(i);
-            if (rest.startsWith(QLatin1String("\\begin{"))) {
-                ++environments;
-                i += 6;
-            } else if (rest.startsWith(QLatin1String("\\end{"))) {
-                if (environments == 0) {
-                    closeCell(i);
-                    i += 4;
-                    readGroup(tex, i);
-                    return rows;
-                }
-                --environments;
-                i += 4;
-            } else {
-                if (top && rest.startsWith(QLatin1String("\\\\"))) {
-                    closeCell(i);
-                    rows.append(QStringList());
-                    start = i + 2;
-                }
-                i += 2;
-            }
-            continue;
-        }
-        if (c == QLatin1Char('{')) {
-            ++braces;
-        } else if (c == QLatin1Char('}')) {
-            braces = std::max(0, braces - 1);
-        } else if (top && c == QLatin1Char('&')) {
-            closeCell(i);
-            start = i + 1;
-        }
-        ++i;
-    }
-    i = n;
-    closeCell(n);  // sin cerrar: todo lo que queda
-    return rows;
 }
 
 // `\begin{env} celda & celda \\ … \end{env}`. `after` apunta al `{env}`; `i`
@@ -328,8 +234,12 @@ QList<QStringList> readMatrixCells(const QString &tex, int &i)
 Box makeMatrix(const QString &tex, int after, int &i, const QFont &font)
 {
     i = after;
-    const QString env = readGroup(tex, i);
-    const QList<QStringList> cellTexts = readMatrixCells(tex, i);
+    const TexEnvironment environment = readEnvironment(tex, i);
+    const QString &env = environment.name;
+    QString align;
+    for (const QChar c : environment.columns)
+        if (QStringLiteral("lcr").contains(c))
+            align += c;
 
     Box b;
     b.kind = Box::Matrix;
@@ -338,13 +248,12 @@ Box makeMatrix(const QString &tex, int after, int &i, const QFont &font)
         // Sistema de ecuaciones: llave izquierda y celdas alineadas a la izquierda.
         b.delim = DelimBrace;
         b.braceLeftOnly = true;
-        b.leftAlign = true;
     } else {
         b.delim = matrixDelim(env);
     }
     QList<QList<Box>> grid;
     int cols = 0;
-    for (const QStringList &row : cellTexts) {
+    for (const QStringList &row : environment.rows) {
         if (row.size() == 1 && row.first().isEmpty())
             continue;  // fila vacía (p. ej. tras el último `\\`)
         QList<Box> cells;
@@ -353,6 +262,7 @@ Box makeMatrix(const QString &tex, int after, int &i, const QFont &font)
         cols = std::max(cols, int(cells.size()));
         grid.append(cells);
     }
+    b.align = b.braceLeftOnly ? QString(cols, QLatin1Char('l')) : align;
     b.rows = int(grid.size());
     b.cols = cols;
     for (const QList<Box> &row : grid) {
@@ -414,19 +324,21 @@ Box buildHList(const QString &tex, const QFont &font)
                     atom = glyph(QString(QChar(0x2009)), font);
                 else if (e == QLatin1String("!"))
                     continue;
+                else if (e == QLatin1String("\\")) {
+                    skipRowOptions(tex, i);
+                    atom = glyph(QStringLiteral(" "), font);  // como en `renderTexAsRuns`
+                } else if (e == QLatin1String("|"))
+                    atom = glyph(QString(QChar(0x2016)), font);
                 else
                     atom = glyph(e, font);
             } else {
                 const QString cmd = readCommand(tex, i);
                 int after = i;
                 while (after < n && tex.at(after) == QLatin1Char(' ')) ++after;
-                if (cmd == QLatin1String("frac") && after < n && tex.at(after) == QLatin1Char('{')) {
-                    i = after;
-                    const QString num = readGroup(tex, i);
-                    while (i < n && tex.at(i) == QLatin1Char(' ')) ++i;
-                    QString den;
-                    if (i < n && tex.at(i) == QLatin1Char('{'))
-                        den = readGroup(tex, i);
+                const bool hasArgument = after < n && tex.at(after) != QLatin1Char('}');
+                if (cmd == QLatin1String("frac") && hasArgument) {
+                    const QString num = readArgument(tex, i);
+                    const QString den = readArgument(tex, i);
                     atom.kind = Box::Frac;
                     atom.font = font;
                     atom.kids = { buildHList(num, font), buildHList(den, font) };
@@ -436,20 +348,15 @@ Box buildHList(const QString &tex, const QFont &font)
                     atom = makeSqrt(tex, after, i, font);
                 } else if (cmd == QLatin1String("begin")) {
                     atom = makeMatrix(tex, after, i, font);
-                } else if (cmd == QLatin1String("binom") && after < n && tex.at(after) == QLatin1Char('{')) {
-                    i = after;
-                    const QString a = readGroup(tex, i);
-                    while (i < n && tex.at(i) == QLatin1Char(' ')) ++i;
-                    QString bb;
-                    if (i < n && tex.at(i) == QLatin1Char('{')) bb = readGroup(tex, i);
+                } else if (cmd == QLatin1String("binom") && hasArgument) {
+                    const QString a = readArgument(tex, i);
+                    const QString bb = readArgument(tex, i);
                     atom.kind = Box::Binom;
                     atom.font = font;
                     atom.kids = { buildHList(a, font), buildHList(bb, font) };
-                } else if (!accentCombiningChar(cmd).isNull() && after < n
-                           && tex.at(after) == QLatin1Char('{')) {
+                } else if (!accentCombiningChar(cmd).isNull() && hasArgument) {
                     // Acento: aplana el argumento y le añade el carácter combinante.
-                    i = after;
-                    const QString arg = readGroup(tex, i);
+                    const QString arg = readArgument(tex, i);
                     atom = glyph(texToUnicode(arg) + QString(accentCombiningChar(cmd)), font);
                 } else if (cmd == QLatin1String("left") || cmd == QLatin1String("right")) {
                     // Delimitador autoescalable: aquí no se estira (limitación),
@@ -466,35 +373,11 @@ Box buildHList(const QString &tex, const QFont &font)
                     int j = after;
                     atom = glyph(readTokenAsUnicode(tex, j) + QChar(0x0338), font);
                     i = j;
-                } else if (isStyledAlphabetCommand(cmd) && after < n
-                           && tex.at(after) == QLatin1Char('{')) {
-                    i = after;
-                    atom = glyph(styledMathAlphabet(cmd, readGroup(tex, i)), font);
-                } else if ((cmd == QLatin1String("text") || cmd == QLatin1String("mathrm")
-                            || cmd == QLatin1String("mathbf") || cmd == QLatin1String("mathit")
-                            || cmd == QLatin1String("mathsf") || cmd == QLatin1String("mathtt")
-                            || cmd == QLatin1String("operatorname"))
-                           && after < n && tex.at(after) == QLatin1Char('{')) {
-                    // Texto literal (redonda); el argumento no se parsea como math.
-                    i = after;
-                    atom = glyph(readGroup(tex, i), font);
+                } else if (isStyledAlphabetCommand(cmd) && hasArgument) {
+                    atom = glyph(styledMathAlphabet(cmd, readArgument(tex, i)), font);
+                } else if (isFontCommand(cmd) && hasArgument) {
+                    atom = glyph(fontCommandText(cmd, readArgument(tex, i)), font);
                 } else {
-                    // \mathbb{R} y similares: las entradas combinadas de la tabla
-                    // son de UN carácter, así que solo miramos `{X}` sin leer todo
-                    // el grupo (readGroup por cada comando con `{` era O(n²) y
-                    // colgaba con TeX hostil como `\a{\a{…`).
-                    if (after + 2 < n && tex.at(after) == QLatin1Char('{')
-                        && tex.at(after + 2) == QLatin1Char('}')) {
-                        const QString combined =
-                            cmd + QLatin1Char('{') + tex.at(after + 1) + QLatin1Char('}');
-                        const QString mapped = commandToUnicode(combined);
-                        if (mapped != QLatin1Char('\\') + combined) {
-                            i = after + 3;  // pasa `{X}`
-                            atom = glyph(mapped, font);
-                            list.kids.append(attachScripts(tex, i, atom, font));
-                            continue;
-                        }
-                    }
                     atom = glyph(commandToUnicode(cmd), font);
                 }
             }
@@ -507,6 +390,14 @@ Box buildHList(const QString &tex, const QFont &font)
 }
 
 // --- Medición ----------------------------------------------------------------
+
+// De la línea base de una raíz a la de su índice, que va en el codo del radical.
+qreal indexRaise(const Box &b)
+{
+    const Box &rad = b.kids[0];
+    const qreal top = rad.asc + sqrtGap(b.font);
+    return top - (top + rad.dsc) * 0.30 + b.kids[1].dsc;
+}
 
 void measure(Box &b)
 {
@@ -593,9 +484,9 @@ void measure(Box &b)
             measure(b.kids[1]);
             idxW = b.kids[1].w;
         }
-        // El índice se aloja en el codo del radical (dentro de su altura), así
-        // que no aumenta el ascenso.
         b.asc = rad.asc + gap + t;
+        if (b.hasIndex)  // con un radicando de una línea, el índice asoma por encima
+            b.asc = std::max(b.asc, indexRaise(b) + b.kids[1].asc);
         b.dsc = rad.dsc;
         b.w = idxW + sqrtSignW(b.font) + rad.w + fracPad(b.font);
         break;
@@ -658,6 +549,9 @@ void paintDelim(QPainter *p, int delim, bool left, qreal x, qreal top, qreal h, 
         p->drawPath(path);
     } else if (delim == DelimBar) {
         p->drawLine(QPointF(x + w / 2, top), QPointF(x + w / 2, bottom));
+    } else if (delim == DelimDoubleBar) {
+        p->drawLine(QPointF(x, top), QPointF(x, bottom));
+        p->drawLine(QPointF(x + w, top), QPointF(x + w, bottom));
     } else if (delim == DelimBrace) {
         // Llave curva con cúspide hacia afuera en el centro.
         const qreal cx = x + w * 0.5;
@@ -762,8 +656,8 @@ void paint(const Box &b, QPainter *p, qreal x, qreal baseline)
         }));
         p->restore();
         paint(rad, p, radX, baseline);
-        if (b.hasIndex)  // en el codo: bajo el vínculo, dentro de la altura del radical
-            paint(b.kids[1], p, x, vinY + (bottom - vinY) * 0.30 - b.kids[1].dsc);
+        if (b.hasIndex)
+            paint(b.kids[1], p, x, baseline - indexRaise(b));
         break;
     }
     case Box::Matrix: {
@@ -784,8 +678,10 @@ void paint(const Box &b, QPainter *p, qreal x, qreal baseline)
             qreal cy = gridTop;
             for (int r = 0; r < b.rows; ++r) {
                 const Box &cell = b.kids[r * b.cols + cc];
-                // cases alinea a la izquierda; las matrices centran en la columna.
-                const qreal cellX = b.leftAlign ? cx : cx + (colW[cc] - cell.w) / 2;
+                const QChar align = cc < b.align.size() ? b.align.at(cc) : QLatin1Char('c');
+                const qreal spare = colW[cc] - cell.w;
+                const qreal cellX = align == QLatin1Char('l') ? cx
+                                    : align == QLatin1Char('r') ? cx + spare : cx + spare / 2;
                 paint(cell, p, cellX, cy + rowAsc[r]);
                 cy += rowAsc[r] + rowDsc[r] + matrixRowGap(b.font);
             }

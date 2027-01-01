@@ -18,6 +18,7 @@ private slots:
     void writeIntoMissingFolderNamesTheFolder();
     void writeReadOnlyFileSuggestsAnotherName();
     void writeReadOnlyFolderSuggestsAnotherFolder();
+    void tooLongName();
     void hintsAreDifferentPerCause();
 };
 
@@ -70,6 +71,13 @@ void TestFileErrors::writeReadOnlyFolderSuggestsAnotherFolder()
     if (writable)
         QSKIP("Se ejecuta como root: los permisos no impiden escribir");
     QVERIFY(hint.contains(QStringLiteral("permiso")));
+}
+
+void TestFileErrors::tooLongName()
+{
+    QTemporaryDir dir;
+    const QString path = dir.filePath(QString(130, QChar(u'ж')));  // 260 bytes
+    QVERIFY(mdfileerr::hint(path, mdfileerr::Op::Write).contains(QStringLiteral("demasiado largo")));
 }
 
 void TestFileErrors::hintsAreDifferentPerCause()

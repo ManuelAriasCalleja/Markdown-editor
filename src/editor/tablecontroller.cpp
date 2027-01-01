@@ -5,14 +5,43 @@
 
 #include <QAction>
 #include <QList>
+#include <QTextBlock>
 #include <QTextDocumentFragment>
 #include <QTextEdit>
+#include <QTextFragment>
 #include <QTextTable>
 
 #include "documentio.h"
 #include "focuseditor.h"
+#include "mathblocks.h"
 #include "splitviewcontroller.h"
+#include "tableedit.h"
 #include "tablesort.h"
+
+namespace {
+
+// El texto de una celda por el que se ordena. Una fórmula en dos alturas y una imagen son un solo
+// carácter, igual en todas las celdas: cuentan su TeX y su texto alternativo.
+QString sortKey(const QTextTableCell &cell)
+{
+    QString key;
+    for (QTextBlock b = cell.firstCursorPosition().block();
+         b.isValid() && b.position() <= cell.lastPosition(); b = b.next()) {
+        for (auto it = b.begin(); !it.atEnd(); ++it) {
+            const QTextCharFormat format = it.fragment().charFormat();
+            QString text = it.fragment().text();
+            if (format.isImageFormat())
+                text = format.stringProperty(QTextFormat::ImageAltText);
+            else if (format.objectType() != QTextFormat::NoObject)
+                text = format.stringProperty(mdmath::MathTexProperty);
+            key += text.remove(QChar::ObjectReplacementCharacter);
+        }
+        key += QLatin1Char(' ');
+    }
+    return key.trimmed();
+}
+
+}  // namespace
 
 TableController::TableController(QTextEdit *editor, SplitViewController *split,
                                  DocumentIo *documentIo, QObject *parent)
@@ -30,7 +59,7 @@ void TableController::insertRow(bool below)
     if (!table)
         return;
     const QTextTableCell cell = table->cellAt(cursor);
-    table->insertRows(cell.row() + (below ? 1 : 0), 1);
+    mdtable::insertRow(table, cell.row() + (below ? 1 : 0));
     m_editor->setFocus();
 }
 
@@ -123,12 +152,11 @@ void TableController::sortByColumn(bool ascending)
         body.append(cells);
     }
 
-    // Claves de ordenación: el texto plano de la columna elegida.
+    // Claves de ordenación: el texto de la columna elegida.
     QStringList keys;
     keys.reserve(bodyCount);
     for (int r = 0; r < bodyCount; ++r)
-        keys.append(body.at(r).at(col).toPlainText()
-                        .remove(QChar::ObjectReplacementCharacter).trimmed());
+        keys.append(sortKey(table->cellAt(r + 1, col)));
 
     const bool numeric = mdtablesort::looksNumeric(keys);
     const QList<int> order = mdtablesort::sortedOrder(keys, numeric, ascending);

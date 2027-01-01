@@ -10,12 +10,23 @@
 #include <QFont>
 #include <QFormLayout>
 #include <QKeyEvent>
+#include <QLabel>
 #include <QPlainTextEdit>
+#include <QPushButton>
+#include <QTextBlock>
 #include <QTextEdit>
+#include <QTextTable>
 #include <QVBoxLayout>
 
+#include <algorithm>
+
+#include "autopair.h"
+#include "headingedit.h"
+#include "hittest.h"
+#include "linktargets.h"
 #include "mathblocks.h"
 #include "mathobject.h"
+#include "rawhtml.h"
 
 // Los textos visibles conservan el contexto de traducción "MainWindow"
 // (QCoreApplication::translate) para no re-hogar las cadenas ya traducidas en los
@@ -31,6 +42,27 @@ FormulaController::FormulaController(QTextEdit *editor, QWidget *parent)
     // conserva el mismo QTextDocument durante toda la sesión (setMarkdown lo
     // reusa), así que basta registrarlo una vez.
     MathObject::registerOn(m_editor->document(), m_mathObject);
+    connect(m_editor, &QTextEdit::cursorPositionChanged, this,
+            &FormulaController::leaveFormulaFormat);
+}
+
+void FormulaController::leaveFormulaFormat()
+{
+    const QTextCursor cursor = m_editor->textCursor();
+    if (cursor.hasSelection()
+        || !m_editor->currentCharFormat().boolProperty(mdmath::IsMathProperty))
+        return;
+    // charFormat() da el formato del carácter de delante de la posición.
+    QTextCursor probe(m_editor->document());
+    const auto formatOf = [&](int character) {
+        probe.setPosition(character + 1);
+        return probe.charFormat();
+    };
+    const int pos = cursor.position();
+    const bool inside = !cursor.atBlockStart() && !cursor.atBlockEnd()
+                        && mdmath::sameFormula(formatOf(pos - 1), formatOf(pos));
+    if (!inside)
+        m_editor->setCurrentCharFormat(QTextCharFormat());
 }
 
 bool FormulaController::askFormula(QString *tex, bool *block,
@@ -71,9 +103,20 @@ bool FormulaController::askFormula(QString *tex, bool *block,
     QFont previewFont = preview->font();
     previewFont.setPointSizeF(previewFont.pointSizeF() * 1.25);
     preview->setFont(previewFont);
-    auto updatePreview = [edit, preview] {
+    // Lo que no se podría volver a leer del archivo no se deja aceptar.
+    auto *warning = new QLabel(&dlg);
+    warning->setWordWrap(true);
+    warning->setText(QCoreApplication::translate(
+        "MainWindow", "Esta fórmula no se podría volver a abrir una vez guardada. No puede acabar en "
+                      "una barra invertida, y un signo $ dentro de ella se escribe \\$."));
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dlg);
+    auto updatePreview = [edit, combo, preview, warning, buttons] {
         preview->clear();
-        const QString tex = edit->toPlainText().trimmed();
+        QString tex = edit->toPlainText();
+        bool isBlock = combo->currentIndex() == 1;
+        const bool readable = mdmath::normalizeInput(tex, isBlock) || tex.isEmpty();
+        warning->setVisible(!readable);
+        buttons->button(QDialogButtonBox::Ok)->setEnabled(readable);
         if (tex.isEmpty()) {
             preview->setPlainText(QStringLiteral("—"));
             return;
@@ -85,11 +128,12 @@ bool FormulaController::askFormula(QString *tex, bool *block,
             c.insertText(r.text, r.fmt);
     };
     QObject::connect(edit, &QPlainTextEdit::textChanged, &dlg, updatePreview);
+    QObject::connect(combo, &QComboBox::currentIndexChanged, &dlg, updatePreview);
     updatePreview();
     form->addRow(QCoreApplication::translate("MainWindow", "TeX:"), edit);
     form->addRow(QCoreApplication::translate("MainWindow", "Tipo:"), combo);
     form->addRow(QCoreApplication::translate("MainWindow", "Vista previa:"), preview);
-    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dlg);
+    form->addRow(warning);
     auto *layout = new QVBoxLayout(&dlg);
     layout->addLayout(form);
     layout->addWidget(buttons);
@@ -97,12 +141,17 @@ bool FormulaController::askFormula(QString *tex, bool *block,
     connect(buttons, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
     if (dlg.exec() != QDialog::Accepted)
         return false;
-    const QString text = edit->toPlainText().trimmed();
-    if (text.isEmpty())
-        return false;
-    *tex = text;
+    *tex = edit->toPlainText();
     *block = combo->currentIndex() == 1;
-    return true;
+    return mdmath::normalizeInput(*tex, *block);
+}
+
+// Una celda o un encabezado son una sola línea del archivo.
+static QString fitted(const QString &tex, const QTextCursor &cursor)
+{
+    return cursor.currentTable() || cursor.blockFormat().headingLevel() > 0
+               ? mdmath::singleLine(tex)
+               : tex;
 }
 
 void FormulaController::insertFormula()
@@ -116,17 +165,25 @@ void FormulaController::insertFormula()
     // operadores con límites; si no, runs con super/subíndice reales. En ambos
     // casos comparten el TeX en MathTex, lo que permite agruparlos al serializar
     // y al editar con doble clic.
-    const QList<mdmath::MathRun> runs = mdmath::renderFormulaRuns(tex, block);
-
-    QTextCursor cursor = m_editor->textCursor();
+    emit aboutToInsert();
+    QTextCursor cursor = mdmath::wholeFormulas(m_editor->textCursor());
+    if (mdhtml::isBlock(cursor.block())) {  // ahí solo se guarda el texto
+        const QString mark = block ? QStringLiteral("$$") : QStringLiteral("$");
+        cursor.insertText(mark + mdmath::singleLine(tex) + mark, QTextCharFormat());
+        m_editor->setFocus();
+        return;
+    }
+    const QList<mdmath::MathRun> runs = mdmath::renderFormulaRuns(fitted(tex, cursor), block);
     cursor.beginEditBlock();
     if (block && !cursor.atBlockStart())
-        cursor.insertText(QStringLiteral("\n"));
+        cursor.insertText(QStringLiteral("\n"), mdmath::plainFormat(cursor.charFormat()));
     for (const mdmath::MathRun &r : runs)
         cursor.insertText(r.text, r.fmt);
     if (block)
         cursor.insertText(QStringLiteral("\n"), QTextCharFormat());
     cursor.endEditBlock();
+    // Con varias celdas seleccionadas, seguirían estándolo, y lo de debajo le quitaría el formato.
+    m_editor->setTextCursor(cursor);
     // Restaura el formato de inserción para que lo que el usuario teclee a
     // continuación no herede las propiedades de math.
     m_editor->setCurrentCharFormat(QTextCharFormat());
@@ -137,48 +194,54 @@ void FormulaController::guardPasteAgainstMath()
 {
     QTextCursor cursor = m_editor->textCursor();
     const QList<QPair<int, int>> groups = mdmath::mathGroupBounds(m_editor->document());
-    if (groups.isEmpty())
-        return;
-
-    int newStart = cursor.selectionStart();
-    int newEnd   = cursor.selectionEnd();
-    const bool hadSelection = cursor.hasSelection();
-
-    if (!hadSelection) {
-        // Sin selección: si el cursor está dentro de un grupo (no en su
-        // borde), seleccionamos el grupo entero para que el pegado lo
-        // reemplace en bloque en vez de incrustarse a mitad de fórmula.
-        const int pos = cursor.position();
-        for (const auto &g : groups) {
-            if (pos > g.first && pos < g.second) {
-                newStart = g.first;
-                newEnd = g.second;
-                break;
-            }
-        }
-    } else {
-        // Con selección: extiéndela a los grupos que solape.
-        for (const auto &g : groups) {
-            if (g.second <= newStart || g.first >= newEnd)
-                continue;  // sin solape
-            if (g.first < newStart) newStart = g.first;
-            if (g.second > newEnd)  newEnd = g.second;
-        }
+    // Sin selección, dentro de un grupo: el grupo entero, para que el pegado lo reemplace en
+    // bloque en vez de incrustarse a mitad de fórmula.
+    for (const auto &g : groups) {
+        if (cursor.hasSelection() || cursor.position() <= g.first || cursor.position() >= g.second)
+            continue;
+        cursor.setPosition(g.first);
+        cursor.setPosition(g.second, QTextCursor::KeepAnchor);
+        break;
     }
+    const QTextCursor whole = mdmath::wholeFormulas(cursor);
+    if (whole.hasSelection())
+        m_editor->setTextCursor(whole);
+}
 
-    if (newStart != cursor.selectionStart() || newEnd != cursor.selectionEnd()) {
-        QTextCursor c = m_editor->textCursor();
-        c.setPosition(newStart);
-        c.setPosition(newEnd, QTextCursor::KeepAnchor);
-        m_editor->setTextCursor(c);
-    }
+bool FormulaController::handleSelectionKeyPress(QKeyEvent *event)
+{
+    const int key = event->key();
+    const bool command =
+        event->modifiers() & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier);
+    const bool typing = !command && !event->text().isEmpty() && event->text().at(0).isPrint();
+    const bool tab = key == Qt::Key_Tab && !command && !m_editor->textCursor().currentTable();
+    const bool removing = key == Qt::Key_Backspace || key == Qt::Key_Delete || key == Qt::Key_Return
+                          || key == Qt::Key_Enter || event->matches(QKeySequence::Cut);
+    if ((!typing && !tab && !removing) || !mdmath::touchesFormula(m_editor->textCursor()))
+        return false;
+    // A una fórmula borrada en parte le queda su TeX, y al guardar reaparecía entera.
+    guardPasteAgainstMath();
+    const QList<mdautopair::Pair> &pairs = mdautopair::defaultPairs();
+    const bool opens = typing
+                       && std::any_of(pairs.begin(), pairs.end(), [&](const mdautopair::Pair &pair) {
+                              return pair.open == event->text().at(0);
+                          });
+    // Si cruza un encabezado, la quita quien teclea en él, que le ajusta el formato.
+    if (removing || opens || mdheading::joinsLevels(m_editor->textCursor()))
+        return false;
+    // Lo que escribe el editor sobre una selección lleva el formato de ella.
+    QTextCursor cursor = m_editor->textCursor();
+    cursor.insertText(tab ? QStringLiteral("\t") : event->text(), QTextCharFormat());
+    m_editor->setTextCursor(cursor);
+    m_editor->setCurrentCharFormat(QTextCharFormat());
+    return true;
 }
 
 bool FormulaController::handleMathKeyPress(QKeyEvent *event)
 {
     QTextCursor cursor = m_editor->textCursor();
     if (cursor.hasSelection())
-        return false;
+        return handleSelectionKeyPress(event);
 
     QTextDocument *doc = m_editor->document();
     const int pos = cursor.position();
@@ -204,6 +267,27 @@ bool FormulaController::handleMathKeyPress(QKeyEvent *event)
     const QPair<int, int> groupAfter = groupContaining(pos);
     const bool mathBefore = groupBefore.first >= 0;
     const bool mathAfter  = groupAfter.first >= 0;
+
+    // Lo que se borra por palabras puede llegar a una fórmula que no toca: se para en ella.
+    const bool backwards = event->matches(QKeySequence::DeleteStartOfWord);
+    if ((backwards && !mathBefore) || (event->matches(QKeySequence::DeleteEndOfWord) && !mathAfter)) {
+        QTextCursor word = cursor;
+        word.movePosition(backwards ? QTextCursor::PreviousWord : QTextCursor::NextWord,
+                          QTextCursor::KeepAnchor);
+        int to = word.position();
+        for (const auto &g : groups) {
+            if (backwards && g.first < pos && g.second > to)
+                to = g.second;
+            else if (!backwards && g.first >= pos && g.first < to)
+                to = g.first;
+        }
+        if (to == word.position())
+            return false;
+        cursor.setPosition(to, QTextCursor::KeepAnchor);
+        cursor.removeSelectedText();
+        m_editor->setTextCursor(cursor);
+        return true;
+    }
 
     if (!mathBefore && !mathAfter)
         return false;  // sin contacto con math: pasa al editor
@@ -239,22 +323,21 @@ bool FormulaController::handleMathKeyPress(QKeyEvent *event)
         return true;
     }
 
-    // Tecla imprimible en el BORDE de una fórmula (no dentro): si dejáramos que
-    // la insertara el editor, Qt heredaría el formato del carácter contiguo y el
-    // texto nuevo quedaría marcado como parte de la fórmula (mismo color y, peor,
-    // la serialización se lo tragaría, sin aparecer en el fuente). Lo insertamos
-    // nosotros con un formato limpio para que sea texto normal. Se excluyen los
-    // atajos (Ctrl/Alt/Meta), que no son escritura.
-    const bool typing = !event->text().isEmpty() && event->text().at(0).isPrint()
-        && !(event->modifiers() & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier));
-    if (typing) {
-        const QTextCharFormat clean;  // sin IsMath/MathTex ni super/subíndice
-        cursor.insertText(event->text(), clean);
+    // Lo que parte el párrafo o escribe un tabulador lo hace el editor, pero detrás de la fórmula:
+    // partida en dos, se guardaba dos veces.
+    if (insideMath
+        && (event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter
+            || event->key() == Qt::Key_Tab || event->matches(QKeySequence::DeleteEndOfLine))) {
+        cursor.setPosition(groupBefore.second);
         m_editor->setTextCursor(cursor);
-        m_editor->setCurrentCharFormat(clean);
-        return true;
+        return false;
     }
 
+    // En el BORDE de una fórmula, lo que se teclee es texto normal: con el formato del carácter
+    // contiguo sería parte de ella. Se inserta como en cualquier otro sitio, para que valgan
+    // también ahí las reglas de entrada (`- `, `# `), los shortcodes y las parejas.
+    if (m_editor->currentCharFormat().boolProperty(mdmath::IsMathProperty))
+        m_editor->setCurrentCharFormat(QTextCharFormat());
     return false;
 }
 
@@ -270,8 +353,8 @@ bool FormulaController::editFormulaAt(const QPoint &viewportPos)
     const QList<QPair<int, int>> groups = mdmath::mathGroupBounds(doc);
     QPair<int, int> hit{-1, -1};
     for (const auto &g : groups) {
-        if ((pos >= g.first && pos < g.second)
-            || (pos - 1 >= g.first && pos - 1 < g.second)) {
+        // El punto más cercano puede ser suyo aunque el clic caiga en el hueco de la derecha.
+        if (pos >= g.first && pos <= g.second && mdhit::covers(m_editor, g.first, g.second, viewportPos)) {
             hit = g;
             break;
         }
@@ -292,14 +375,17 @@ bool FormulaController::editFormulaAt(const QPoint &viewportPos)
     if (!askFormula(&newTex, &newBlock, tex, block))
         return true;  // canceló pero atendimos el clic
 
-    const QList<mdmath::MathRun> runs = mdmath::renderFormulaRuns(newTex, newBlock);
     QTextCursor c(doc);
-    c.beginEditBlock();
     c.setPosition(hit.first);
+    const QList<mdmath::MathRun> runs = mdmath::renderFormulaRuns(fitted(newTex, c), newBlock);
+    c.beginEditBlock();
     c.setPosition(hit.second, QTextCursor::KeepAnchor);
     c.removeSelectedText();
-    for (const mdmath::MathRun &r : runs)
-        c.insertText(r.text, r.fmt);
+    for (const mdmath::MathRun &r : runs) {
+        QTextCharFormat format = r.fmt;
+        format.merge(mdlink::linkOnly(cf));  // sigue en el enlace en el que estaba
+        c.insertText(r.text, format);
+    }
     c.endEditBlock();
     m_editor->setCurrentCharFormat(QTextCharFormat());
     return true;

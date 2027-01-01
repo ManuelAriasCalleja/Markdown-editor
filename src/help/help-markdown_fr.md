@@ -38,7 +38,7 @@ ouvrir un nouveau paragraphe.
 ```
 
 Jusqu'à six niveaux (`######`). Dans md-editor, vous pouvez aussi les
-appliquer depuis **Format → Titre** ou avec Ctrl+1 … Ctrl+6.
+appliquer depuis **Format → H1** … **H6** ou avec Ctrl+1 … Ctrl+6.
 
 ## Emphase
 
@@ -118,7 +118,7 @@ Une affirmation avec sa nuance[^1].
 ```
 
 L'`id` peut être un nombre (`[^1]`) ou un mot (`[^nota]`). Dans md-editor,
-**Insérer → Note de bas de page** (Ctrl+Shift+N) crée la référence et sa
+**Insertion → Note de bas de page** (Ctrl+Shift+N) crée la référence et sa
 définition pour vous ; les références s'affichent en exposant et un clic fait
 sauter vers la définition.
 

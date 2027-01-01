@@ -14,6 +14,13 @@
 /// pueden usar: QTextDocument marca con ellos el principio y el final de cada marco.
 namespace mdsentinel {
 
+/// \brief ¿Es uno de los dos de QTextDocument? Separan las celdas de una tabla, y la tabla de
+/// lo que la rodea, en `toRawText()` y en `selectedText()`.
+constexpr bool isFrameMark(QChar c)
+{
+    return c.unicode() == 0xFDD0 || c.unicode() == 0xFDD1;
+}
+
 // Super/subíndice (mdsupsub): envuelven el interior.
 constexpr QChar kSupOpen(0xFDD2);
 constexpr QChar kSupClose(0xFDD3);
@@ -49,6 +56,7 @@ constexpr QChar kNestedHeading(0xFDE1);
 
 // Bloques de código (mdcodeblock).
 constexpr QChar kFenceStart(0xFDE3);  ///< está pegado al anterior
+constexpr QChar kNoEscape = kFenceStart;  ///< al guardar, delante de un signo al que Qt no debe ponerle barra (mdescape)
 constexpr QChar kFenceWidth(0xFDE4);  ///< detrás va lo larga que tiene que ser su valla
 constexpr QChar kFenceLine(0xFDE5);   ///< línea de código que parece una valla
 constexpr QChar kFenceEnd(0xFDEE);    ///< última línea del código
@@ -60,6 +68,7 @@ constexpr QChar kCellEnd = kFenceEnd;
 // el nivel de cita más uno (con `kItemFiller`; uno solo es una celda vacía), y detrás de cada una,
 // uno si va centrada y dos si va a la derecha. Al guardar, el nivel de cita delante de cada fila.
 constexpr QChar kCellAlignment(0xFFFF);          // al guardar es `kWordGap`
+constexpr QChar kTableDepth = kFenceEnd;        // detrás de las de cita, en cuántos elementos de lista está
 constexpr QChar kQuotedRow = kFootnoteColon;     // aquella solo existe al cargar
 
 // Avisos (mdadmonition), detrás del marcador. Al cargar es `kItemFiller`; al guardar, esta, que
@@ -80,13 +89,15 @@ constexpr QChar kCodeClose(0xFDE9);
 constexpr QChar kHardSpace(0xFDE2);  ///< un espacio que no es el corriente, por el que no se parte
 constexpr QChar kWordGap(0xFFFF);    ///< detrás de cada espacio; dos, al final del párrafo
 
+constexpr QChar kNotFirst(0xFFFE);   ///< delante de un signo que no empieza una línea, aunque a Qt se lo parezca
+
 constexpr QChar kBackslash(0xFDEA);    ///< barra de escape que Qt perdería (mdescape)
 constexpr QChar kOutlineMark(0xFDEB);  ///< señala cada encabezado al mover secciones (mdoutline)
 
 /// \brief ¿Es una de estas marcas?
 constexpr bool isMark(QChar c)
 {
-    return (c.unicode() >= 0xFDD0 && c.unicode() <= 0xFDEF) || c == kWordGap;
+    return (c.unicode() >= 0xFDD0 && c.unicode() <= 0xFDEF) || c == kWordGap || c == kNotFirst;
 }
 
 }  // namespace mdsentinel

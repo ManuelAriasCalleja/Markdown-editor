@@ -2,6 +2,7 @@
 #define DIAGRAMCONTROLLER_H
 
 #include <QImage>
+#include <QList>
 #include <QObject>
 #include <QSet>
 #include <QString>
@@ -14,6 +15,7 @@
 /// \brief Controlador que orquesta la previsualización de diagramas en el editor WYSIWYG.
 
 class DiagramRenderer;
+class QKeyEvent;
 class QTextEdit;
 class QTimer;
 
@@ -29,14 +31,36 @@ class DiagramController : public QObject
 {
     Q_OBJECT
 
+    friend class TestDiagram;
+
 public:
     DiagramController(QTextEdit *editor, QObject *parent = nullptr);
 
     /// Activa/desactiva la previsualización de diagramas. Persiste el ajuste
     /// (global) en AppSettings. Al desactivarla, retira las previews ya colocadas y
     /// deja los bloques como código; al activarla, vuelve a renderizarlos.
-    void setEnabled(bool on);
+    /// Con `remember` a false solo vale para esta pestaña: el ajuste guardado no cambia.
+    void setEnabled(bool on, bool remember = true);
     bool isEnabled() const { return m_enabled; }
+
+    /// Las teclas junto a una preview o dentro de ella: su bloque no se guarda, así que en él no se
+    /// puede escribir. \return true si la tecla ya está atendida.
+    bool handleKeyPress(const QKeyEvent *event);
+
+    /// Antes de insertar algo que no llega por el teclado (un método de entrada, pegar, soltar): si
+    /// el cursor está en una preview, lo lleva a un párrafo detrás.
+    void prepareInsertion();
+
+    /// Antes de reescribir la selección: deja fuera las previews. \return false si no queda nada
+    /// que reescribir, porque el cursor está en una. Quien la llame abre antes el paso de deshacer en
+    /// el que va a reescribir, para que al deshacerlo vuelvan las previews.
+    bool prepareRewrite();
+
+    /// Cortar. \return true si ya está hecho, porque solo había una preview.
+    bool handleCut();
+
+    /// Deshacer o rehacer, sin que el cursor pase del código de un diagrama a su preview.
+    void stepHistory(bool redo);
 
 public slots:
     /// Programa un refresco (debounce): re-escanea y actualiza las previews.
@@ -57,6 +81,16 @@ private:
         mddiagram::Kind kind;
     };
     QList<Region> scanRegions() const;
+    // Saca de la selección las previews de sus extremos. true si las había.
+    bool trimSelection();
+    // Si la selección acaba en una preview y lleva su código entero, dónde empieza; si no, -1.
+    int wholeDiagramStart() const;
+    // Cambia esa selección por `text`, con la preview: sin el código no tiene sentido. true si lo
+    // ha hecho.
+    bool replaceWholeDiagram(const QString &text = QString());
+    // Del cursor en una preview a un párrafo nuevo detrás, con `text`.
+    bool leavePreview(const QString &text = QString());
+    bool handleErase(const QKeyEvent *event);
     void onRendered(mddiagram::Kind kind, const QString &source, const QImage &image);
     /// Render fallido. NO avisa de inmediato: un diagrama a medio teclear falla todo
     /// el rato (sintaxis incompleta), y avisar en cada pausa sería molesto. Guarda el
@@ -74,6 +108,14 @@ private:
                      const QString &text);
     // Coloca/actualiza el bloque de preview bajo el grupo (imagen o marcador de
     // texto). No hace nada si ya está al día (mismo hash y mismo tipo).
+    // ¿Lleva ya el diagrama su imagen, y sigue guardada?
+    bool hasImage(const Region &region) const;
+    // Guarda en el documento la imagen de una preview, y suelta las más antiguas que no se ven.
+    void storeImage(const QString &hash, const QImage &image);
+    // El documento ha cambiado sin ser por una preview: a lo mejor es que se ha deshecho algo.
+    void followHistory();
+    // Oculta sin tocar el historial las previews que este haya repuesto estando apagadas.
+    void setPreviewsVisible(bool visible);
     void setPreviewBlock(int lastBlockNumber, const QString &hash, bool placeholder,
                          const QImage &image, const QString &text);
     // Texto del marcador «herramienta no instalada» con la orden de la plataforma.
@@ -84,6 +126,23 @@ private:
     QTimer *m_debounce = nullptr;
     bool m_updating = false;  // cambios propios: no re-disparar refresh
     bool m_enabled = true;    // previsualización activada (ajuste global de AppSettings)
+
+    // Los cambios de las previews en el historial (dónde empieza y dónde acaba cada uno). Qt no
+    // siempre puede unirlos a lo último que se escribió: una letra suelta no lo admite. Entonces
+    // son un paso aparte, y al llegar a él se sigue hasta el siguiente.
+    struct Step {
+        int begin;
+        int end;
+    };
+    QList<Step> m_steps;
+    int m_undoSteps = 0;    // los que había tras el último cambio
+    bool m_hidden = false;  // hay previews ocultas (ver setPreviewsVisible)
+
+    struct Stored {
+        QString hash;
+        qsizetype bytes;
+    };
+    QList<Stored> m_stored;  // las imágenes guardadas en el documento, de la más antigua a la última
 
     // Aviso de fallo de render «asentado» (ver onFailed).
     QTimer *m_failNotify = nullptr;

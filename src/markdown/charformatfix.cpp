@@ -9,6 +9,7 @@
 #include <QTextCursor>
 #include <QTextDocument>
 #include <QTextFragment>
+#include <QTextTable>
 
 #include "emphasis.h"  // marcar el énfasis antes de reponer la negrita
 
@@ -74,6 +75,14 @@ void mdcharfix::repairHeadingRuns(QTextDocument *doc)
             continue;
         // El mismo paso relativo que usa el importador de Qt: h1 → +3 … h6 → −2.
         const int adjustment = 4 - level;
+        // Vacío no tiene fragmentos: lo que se teclee toma el formato del bloque, y Qt no se lo
+        // pone al primero del documento.
+        if (b.length() == 1 && b.charFormat().intProperty(QTextFormat::FontSizeAdjustment) != adjustment) {
+            QTextCharFormat cf = b.charFormat();
+            cf.setProperty(QTextFormat::FontSizeAdjustment, adjustment);
+            cf.setFontWeight(QFont::Bold);
+            QTextCursor(b).setBlockCharFormat(cf);
+        }
         for (auto it = b.begin(); !it.atEnd(); ++it) {
             const QTextFragment frag = it.fragment();
             if (!frag.isValid() || frag.length() == 0)
@@ -104,6 +113,12 @@ void mdcharfix::unpinCodeFontSize(QTextDocument *doc)
         return;
     QList<FormatEdit> edits;
     for (QTextBlock b = doc->begin(); b.isValid(); b = b.next()) {
+        // También en el formato del párrafo, que es el que toma lo que se pega o se teclea en él.
+        QTextCharFormat own = b.charFormat();
+        if (isCodeRun(b, own) && own.hasProperty(QTextFormat::FontPointSize)) {
+            own.clearProperty(QTextFormat::FontPointSize);
+            QTextCursor(b).setBlockCharFormat(own);
+        }
         for (auto it = b.begin(); !it.atEnd(); ++it) {
             const QTextFragment frag = it.fragment();
             if (!frag.isValid() || frag.length() == 0)
@@ -119,10 +134,34 @@ void mdcharfix::unpinCodeFontSize(QTextDocument *doc)
     applyEdits(doc, edits);
 }
 
+void mdcharfix::repairHeaderRows(QTextDocument *doc)
+{
+    if (!doc)
+        return;
+    QList<FormatEdit> edits;
+    for (QTextBlock b = doc->begin(); b.isValid(); b = b.next()) {
+        const QTextTable *table = QTextCursor(b).currentTable();
+        if (!table || table->cellAt(b.position()).row() != 0)
+            continue;
+        for (auto it = b.begin(); !it.atEnd(); ++it) {
+            const QTextFragment frag = it.fragment();
+            QTextCharFormat cf = frag.charFormat();
+            if (!isTextFragment(cf) || cf.fontFixedPitch() || cf.fontWeight() >= QFont::Bold)
+                continue;
+            cf.setFontWeight(QFont::Bold);
+            // Sin esta negrita no era del archivo, diga lo que diga: se guardaría.
+            cf.clearProperty(mdemphasis::ExplicitBoldProperty);
+            edits.append({frag.position(), frag.position() + frag.length(), cf});
+        }
+    }
+    applyEdits(doc, edits);
+}
+
 void mdcharfix::apply(QTextDocument *doc)
 {
     // Primero el código (quita el tamaño absoluto de TODOS los runs de código) y
     // luego los encabezados, que además reponen el paso relativo del nivel.
     unpinCodeFontSize(doc);
     repairHeadingRuns(doc);
+    repairHeaderRows(doc);
 }

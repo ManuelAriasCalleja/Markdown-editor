@@ -13,7 +13,12 @@
 #include "docformat.h"
 #include "editorstack.h"
 #include "blockconstructs.h"
+#include "codeblock.h"
+#include "fencescan.h"
 #include "footnotes.h"
+#include "headingedit.h"
+#include "hittest.h"
+#include "literaltext.h"
 #include "tasklist.h"
 #include "distractionfreecontroller.h"
 #include "documentio.h"
@@ -29,6 +34,7 @@
 #include "htmlanchors.h"
 #include "htmlpage.h"
 #include "markdownrender.h"
+#include "linksafety.h"
 #include "linktargets.h"
 #include "listcontinuation.h"
 #include "gotoheadingdialog.h"
@@ -39,8 +45,10 @@
 #include "autopair.h"
 #include "splitviewcontroller.h"
 #include "mathblocks.h"
+#include "moveline.h"
 #include "outline.h"
 #include "outlinepanel.h"
+#include "rawhtml.h"
 #include "shortcodes.h"
 #include "spellcontroller.h"
 #include "splitviewcontroller.h"
@@ -49,11 +57,14 @@
 #include "singleinstance.h"
 #include "tabdrag.h"
 #include <QApplication>
+#include <QTextList>
 #include <QCursor>
 #include <QDrag>
 #include <QTabBar>
 #include <QTimer>
+#include <QMessageBox>
 #include <QMimeData>
+#include <QPushButton>
 #include <QStatusBar>
 #include <QAction>
 #include <QDesktopServices>
@@ -67,14 +78,18 @@
 #include <QToolTip>
 #include <QContextMenuEvent>
 #include <QInputDialog>
+#include <QInputMethodEvent>
 #include <QScrollBar>
 #include <QSplitter>
 #include <QTextCharFormat>
 #include <QTextBlock>
 #include <QTextCursor>
 #include <QTextEdit>
+#include <QTextFragment>
 #include <QUrl>
 #include <QWheelEvent>
+
+#include <algorithm>
 
 bool MainWindow::eventFilter(QObject *watched, QEvent *event)
 {
@@ -114,6 +129,11 @@ bool MainWindow::eventFilter(QObject *watched, QEvent *event)
     } else if (watched == m_stack->editor() && event->type() == QEvent::KeyPress) {
         if (handleEditorKeyPress(static_cast<QKeyEvent *>(event)))
             return true;
+    } else if (watched == m_stack->editor() && event->type() == QEvent::InputMethod) {
+        // Una tecla muerta o un método de entrada: no pasan por las teclas.
+        const auto *input = static_cast<QInputMethodEvent *>(event);
+        if (!input->preeditString().isEmpty() || !input->commitString().isEmpty())
+            m_stack->diagrams()->prepareInsertion();
     }
     // Se comprueba m_stack->split() porque durante su construcción (al reparentar el editor
     // en el QSplitter) ya llegan eventos aquí, antes de que el puntero esté asignado.
@@ -200,7 +220,7 @@ void MainWindow::startTabDrag(EditorStack *stack)
     // La ventana destino carga lo que hay en disco: se guarda (o descarta) antes,
     // con la pregunta de siempre; cancelar aborta el arrastre.
     m_tabs->setCurrentWidget(stack);
-    if (!stack->file()->maybeSave())
+    if (!stack->file()->maybeHandOver())
         return;
     const mdtabdrag::Payload payload{path, handoffCursor(stack), m_instanceName};
     auto *drag = new QDrag(bar);
@@ -262,19 +282,23 @@ bool MainWindow::handleZoomAndFileDrop(QEvent *event)
             return true;  // consumimos el evento: no desplazar
         }
     }
-    // Arrastrar y soltar un archivo lo abre (en lugar de que el editor lo inserte
-    // como texto). El arrastre de texto interno no trae URLs y pasa.
+    // Arrastrar y soltar archivos los abre (en lugar de que el editor los inserte
+    // como texto). El arrastre de texto interno no trae URLs y pasa, y un enlace o una
+    // imagen del navegador, que no son archivos, los inserta el editor.
     else if (event->type() == QEvent::DragEnter ||
              event->type() == QEvent::DragMove ||
              event->type() == QEvent::Drop) {
         auto *drop = static_cast<QDropEvent *>(event);
-        if (drop->mimeData()->hasUrls()) {
-            if (event->type() == QEvent::Drop) {
-                const QString path =
-                    drop->mimeData()->urls().constFirst().toLocalFile();
-                if (!path.isEmpty())
-                    openPathInTab(path);  // en una pestaña (como Archivo → Abrir)
-            }
+        QStringList paths;
+        const QList<QUrl> urls = drop->mimeData()->urls();
+        for (const QUrl &url : urls)
+            if (const QString path = url.toLocalFile(); !path.isEmpty())
+                paths << path;
+        if (!paths.isEmpty()) {
+            // Cada uno en su pestaña (como Archivo → Abrir), tras volver del evento: abrirlos puede
+            // preguntar algo, y quien los suelta está esperando.
+            if (event->type() == QEvent::Drop)
+                QTimer::singleShot(0, this, [this, paths] { openExternalPaths(paths); });
             drop->acceptProposedAction();
             return true;
         }
@@ -369,6 +393,155 @@ bool MainWindow::handleViewportEvent(QEvent *event)
     return false;
 }
 
+namespace {
+
+// Lo que un párrafo tiene por estar en su celda: la alineación de la columna y la cita de la tabla.
+QTextBlockFormat cellFormat(const QTextBlock &block)
+{
+    QTextBlockFormat format;
+    if (!QTextCursor(block).currentTable())
+        return format;
+    const QTextBlockFormat from = block.blockFormat();
+    for (const int property : {int(QTextFormat::BlockAlignment), int(QTextFormat::BlockQuoteLevel)})
+        if (from.hasProperty(property))
+            format.setProperty(property, from.property(property));
+    return format;
+}
+
+// Un párrafo corriente sin texto: no hay lista, cita ni otro formato del que salir.
+bool isEmptyParagraph(const QTextBlock &block)
+{
+    QTextBlockFormat format = block.blockFormat();
+    if (block.length() > 1 || format.headingLevel() > 0 || format.indent() > 0
+        || format.marker() != QTextBlockFormat::MarkerType::NoMarker)
+        return false;
+    for (const int own : {QTextFormat::LineHeight, QTextFormat::LineHeightType, QTextFormat::BlockTopMargin,
+                          QTextFormat::BlockBottomMargin, QTextFormat::HeadingLevel,
+                          QTextFormat::BlockIndent, QTextFormat::BlockMarker})
+        format.clearProperty(own);
+    return format == cellFormat(block);
+}
+
+// Intro en un bloque que no es un párrafo con texto.
+bool handleReturn(QTextEdit *editor, const QKeyEvent *ke)
+{
+    if (ke->key() != Qt::Key_Return && ke->key() != Qt::Key_Enter)
+        return false;
+    const auto mods = ke->modifiers() & ~Qt::KeypadModifier;
+    QTextCursor c = editor->textCursor();
+    const QTextBlock block = editor->document()->findBlock(c.selectionStart());
+    const QTextBlockFormat format = block.blockFormat();
+    if (mods == Qt::ShiftModifier
+        && (format.hasProperty(QTextFormat::BlockCodeFence)
+            || format.hasProperty(QTextFormat::BlockCodeLanguage))) {
+        c.insertBlock();  // en el código, un U+2028 no es otra línea para casi ningún programa
+    } else if (mods == Qt::NoModifier && format.boolProperty(mdhtml::BlockProperty)) {
+        const int position = c.selectionStart() - block.position();
+        if (mdhtml::breaksInside(block, position)) {
+            c.insertText(QString(QChar::LineSeparator));  // otra línea del mismo HTML
+        } else if (position > 0) {
+            c.insertBlock();
+            QTextBlockFormat text = c.blockFormat();
+            text.clearProperty(mdhtml::BlockProperty);
+            c.setBlockFormat(text);
+        } else {
+            return false;
+        }
+    } else if (mods == Qt::NoModifier && !c.hasSelection() && isEmptyParagraph(block)) {
+        // Aquí Qt solo quita el formato, si tiene alguno, y siempre tiene el interlineado: no bajaría nunca.
+        c.insertBlock(cellFormat(block), QTextCharFormat());
+    } else {
+        return false;
+    }
+    editor->setTextCursor(c);
+    editor->ensureCursorVisible();
+    return true;
+}
+
+// Retroceso al principio de una línea de código de una lista: Qt solo saca de ella esa línea. La
+// primera saca el bloque entero, y las demás se unen a la de encima.
+bool handleCodeBackspace(QTextEdit *editor, const QKeyEvent *ke)
+{
+    QTextCursor c = editor->textCursor();
+    if (ke->key() != Qt::Key_Backspace || (ke->modifiers() & ~(Qt::ShiftModifier | Qt::KeypadModifier))
+        || c.hasSelection() || !c.atBlockStart() || c.blockFormat().indent() < 1)
+        return false;
+    const mdcodeblock::Group group = mdcodeblock::groupAt(editor->document(), c.blockNumber());
+    if (!group.valid)
+        return false;
+    if (c.blockNumber() > group.firstBlock) {
+        c.deletePreviousChar();
+    } else {
+        QTextBlockFormat format;
+        format.setIndent(c.blockFormat().indent() - 1);
+        QTextCursor lines = c;
+        lines.setPosition(editor->document()->findBlockByNumber(group.lastBlock).position(),
+                          QTextCursor::KeepAnchor);
+        lines.mergeBlockFormat(format);
+    }
+    editor->setTextCursor(c);
+    editor->ensureCursorVisible();
+    return true;
+}
+
+// Lo que parte un encabezado o lo une con otro párrafo: Qt deja en el texto la negrita y el tamaño que
+// tenía, y se guardaría en negrita.
+bool handleHeadingKeys(QTextEdit *editor, const QKeyEvent *ke)
+{
+    QTextCursor c = editor->textCursor();
+    const auto mods = ke->modifiers() & ~Qt::KeypadModifier;
+    const QString text = ke->text();
+    const bool cuts = ke->matches(QKeySequence::Cut);  // también Mayús+Supr
+    const bool erases = !cuts && (ke->key() == Qt::Key_Backspace || ke->key() == Qt::Key_Delete);
+    if ((ke->key() == Qt::Key_Return || ke->key() == Qt::Key_Enter) && mods == Qt::NoModifier) {
+        if (!mdheading::splitBlock(c))
+            return false;
+    } else if (!c.hasSelection() && erases && !(mods & ~(Qt::ShiftModifier | Qt::ControlModifier))) {
+        const bool back = ke->key() == Qt::Key_Backspace;
+        const bool word = mods & Qt::ControlModifier;
+        // En una lista o con sangría, Retroceso no une: la quita.
+        if (back ? !c.atBlockStart() || (!word && (c.currentList() || c.blockFormat().indent() > 0))
+                 : !c.atBlockEnd())
+            return false;
+        if (back)
+            c.movePosition(word ? QTextCursor::PreviousWord : QTextCursor::PreviousCharacter,
+                           QTextCursor::KeepAnchor);
+        else
+            c.movePosition(word ? QTextCursor::NextWord : QTextCursor::NextCharacter,
+                           QTextCursor::KeepAnchor);
+        // Junto a una tabla, Qt selecciona la tabla entera.
+        const int blocks = c.document()->findBlock(c.selectionEnd()).blockNumber()
+                           - c.document()->findBlock(c.selectionStart()).blockNumber();
+        if (blocks != 1 || !mdheading::joinsLevels(c))
+            return false;
+        mdheading::removeSelection(c);
+    } else if (!mdheading::joinsLevels(c)) {
+        return false;
+    } else if (erases || cuts) {
+        if (cuts)
+            editor->copy();
+        mdheading::removeSelection(c);
+    } else {
+        const auto &pairs = mdautopair::defaultPairs();
+        const bool wraps = std::any_of(pairs.begin(), pairs.end(), [&text](const mdautopair::Pair &p) {
+            return text == QString(p.open);
+        });
+        const bool tab = ke->key() == Qt::Key_Tab && mods == Qt::NoModifier;
+        if (text.isEmpty() || !(text.at(0).isPrint() || text.at(0).isHighSurrogate() || tab) || wraps
+            || mods == Qt::ControlModifier || mods == (Qt::ControlModifier | Qt::ShiftModifier))
+            return false;
+        c.beginEditBlock();
+        mdheading::removeSelection(c);
+        c.insertText(text, mdmath::plainFormat(c.charFormat()));
+        c.endEditBlock();
+    }
+    editor->setTextCursor(c);
+    editor->ensureCursorVisible();
+    return true;
+}
+
+}  // namespace
+
 bool MainWindow::handleEditorKeyPress(QKeyEvent *ke)
 {
     // Interceptación de teclas sobre el editor WYSIWYG para proteger las fórmulas
@@ -377,6 +550,8 @@ bool MainWindow::handleEditorKeyPress(QKeyEvent *ke)
     // Antes de un pegado, ajusta la selección para que coja los grupos de math
     // enteros (no a media fórmula). El paste real lo sigue haciendo QTextEdit con
     // la selección ya extendida, así que aquí NO se consume.
+    if (m_stack->diagrams()->handleKeyPress(ke))
+        return true;
     if (ke->matches(QKeySequence::Paste))
         m_stack->formula()->guardPasteAgainstMath();
     if (m_stack->formula()->handleMathKeyPress(ke))
@@ -387,6 +562,9 @@ bool MainWindow::handleEditorKeyPress(QKeyEvent *ke)
     if ((ke->key() == Qt::Key_Tab || ke->key() == Qt::Key_Backtab)
         && !(ke->modifiers() & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier))
         && m_stack->navigateTableCell(ke->key() == Qt::Key_Tab))
+        return true;
+    if (handleReturn(m_stack->editor(), ke) || handleCodeBackspace(m_stack->editor(), ke)
+        || handleHeadingKeys(m_stack->editor(), ke) || handleListTab(ke))
         return true;
     // Shortcodes `:nombre:`: al teclear el ':' de cierre, si delante hay un
     // `:nombre:` conocido se sustituye por su símbolo. Insertamos el ':' y
@@ -408,6 +586,24 @@ bool MainWindow::handleEditorKeyPress(QKeyEvent *ke)
     return applyAutoPair(m_stack->editor(), ke);
 }
 
+// Tab al principio de un elemento de lista lo sangra, como en cualquier editor. Un tabulador ahí,
+// al guardarse, convertía el elemento en código.
+bool MainWindow::handleListTab(const QKeyEvent *ke)
+{
+    const bool forward = ke->key() == Qt::Key_Tab && ke->modifiers() == Qt::NoModifier;
+    if (!forward && ke->key() != Qt::Key_Backtab)
+        return false;
+    const QTextCursor c = m_stack->editor()->textCursor();
+    if ((ke->modifiers() & ~Qt::ShiftModifier) || c.hasSelection() || !c.atBlockStart()
+        || !c.currentList())
+        return false;
+    if (!forward)
+        m_stack->format()->outdentList();
+    else
+        m_stack->format()->indentList();
+    return true;
+}
+
 bool MainWindow::applyInputRule()
 {
     QTextEdit *ed = m_stack->editor();
@@ -417,11 +613,24 @@ bool MainWindow::applyInputRule()
     const QTextBlock block = c.block();
     // Solo en párrafo normal: no re-disparar dentro de un encabezado o una lista ya
     // formateados (donde `applyList`/`applyHeading` harían un toggle no deseado).
-    if (block.blockFormat().headingLevel() != 0 || c.currentList())
+    // Y donde quepa: en el código, en el HTML y en una celda, lo tecleado es texto.
+    if (block.blockFormat().headingLevel() != 0 || !mdblock::admitsBlocks(block)
+        || block.blockFormat().boolProperty(mdhtml::BlockProperty))
         return false;
+    QTextCursor written(ed->document());  // el formato de lo que hay, no el de lo que se escriba
+    written.setPosition(c.position());
+    if ((written.charFormat().boolProperty(mdmath::IsMathProperty) || written.charFormat().fontFixedPitch())
+        && !written.atBlockStart())
+        return false;  // una fórmula o un código no son un marcador
     const QString before = block.text().left(c.positionInBlock());
     const mdinputrules::Rule r = mdinputrules::ruleForPrefix(before);
-    if (r.kind == mdinputrules::Kind::None)
+    // En una cita, lo mismo: la orden es un conmutador, y la quitaría.
+    // Y la casilla es la única que va en una lista. Si el elemento ya la tiene, la ha heredado del de
+    // antes con Intro, y quien la teclea quiere una sola: vale la que escribe.
+    const bool task = r.kind == mdinputrules::Kind::Task;
+    if (r.kind == mdinputrules::Kind::None || task != (c.currentList() != nullptr)
+        || (r.kind == mdinputrules::Kind::Quote
+            && block.blockFormat().intProperty(QTextFormat::BlockQuoteLevel) > 0))
         return false;
 
     // Borra el marcador y aplica el formato, todo en un solo paso de deshacer.
@@ -442,7 +651,10 @@ bool MainWindow::applyInputRule()
         m_stack->format()->applyList(QTextListFormat::ListDisc);
         break;
     case mdinputrules::Kind::NumberedList:
-        m_stack->format()->applyList(QTextListFormat::ListDecimal);
+        m_stack->format()->startNumberedList(r.number, r.suffix);
+        break;
+    case mdinputrules::Kind::Task:
+        m_stack->format()->startTask(r.done);
         break;
     case mdinputrules::Kind::None:
         break;
@@ -524,7 +736,16 @@ bool MainWindow::continueSourceList()
         return false;  // con selección, Enter la reemplaza: comportamiento normal
 
     const mdlist::Continuation c = mdlist::analyze(cursor.block().text());
-    if (!c.isItem)
+    // Delante del texto, Intro solo abre una línea: otro marcador iría delante del que ya hay.
+    if (!c.isItem || cursor.positionInBlock() < c.contentStart)
+        return false;
+    // Dentro de una valla es código.
+    const QStringList lines = source->toPlainText().left(cursor.position()).split(QLatin1Char('\n'));
+    const QList<bool> indented = mdfence::indentedCode(lines);
+    mdfence::Tracker fences;
+    for (qsizetype i = 0; i + 1 < lines.size(); ++i)
+        fences.feed(lines.at(i), indented.at(i));
+    if (fences.inside())
         return false;
 
     cursor.beginEditBlock();
@@ -560,6 +781,16 @@ void MainWindow::openLink(const QString &href)
     }
     if (url.isRelative())
         url = m_stack->editor()->document()->baseUrl().resolved(url);
+    if (url.isRelative()) {
+        showStatusMessage(tr("Guarda antes el documento: «%1» se busca en su carpeta").arg(href));
+        return;
+    }
+    const QUrl base = m_stack->editor()->document()->baseUrl();
+    // Un archivo de otro equipo no se mira hasta que se haya dicho que sí.
+    const bool remote = mdlinksafety::isNetworkFile(url)
+                        && mdlinksafety::needsConfirmation(url, base);
+    if (remote && !confirmLink(url))
+        return;
     // Si el enlace apunta a un archivo local de los nuestros (.md, .txt, .html), lo abrimos en una
     // pestaña (como Archivo → Abrir) en vez de delegar en el SO: como md-editor es
     // el manejador por defecto de los .md, QDesktopServices lanzaría otra instancia
@@ -577,8 +808,29 @@ void MainWindow::openLink(const QString &href)
                 rememberPlace(origin);
             return;
         }
+        if (!QFileInfo::exists(path)) {
+            showStatusMessage(tr("No existe %1").arg(mdlinksafety::displayed(url)));
+            return;
+        }
     }
-    QDesktopServices::openUrl(url);
+    if (!remote && mdlinksafety::needsConfirmation(url, base) && !confirmLink(url))
+        return;
+    if (!QDesktopServices::openUrl(url))
+        showStatusMessage(tr("No se pudo abrir %1").arg(mdlinksafety::displayed(url)));
+}
+
+bool MainWindow::confirmLink(const QUrl &url)
+{
+    QMessageBox box(QMessageBox::Warning, tr("Abrir enlace"),
+                    tr("Este enlace abre algo de fuera del programa, y podría ejecutarse en tu "
+                       "equipo. ¿Abrirlo?"),
+                    QMessageBox::Cancel, this);
+    box.setTextFormat(Qt::PlainText);
+    box.setInformativeText(mdlinksafety::displayed(url));
+    const QPushButton *open = box.addButton(tr("Abrir"), QMessageBox::AcceptRole);
+    box.setDefaultButton(QMessageBox::Cancel);
+    box.exec();
+    return box.clickedButton() == open;
 }
 
 bool MainWindow::goToFragment(const QString &fragment)
@@ -636,17 +888,48 @@ void MainWindow::followLink()
 MainWindow::Place MainWindow::currentPlace() const
 {
     const QTextCursor cursor = m_stack->activeEditor()->textCursor();
-    return {m_stack, m_stack->documentIo()->currentFile(), cursor, cursor.position(),
-            m_stack->activeEditor() != m_stack->editor()};
+    QTextCursor line(cursor.block());
+    line.movePosition(QTextCursor::EndOfBlock, QTextCursor::KeepAnchor);
+    return {m_stack, m_stack->documentIo()->currentFile(), cursor, line, cursor.position(),
+            m_stack->activeEditor() != m_stack->editor(), m_stack->contentRevision(),
+            m_stack->activeEditor()->document()->toRawText()};
 }
 
 void MainWindow::rememberPlace(const Place &place)
 {
     constexpr int kMaxPlaces = 100;
     m_places.append(place);
+    // Seguidos desde el mismo documento, una sola copia de su texto.
+    for (const Place &other : std::as_const(m_places))
+        if (other.text == place.text) {
+            m_places.last().text = other.text;
+            break;
+        }
     if (m_places.size() > kMaxPlaces)
         m_places.removeFirst();
     m_backAction->setEnabled(true);
+}
+
+// ¿Tiene `now` en `caret` lo mismo alrededor, en su línea, que `before` en `position`?
+static bool sameSurroundings(const QString &before, int position, const QString &now, int caret)
+{
+    const auto around = [](const QString &text, int at) {
+        constexpr int kLetters = 20;
+        const auto start = at > 0 ? text.lastIndexOf(QChar::ParagraphSeparator, at - 1) + 1 : 0;
+        const auto end = text.indexOf(QChar::ParagraphSeparator, at);
+        const qsizetype from = qMax(start, qsizetype(at) - kLetters);
+        return std::pair(text.mid(from, at - from),
+                         text.mid(at, qMin(end < 0 ? text.size() : end, qsizetype(at) + kLetters) - at));
+    };
+    return around(before, position) == around(now, caret);
+}
+
+// ¿Sigue `caret` en su línea, seleccionada en `line`, aunque esta haya cambiado? No, si se ha
+// reescrito entera o de una vez con las de antes.
+static bool staysInLine(const QTextCursor &line, const QTextCursor &caret)
+{
+    return line.hasSelection() && caret.position() >= line.anchor() && caret.position() <= line.position()
+           && caret.document()->findBlock(line.anchor()) == caret.block();
 }
 
 void MainWindow::goBack()
@@ -669,10 +952,22 @@ void MainWindow::goBack()
         const QTextEdit *ed = m_stack->activeEditor();
         if ((ed != m_stack->editor()) != place.source)
             return;  // en la otra vista, la posición es otra: se queda donde estuviera
-        // Al recargar el documento, los cursores se van al principio.
-        const int position = open && place.cursor.position() > 0 ? place.cursor.position()
-                                                                 : place.position;
-        showPosition(qBound(0, position, ed->document()->characterCount() - 1));
+        // Al recargar el documento, reescribirlo desde el código o deshacer eso, los cursores se
+        // van al principio o al final: el sitio se busca entonces por el texto.
+        const int last = ed->document()->characterCount() - 1;
+        const int caret = place.cursor.position();
+        // En el código, al limpiarlo o igualarlo al documento solo cambia un trozo, y se quedan en su
+        // borde: valen si tienen lo mismo alrededor, o si lo que ha cambiado es su propia línea.
+        const QString text = ed->document()->toRawText();
+        const bool kept = open && caret > 0 && caret < last
+                          && (place.source ? sameSurroundings(place.text, place.position, text, caret)
+                                                 || (staysInLine(place.line, place.cursor)
+                                                     && mdmoveline::paragraphChanged(place.text, text,
+                                                                                     place.position))
+                                           : place.revision == place.stack->contentRevision());
+        const int position =
+            kept ? caret : mdmoveline::movedPosition(place.text, text, place.position);
+        showPosition(qBound(0, position, last));
         return;
     }
 }
@@ -725,7 +1020,11 @@ void MainWindow::normalizeOutlineWidth()
 
 void MainWindow::goToHeading()
 {
-    const QList<OutlineHeading> headings = mdoutline::headingsOf(m_stack->editor()->document());
+    // En la vista de código, los de su texto, que puede no estar aún en el documento.
+    QTextEdit *ed = m_stack->split()->sourceMode() ? m_stack->activeEditor() : m_stack->editor();
+    const QList<OutlineHeading> headings =
+        ed == m_stack->editor() ? mdoutline::headingsOf(ed->document())
+                                : mdanchor::headingsInSource(mdliteral::textOf(ed->document()));
     if (headings.isEmpty()) {
         showStatusMessage(tr("El documento no tiene encabezados."));
         return;
@@ -734,13 +1033,13 @@ void MainWindow::goToHeading()
     if (dialog.exec() != QDialog::Accepted)
         return;
     const int blockNumber = dialog.selectedBlockNumber();
-    const QTextBlock block = m_stack->editor()->document()->findBlockByNumber(blockNumber);
+    const QTextBlock block = ed->document()->findBlockByNumber(blockNumber);
     if (!block.isValid())
         return;
     QTextCursor cursor(block);
-    m_stack->editor()->setTextCursor(cursor);
-    m_stack->editor()->ensureCursorVisible();
-    m_stack->editor()->setFocus();
+    ed->setTextCursor(cursor);
+    ed->ensureCursorVisible();
+    ed->setFocus();
 }
 
 void MainWindow::goToLine()
@@ -771,7 +1070,10 @@ void MainWindow::goToLine()
 void MainWindow::commandPalette()
 {
     // Se recolectan las acciones EN EL MOMENTO de abrir: así la lista refleja el
-    // contexto actual (solo las visibles y habilitadas del editor activo).
+    // contexto actual (solo las visibles y habilitadas del editor activo). Lo que los menús
+    // ponen al día al abrirse, aquí hay que pedirlo.
+    updateRevertAction();
+    refreshUserMenus();
     const QList<mdcommands::Command> commands = mdcommands::collectCommands(menuBar());
     if (commands.isEmpty())
         return;
@@ -789,6 +1091,11 @@ void MainWindow::expandShortcodeBefore(const QTextCursor &cursor)
     const int end = cursor.position() - blockStart;  // tras el ':' de cierre, en el bloque
     const QString text = block.text();
     if (end < 2 || text.at(end - 1) != QLatin1Char(':'))
+        return;
+    // En el código, `a[1:pi:2]` es lo que se ha querido escribir.
+    if (mdcodeblock::isCode(block.blockFormat())
+        || block.blockFormat().boolProperty(mdhtml::BlockProperty)
+        || cursor.charFormat().fontFixedPitch())
         return;
     // Busca el ':' de apertura hacia atrás; el nombre solo admite [A-Za-z0-9_].
     int open = -1;
@@ -816,19 +1123,18 @@ void MainWindow::expandShortcodeBefore(const QTextCursor &cursor)
 
 QString MainWindow::footnoteRefIdAt(const QPoint &viewportPos) const
 {
-    const int pos = m_stack->editor()->cursorForPosition(viewportPos).position();
-    // charFormat() devuelve el formato del carácter inmediatamente anterior al
-    // cursor; probamos pos-1 y pos para cubrir el carácter bajo el clic.
-    QTextCursor probe(m_stack->editor()->document());
-    probe.setPosition(pos > 0 ? pos - 1 : 0);
-    QTextCharFormat cf = probe.charFormat();
-    if (!cf.boolProperty(mdfootnote::IsFootnoteRefProperty)) {
-        probe.setPosition(pos);
-        cf = probe.charFormat();
-        if (!cf.boolProperty(mdfootnote::IsFootnoteRefProperty))
-            return QString();
+    const QTextEdit *ed = m_stack->editor();
+    const int pos = ed->cursorForPosition(viewportPos).position();
+    const QTextBlock block = ed->document()->findBlock(pos);
+    for (auto it = block.begin(); !it.atEnd(); ++it) {
+        const QTextFragment f = it.fragment();
+        const int end = f.position() + f.length();
+        if (f.position() <= pos && pos <= end
+            && f.charFormat().boolProperty(mdfootnote::IsFootnoteRefProperty)
+            && mdhit::covers(ed, f.position(), end, viewportPos))
+            return f.charFormat().property(mdfootnote::FootnoteIdProperty).toString();
     }
-    return cf.property(mdfootnote::FootnoteIdProperty).toString();
+    return QString();
 }
 
 bool MainWindow::jumpToFootnoteAt(const QPoint &viewportPos)

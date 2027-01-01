@@ -4,6 +4,7 @@
 #include "helpdialog.h"
 
 #include "appsettings.h"
+#include "charformatfix.h"
 #include "chromezoom.h"
 #include "langtag.h"
 
@@ -21,6 +22,7 @@
 #include <QTextCharFormat>
 #include <QTextCursor>
 #include <QTextDocument>
+#include <QTextFragment>
 #include <QTextStream>
 
 namespace {
@@ -119,6 +121,29 @@ void HelpDialog::changeEvent(QEvent *event)
         updateIndexWidth();
         updateWindowSize();
     }
+    // La ventana se reutiliza: con otro tema, los enlaces seguían con el color del anterior.
+    if (event->type() == QEvent::PaletteChange)
+        updateLinkColor();
+}
+
+void HelpDialog::updateLinkColor()
+{
+    QTextCharFormat color;
+    color.setForeground(palette().link());
+    QTextCursor c(m_viewer->document());
+    c.beginEditBlock();
+    for (QTextBlock b = m_viewer->document()->begin(); b.isValid(); b = b.next()) {
+        QList<QPair<int, int>> links;  // aparte: al cambiar el formato se rehacen los fragmentos
+        for (auto it = b.begin(); !it.atEnd(); ++it)
+            if (!it.fragment().charFormat().anchorHref().isEmpty())
+                links.append({it.fragment().position(), it.fragment().length()});
+        for (const auto &[position, length] : links) {
+            c.setPosition(position);
+            c.setPosition(position + length, QTextCursor::KeepAnchor);
+            c.mergeCharFormat(color);
+        }
+    }
+    c.endEditBlock();
 }
 
 void HelpDialog::updateWindowSize()
@@ -165,6 +190,8 @@ void HelpDialog::loadPage(const QString &resourcePath)
     // le ponemos como ancla su slug, para que QTextBrowser::scrollToAnchor (que
     // dispara el clic) encuentre el destino.
     QTextDocument *doc = m_viewer->document();
+    mdcharfix::apply(doc);  // si no, el código no sigue al zoom
+    updateLinkColor();
     for (QTextBlock b = doc->begin(); b != doc->end(); b = b.next()) {
         if (b.blockFormat().headingLevel() <= 0)
             continue;

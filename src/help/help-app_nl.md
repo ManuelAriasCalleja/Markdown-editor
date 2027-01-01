@@ -33,14 +33,14 @@ document weer naar pure Markdown geserialiseerd.
 ## Openen en opslaan
 
 - **Bestand → Nieuw** (Ctrl+N) maakt een leeg document in een nieuw tabblad.
-- **Bestand → Nieuw op basis van sjabloon** maakt een document op basis van een skelet
+- **Bestand → Nieuw van sjabloon** maakt een document op basis van een skelet
   klaar om in te vullen. De sjablonen zijn gegroepeerd per categorie (Persoonlijk,
   Programmeren, Onderwijs, Bedrijf, Schrijven…).
 - **Opslaan als sjabloon…** slaat het huidige document op als je eigen sjabloon (met
   naam en categorie); het verschijnt in het bovenstaande menu naast de ingebouwde.
   **Sjablonen beheren…** (onderaan dat menu) laat je ze bewerken of verwijderen.
 - **Bestand → Openen…** (Ctrl+O) opent een bestaand `.md`. De toepassing onthoudt
-  de laatst geopende in **Bestand → Recent geopend**.
+  de laatst geopende in **Bestand → Recente openen**.
 - **Bestand → Importeren** opent een document uit een ander formaat en zet het om naar
   Markdown in een nieuw naamloos tabblad (het origineel blijft ongemoeid): **Uit HTML…**
   (een webpagina), **Uit EPUB…** (een boek; de hoofdstukken worden op volgorde gelezen)
@@ -48,7 +48,7 @@ document weer naar pure Markdown geserialiseerd.
   is geïnstalleerd). Werkt het best met eenvoudige inhoud; houdt rekening met de
   opgegeven tekenset.
 - **Opslaan** (Ctrl+S) en **Opslaan als…** (Ctrl+Shift+S) schrijven het document
-  in UTF-8. **Bevattende map openen** opent de map van het document in de
+  in UTF-8. **Map van document openen** opent de map van het document in de
   bestandsbeheerder.
 - **Terugzetten naar opgeslagen versie** verwerpt de niet-opgeslagen wijzigingen
   en herlaadt het bestand van schijf (vraagt om bevestiging). Alleen beschikbaar
@@ -86,7 +86,7 @@ document weer naar pure Markdown geserialiseerd.
 
 Je kunt meerdere documenten tegelijk open hebben, elk in zijn eigen **tabblad**:
 
-- **Nieuw** (Ctrl+N), **Nieuw op basis van sjabloon** en **Openen** (Ctrl+O) maken
+- **Nieuw** (Ctrl+N), **Nieuw van sjabloon** en **Openen** (Ctrl+O) maken
   een tabblad (of hergebruiken het lege begintabblad). Een bestand neerzetten opent
   het ook in een tabblad; als het al open is, springt het naar dat tabblad.
 - Wissel van document door op het tabblad te klikken; sleep tabbladen om ze te
@@ -97,7 +97,7 @@ Je kunt meerdere documenten tegelijk open hebben, elk in zijn eigen **tabblad**:
 - **Gesloten tabblad opnieuw openen** (Ctrl+Shift+R) opent het laatst gesloten
   tabblad opnieuw (alleen die met een bestand op schijf).
 - Het label toont de bestandsnaam en een punt (•) bij niet-opgeslagen wijzigingen.
-- **Rechtsklikken** op een tabblad biedt **Bovenliggende map openen**,
+- **Rechtsklikken** op een tabblad biedt **Map van document openen**,
   **Bestandsnaam kopiëren** en **Volledig pad kopiëren**.
 - Bij het sluiten van de toepassing worden de open documenten onthouden en de
   volgende keer allemaal heropend.
@@ -113,14 +113,14 @@ exporteren worden gebruikt.
 
 Selecteer een fragment en pas opmaak toe met de werkbalk of het menu **Opmaak**:
 
-- **Vet** (Ctrl+B), **Cursief** (Ctrl+I), **Onderstreept** (Ctrl+U),
-  **Doorgehaald** (Ctrl+Shift+X).
-- **Code in regel** (Ctrl+E) voor `monospace`-fragmenten.
+- **Vet** (Ctrl+B), **Cursief** (Ctrl+I), **Onderstrepen** (Ctrl+U),
+  **Doorhalen** (Ctrl+Shift+X).
+- **Inline-code** (Ctrl+E) voor `monospace`-fragmenten.
 - **Koppeling** (Ctrl+K): voegt `[tekst](url)` over de selectie toe.
 - **Markeren** (Ctrl+Shift+H): omsluit de selectie met `==markering==`; de tekst
   krijgt een markeerachtergrond. Omdat `==` geen standaard-Markdown is, wordt het als
   letterlijke tekst opgeslagen.
-- **Superscript** (Ctrl+Shift++) en **Subscript** (Ctrl+Shift+-): verhogen of verlagen
+- **Superscript** (Ctrl+Shift+E) en **Subscript** (Ctrl+Shift+-): verhogen of verlagen
   de geselecteerde tekst; opgeslagen als `^tekst^` en `~tekst~` (Pandoc-stijl).
 
 De werkbalkknoppen weerspiegelen de actieve opmaak onder de cursor.
@@ -134,10 +134,11 @@ tegenhanger, dan "springt" de editor eroverheen in plaats van het te verdubbelen
 gevolgd door een spatie de regel ter plekke (zonder de markering te laten staan):
 `#` … `######` + spatie → kop H1…H6; `>` → citaat; `-`, `*` of `+` → opsomming;
 `1.` (of `1)`) → genummerde lijst. Levert dezelfde opmaak als de werkbalk.
+In een lijst: `[ ]` of `[x]` + spatie → selectievakje van een taak.
 
 ## Koppen, lijsten en blokken
 
-- **Koppen** H1–H6 via **Opmaak → Kop** of met Ctrl+1 … Ctrl+6.
+- **Koppen** H1–H6 via **Opmaak → H1** … **H6** of met Ctrl+1 … Ctrl+6.
   **Promoveren/degraderen** van de kop bij de cursor met één niveau via
   Ctrl+Shift+[ / Ctrl+Shift+].
 - **Lijsten**: opsommingen (Ctrl+Shift+U), genummerd (Ctrl+Shift+O) en taken
@@ -147,17 +148,17 @@ gevolgd door een spatie de regel ter plekke (zonder de markering te laten staan)
   om.
 - **Citaat** (Ctrl+Shift+Q, `>` aan het begin van een alinea) en **codeblok**
   (Ctrl+Shift+K) pas je toe via de
-  werkbalk; beide gaan correct heen en terug naar Markdown. Met **Opmaak → Taal
-  van het blok…** kies je de taal van een codeblok (met de cursor erin) zodat de
+  werkbalk; beide gaan correct heen en terug naar Markdown. Met **Opmaak →
+  Bloktaal…** kies je de taal van een codeblok (met de cursor erin) zodat de
   syntaxis ervan wordt gemarkeerd.
 - Als je met de muis **over** een codeblok gaat, verschijnen rechtsboven de **taal** (klik om te wijzigen) en een knop om de code te **kopiëren**.
-- **Inspringen**: **Opmaak → Inspringen vergroten/verkleinen** (Ctrl+] / Ctrl+[)
-  nestelt lijsten en citaten.
+- **Inspringen**: **Opmaak → Inspringing vergroten** en **Inspringing verkleinen** (Ctrl+] / Ctrl+[)
+  nestelen lijsten en citaten.
 
 ## Tekst omzetten en het klembord
 
-- **Bewerken → Tekst omzetten** verandert het hoofdlettergebruik:
-  **HOOFDLETTERS**, **kleine letters** en **Met hoofdletter**. Het werkt op de
+- **Bewerken → Tekst transformeren** verandert het hoofdlettergebruik:
+  **HOOFDLETTERS**, **kleine letters** en **Woorden met hoofdletter**. Het werkt op de
   selectie of, als er geen selectie is, op het woord onder de cursor.
 - **Bewerken → Regels sorteren** sorteert de geselecteerde regels alfabetisch.
   Hier is een selectie wél nodig: zonder selectie gebeurt er niets.
@@ -219,7 +220,7 @@ gevolgd door een spatie de regel ter plekke (zonder de markering te laten staan)
   titel, en opgeslagen als GitHub-compatibele Markdown.
 - **Invoegen → Horizontale lijn** voegt tussen blokken een scheidingslijn in
   (`---` in Markdown).
-- **Invoegen → Speciale symbolen…** opent een tekentabel per categorie (wiskundig,
+- **Invoegen → Speciale tekens…** opent een tekentabel per categorie (wiskundig,
   Grieks, pijlen, valuta, leestekens…); een klik voegt het symbool in en het
   venster blijft open om er meerdere in te voegen.
 - **`:naam:`-snelkoppelingen**: bij het typen van een code zoals `:alpha:` of
@@ -244,12 +245,12 @@ melding die je vaak herhaalt…
 
 ## Tabellen
 
-- Als de cursor **in een tabel** staat, verschijnt erboven een **zwevende balk** met knoppen om rijen en kolommen in te voegen/verwijderen en de kolom uit te lijnen.
+- Als de cursor **in een tabel** staat, verschijnt boven de editor een **rij knoppen** om rijen en kolommen in te voegen/verwijderen en de kolom uit te lijnen.
 - **Tab** gaat naar de volgende cel en **Shift+Tab** naar de vorige; **Tab** in de laatste cel voegt een rij toe.
 - **Invoegen → Tabel…** vraagt om rijen en kolommen en maakt de tabel op de
   cursorpositie.
 - **Invoegen → Tabel uit klembord** zet TSV/CSV-gegevens (kolommen gescheiden door
-  tabs of komma's) die uit een spreadsheet of een CSV-bestand zijn gekopieerd, om in
+  tabs, komma's of puntkomma's) die uit een spreadsheet of een CSV-bestand zijn gekopieerd, om in
   een tabel.
 - De acties van het menu **Tabel** (rij of kolom toevoegen/verwijderen, kolom
   uitlijnen) zijn alleen actief wanneer de cursor in een tabel staat.
@@ -377,14 +378,14 @@ een deel van de naam te typen.
 - **Beeld → Documentstatistieken…** toont woorden, tekens (met en zonder
   spaties), alinea's, zinnen en de geschatte leestijd (van het document of de
   selectie).
-- **Beeld → Woordenteller tonen** schakelt een permanente teller in de statusbalk
+- **Beeld → Woordteller tonen** schakelt een permanente teller in de statusbalk
   in.
 - **Beeld → Regel en kolom tonen** toont de cursorpositie (regel en kolom) in de
   statusbalk.
 
 ## Afleidingsvrije modus
 
-**Beeld → Afleidingsvrij** (F11) gaat naar volledig scherm met het menu en de
+**Beeld → Afleidingsvrije modus** (F11) gaat naar volledig scherm met het menu en de
 balken verborgen en de tekst gecentreerd in een leeskolom. Het overzicht blijft,
 indien zichtbaar, tegen het centrale blok. ESC of F11 verlaten.
 
@@ -405,7 +406,7 @@ afzonderlijk.
 
 ## Codeweergave
 
-**Beeld → Markdown-bron** (Ctrl+Shift+M) wisselt tussen de visuele editor en een
+**Beeld → Markdown-broncode** (Ctrl+Shift+M) wisselt tussen de visuele editor en een
 platte-tekst-editor, op volledig scherm, met de ruwe Markdown. Wijzigingen in de
 bronmodus worden naar het document doorgevoerd bij terugkeer naar de visuele modus.
 
@@ -458,7 +459,7 @@ de voettekst (`N / M`) bij afdrukken en bij exporteren naar PDF.
 - **Bewerken → Voorkeuren…** (Ctrl+,) verzamelt de meest gebruikte instellingen (thema, warm licht, regelafstand, huidige regel markeren, focusmodus, paginanummers) in een dialoog met tabbladen.
 - **Beeld → Thema** biedt Licht, Donker, GitHub Light, GitHub Dark, Monokai, Hoog contrast, Solarized Light en Solarized Dark. **Systeem volgen** stemt het lichte/donkere thema af op dat van
   het besturingssysteem.
-- **Beeld → Nachtelijk warm licht** dempt de blauwtinten van de achtergrond
+- **Beeld → Thema → Warm nachtlicht** dempt de blauwtinten van de achtergrond
   afhankelijk van het tijdstip.
 - **Beeld → Regelafstand** stelt de regelhoogte van de editor in: Enkel, 1,5 regel of Dubbel.
 - **Beeld → Huidige regel markeren** markeert de regel van de cursor met een subtiele achtergrond.
@@ -495,11 +496,11 @@ openen aan om te herstellen wat je aan het schrijven was.
 | Voorkeuren                | Ctrl+,           |
 | Ongedaan maken / Opnieuw  | Ctrl+Z / Ctrl+Y  |
 | Vet / Cursief             | Ctrl+B / Ctrl+I  |
-| Onderstreept / Doorgehaald | Ctrl+U / Ctrl+Shift+X |
-| Code in regel             | Ctrl+E           |
+| Onderstrepen / Doorhalen  | Ctrl+U / Ctrl+Shift+X |
+| Inline-code               | Ctrl+E           |
 | Koppeling                 | Ctrl+K           |
 | Markeren (==markering==)   | Ctrl+Shift+H     |
-| Superscript / Subscript   | Ctrl+Shift++ / Ctrl+Shift+- |
+| Superscript / Subscript   | Ctrl+Shift+E / Ctrl+Shift+- |
 | Plakken als platte tekst  | Ctrl+Shift+V     |
 | Plakken als Markdown      | Ctrl+Alt+V       |
 | Zoeken / Vervangen        | Ctrl+F / Ctrl+H  |

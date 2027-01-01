@@ -12,6 +12,10 @@ namespace mdxml {
 /// `start`; el final del texto si no se cierra.
 qsizetype markupEnd(const QString &text, qsizetype start);
 
+/// \brief El mismo texto, con las mismas posiciones, para leerlo con `QXmlStreamReader`: el
+/// lector de Qt rechaza XML 1.1, que apenas se distingue de la 1.0. Lo demás queda igual.
+QString asVersion10(const QString &text);
+
 }  // namespace mdxml
 
 #endif // XMLMARKUP_H

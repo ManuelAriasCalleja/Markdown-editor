@@ -77,7 +77,9 @@ QString yamlPrefix(const QString &before, bool atEnd, const QString &unit)
     static const QRegularExpression parts(QStringLiteral("^([ \\t]*)((?:-[ ]+)*)(.*)$"));
     static const QRegularExpression opensBlock(QStringLiteral(":\\s*(?:[|>][+\\-0-9]*)?$"));
     static const QRegularExpression keyValue(
-        QStringLiteral("^(?:\"[^\"]*\"|'[^']*'|[^\\s\"'#\\[{][^#]*?):\\s"));
+        QStringLiteral("^(?:\"[^\"]*\"|'[^']*'|[^\\s\"'#\\[{](?:[^#]|(?<!\\s)#)*?):\\s"));
+    // El elemento entero es la cabecera de un texto en bloque: `- |`.
+    static const QRegularExpression blockItem(QStringLiteral("^[|>][+\\-0-9]*$"));
     const QRegularExpressionMatch m = parts.match(before);
     QString blanks = m.captured(1);
     const QString marker = m.captured(2);
@@ -87,7 +89,8 @@ QString yamlPrefix(const QString &before, bool atEnd, const QString &unit)
         return blanks;
     if (insideQuotes(content))
         return blanks;
-    if (opensBlock.match(content).hasMatch() || endsWithOpener(content))
+    if (opensBlock.match(content).hasMatch() || endsWithOpener(content)
+        || (!marker.isEmpty() && blockItem.match(content).hasMatch()))
         return under + unit;
     if (marker.isEmpty())
         return QString();
@@ -130,6 +133,7 @@ Comment commentFor(Syntax syntax, const QString &suffix)
     const QString close = QStringLiteral("-->");
     switch (syntax) {
     case Syntax::Html: return {open, close, close};
+    case Syntax::Xhtml:
     case Syntax::Xml:
     case Syntax::Dtd: return {open, close, QStringLiteral("--")};  // XML no admite ni eso
     case Syntax::Css: return {QStringLiteral("/*"), QStringLiteral("*/"), QStringLiteral("*/")};
@@ -208,8 +212,10 @@ void newLine(QTextCursor &cursor, Syntax syntax, const QString &unit)
 
     const bool brackets =
         syntax == Syntax::Json || syntax == Syntax::Css || syntax == Syntax::Yaml || syntax == Syntax::Ini;
-    if (!brackets || !endsWithOpener(content) || insideQuotes(before)
-        || content.startsWith(QLatin1Char('#'))) {
+    // En CSS, `#menu {` es un selector.
+    const bool comment = content.startsWith(QLatin1Char('#'))
+                         && (syntax == Syntax::Yaml || syntax == Syntax::Ini);
+    if (!brackets || !endsWithOpener(content) || insideQuotes(before) || comment) {
         cursor.insertText(QLatin1Char('\n') + blanks);
         return;
     }

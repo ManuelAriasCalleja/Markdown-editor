@@ -30,12 +30,16 @@ public:
     /// Si los datos del portapapeles/arrastre traen una imagen, la guarda a disco e
     /// inserta `![](ruta)`. Devuelve true si la gestionó (para que el editor no la
     /// incruste). Lo invoca el handler de pegado/soltado de FocusEditor.
-    bool handlePastedImage(const QMimeData *source);
+    /// Con `sourceEditor`, el de código, escribe ahí el Markdown de la imagen.
+    bool handlePastedImage(const QMimeData *source, QTextEdit *sourceEditor = nullptr);
 
     /// Si se pega una sola URL habiendo una selección (de un único bloque), la
-    /// envuelve como `[selección](url)`. Devuelve true si lo gestionó. Encadenado
+    /// enlaza a ella. Devuelve true si lo gestionó. Encadenado
     /// tras handlePastedImage en el handler de pegado.
     bool handlePastedUrl(const QMimeData *source);
+
+    /// ¿Está el cursor en una tabla? Entonces avisa de que no puede llevar otra dentro.
+    bool refusesTable();
 
 public slots:
     void insertLink();
@@ -50,12 +54,21 @@ public slots:
     void pasteImageFromClipboard();  // acción del menú Insertar
 
 signals:
+    /// Justo antes de insertar en el cursor, que aún se puede mover.
+    void aboutToInsert();
     /// Tras insertar un enlace: refrescar el estado de las acciones de formato.
     void formatActionsShouldRefresh();
-    /// Tras insertar una tabla: aplicarle borde visible (styleTables).
-    void tableInserted();
 
 private:
+    // Escribe `text` en lugar de la selección.
+    void insertText(const QString &text);
+    // Inserta la imagen de `path`, que ya va escrita como una dirección.
+    void placeImage(const QString &path, const QString &alt);
+    // Junto a un enlace, lo que se escriba va fuera de él.
+    void leaveLinkFormat();
+    // ¿Está el cursor en una celda? Entonces avisa de que ahí no cabe lo de la orden `title`.
+    bool refusesBlock(const QString &title);
+
     QTextEdit *m_editor = nullptr;
     DocumentIo *m_documentIo = nullptr;
     QWidget *m_parent = nullptr;  // padre de los diálogos

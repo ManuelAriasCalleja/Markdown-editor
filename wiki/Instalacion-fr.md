@@ -35,7 +35,7 @@ Pour le rendu des **diagrammes** (en option, à l'exécution), il faut avoir ins
 ### Compiler
 
 ```bash
-cmake -S . -B build && cmake --build build
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build
 ./build/md-editor [archivo.md]
 ```
 
@@ -43,11 +43,12 @@ Sous Windows, vous pouvez utiliser le générateur *Visual Studio 17 2022*.
 
 ### Installer sous Linux
 
-Le script `install.sh` compile une build de taille minimale et installe le binaire,
+Le script `install.sh` compile le programme et installe le binaire,
 le lanceur `.desktop` et les icônes du bureau :
 
 ```bash
 sudo ./install.sh                    # dans /usr/local
+sudo ./install.sh -m                 # build de taille minimale
 PREFIX="$HOME/.local" ./install.sh   # installation utilisateur, sans sudo
 ```
 

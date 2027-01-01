@@ -31,14 +31,20 @@ enum class Id {
 };
 
 /// \brief Con qué analizador se colorea el texto.
-enum class Syntax { None, Html, Xml, Dtd, Json, Css, Yaml, Ini };
+enum class Syntax { None, Html, Xhtml, Xml, Dtd, Json, Css, Yaml, Ini };
 /// \brief Qué se comprueba mientras se escribe (`mdcheck`).
 enum class Check { None, Xml, Json };
 /// \brief Qué enseña el panel de vista previa.
 enum class Preview { None, Page, Image };
 /// \brief Dónde declara el propio archivo su codificación, que hay que corregir al pasarlo
 /// a UTF-8.
-enum class Charset { None, Html, Xml, Css };
+enum class Charset {
+    None,
+    Html,
+    Xml,
+    Css,
+    Source,  ///< código: `coding: x` en un comentario del principio, o el `inputenc` de LaTeX
+};
 
 struct Format {
     Id id;

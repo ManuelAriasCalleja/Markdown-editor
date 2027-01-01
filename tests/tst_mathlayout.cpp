@@ -35,6 +35,8 @@ private slots:
     void paintDoesNotCrash();
     void nestedMatrices();
     void charactersOutsideTheBasicPlane();
+    void looksLikeTheSameFormula();
+    void indexFitsInTheBox();
 };
 
 void TestMathLayout::needsTwoDDetectsFracAndLimitedBigOps()
@@ -174,6 +176,53 @@ void TestMathLayout::nestedMatrices()
     QVERIFY(text.width() < metrics.horizontalAdvance(QStringLiteral("a & b")) + metrics.height());
     // Sin cerrar no se pierde nada ni se bloquea.
     QVERIFY(size("\\begin{matrix}a & \\begin{matrix}b").width() > size("a").width());
+}
+
+// La fórmula pintada.
+static QImage painted(const QString &tex)
+{
+    QFont font;
+    font.setPixelSize(30);
+    const QSizeF size = mdmath::measureFormula(tex, font);
+    QImage image(size.toSize() + QSize(1, 1), QImage::Format_RGB32);
+    image.fill(Qt::white);
+    QPainter painter(&image);
+    mdmath::paintFormula(&painter, QPointF(0, 0), tex, font, Qt::black);
+    return image;
+}
+
+void TestMathLayout::looksLikeTheSameFormula()
+{
+    const auto same = [](const char *a, const char *b) {
+        return painted(QString::fromUtf8(a)) == painted(QString::fromUtf8(b));
+    };
+    QVERIFY(same("\\begin{array}{cc} 1 & 2 \\\\ 3 & 4 \\end{array}",
+                 "\\begin{matrix} 1 & 2 \\\\ 3 & 4 \\end{matrix}"));
+    QVERIFY(!same("\\begin{array}{l} 1 \\\\ 345 \\end{array}",
+                  "\\begin{array}{r} 1 \\\\ 345 \\end{array}"));
+    QVERIFY(same("\\begin{cases} x \\\\[4pt] y \\end{cases}", "\\begin{cases} x \\\\ y \\end{cases}"));
+    QVERIFY(!same("\\begin{Vmatrix}a\\end{Vmatrix}", "\\begin{vmatrix}a\\end{vmatrix}"));
+    QVERIFY(!same("\\|\\frac{a}{b}\\|", "|\\frac{a}{b}|"));
+    QVERIFY(same("a \\\\ \\frac{b}{c}", "a {\\text{ }} \\frac{b}{c}"));
+    QVERIFY(same("\\sqrt 𝑥", "\\sqrt{𝑥}"));
+    QVERIFY(same("\\frac12", "\\frac{1}{2}"));
+    QVERIFY(same("\\frac{\\hat x}{x_\\text{max}}", "\\frac{\\hat{x}}{x_{\\text{max}}}"));
+}
+
+// Se pintaba por encima de lo que la fórmula pide, sobre la línea de antes.
+void TestMathLayout::indexFitsInTheBox()
+{
+    QFont font;
+    font.setPixelSize(30);
+    const QString tex = QStringLiteral("\\sqrt[3]{x}");
+    const int height = int(mdmath::measureFormula(tex, font).height());
+    QImage image(200, height + 40, QImage::Format_RGB32);
+    image.fill(Qt::white);
+    QPainter painter(&image);
+    mdmath::paintFormula(&painter, QPointF(0, 20), tex, font, Qt::black);
+    for (int y = 0; y < 20; ++y)
+        for (int x = 0; x < image.width(); ++x)
+            QCOMPARE(image.pixelColor(x, y), QColor(Qt::white));
 }
 
 void TestMathLayout::charactersOutsideTheBasicPlane()

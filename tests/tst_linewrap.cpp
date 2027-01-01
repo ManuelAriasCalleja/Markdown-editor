@@ -24,6 +24,10 @@ private slots:
     void prefixIsRepeated();
     void hardSpacesSurvive();
     void linksAndHeadingsStayInOneLine();
+    void quoteSignsAreKept_data();
+    void quoteSignsAreKept();
+    void loneTagDoesNotStartALine_data();
+    void loneTagDoesNotStartALine();
 
 private:
     static void load(QTextDocument &doc, const QString &md)
@@ -176,6 +180,53 @@ void TestLineWrap::linksAndHeadingsStayInOneLine()
     QVERIFY2(save(filler(40) + QLatin1Char(' ') + link).contains(link), qPrintable(link));
     const QString heading = QStringLiteral("## ") + filler(150) + QStringLiteral(" `a` *b c*");
     QCOMPARE(save(heading).trimmed(), heading);
+}
+
+// Si al partir la línea una `>` del texto quedaba la primera, se tomaba por la de una cita.
+void TestLineWrap::quoteSignsAreKept_data()
+{
+    QTest::addColumn<QString>("prefix");
+    QTest::addColumn<QString>("end");
+    for (const char *prefix : {"", "* ", "> ", "> 1.  "})
+        for (const char *end : {"<<tjf@gmail.com>>", "[ab](u)>, c d", "`x`> z", "**z**>"})
+            QTest::addRow("%s%s", prefix, end) << QString::fromLatin1(prefix) << QString::fromLatin1(end);
+}
+
+void TestLineWrap::quoteSignsAreKept()
+{
+    QFETCH(QString, prefix);
+    QFETCH(QString, end);
+    for (int length = 4; length < 90; ++length) {
+        const QString md = prefix + filler(length) + QLatin1Char(' ') + end;
+        const QString once = save(md);
+        QCOMPARE(textOf(once), textOf(md));
+        QVERIFY2(textOf(once).contains(QLatin1Char('>')), qPrintable(once));
+        QCOMPARE(save(once), once);
+    }
+}
+
+void TestLineWrap::loneTagDoesNotStartALine_data()
+{
+    QTest::addColumn<QString>("md");
+    const QString link = QStringLiteral("[un enlace que es largo](http://ejemplo.com/una/direccion/muy/larga/de/verdad.html)");
+    QTest::newRow("br") << QStringLiteral("<br> ") + link;
+    QTest::newRow("de cierre") << QStringLiteral("</b> ") + link;
+    QTest::newRow("en una lista") << QStringLiteral("- <br> ") + link;
+    QTest::newRow("en una cita") << QStringLiteral("> <br> ") + link;
+    QTest::newRow("con atributos")
+        << QStringLiteral("<img src=\"logo.png\" width=\"50\" alt=\"una imagen con un texto muy largo de verdad\"> **Nombre**");
+    QTest::newRow("en una nota al pie") << QStringLiteral("x[^1]\n\n[^1]: <br> ") + link;
+    QTest::newRow("en una nota citada") << QStringLiteral("x[^1]\n\n> [^1]: <br> ") + link;
+    // Lo que va en la línea de debajo del rótulo solo ya no es de la nota.
+    QTest::newRow("nota que empieza por un enlace") << QStringLiteral("x[^nota]\n\n[^nota]: ") + link;
+}
+
+void TestLineWrap::loneTagDoesNotStartALine()
+{
+    QFETCH(QString, md);
+    const QString once = save(md);
+    QCOMPARE(once.trimmed(), md);
+    QCOMPARE(save(once), once);
 }
 
 QTEST_MAIN(TestLineWrap)

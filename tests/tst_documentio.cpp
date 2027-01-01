@@ -28,6 +28,17 @@ private slots:
     void frontMatterIsPreserved();
     void frontMatterClosedByDots();
     void noFrontMatterWhenNotAtStart();
+    void frontMatterOrRule_data();
+    void frontMatterOrRule();
+    void savedBytes_data();
+    void savedBytes();
+    void readsOtherLineEndings_data();
+    void readsOtherLineEndings();
+    void rejectsWhatIsNotUtf8_data();
+    void rejectsWhatIsNotUtf8();
+    void convertsUtf16();
+    void brokenReadIsNotADocument();
+    void imagesFollowTheFolder();
 
 private:
     QTemporaryDir m_dir;  // directorio temporal por prueba
@@ -44,6 +55,17 @@ private:
         f.write(text.toUtf8());
         f.close();
         return path;
+    }
+    static QByteArray bytesOf(const QString &path)
+    {
+        QFile f(path);
+        return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+    }
+    QString writeBytes(const QString &name, const QByteArray &bytes) const
+    {
+        const QString path = pathFor(name);
+        QFile f(path);
+        return f.open(QIODevice::WriteOnly) && f.write(bytes) == bytes.size() ? path : QString();
     }
     static QString readRaw(const QString &path)
     {
@@ -227,6 +249,175 @@ void TestDocumentIo::noFrontMatterWhenNotAtStart()
     QVERIFY2(io.load(path, &error), qPrintable(error));
     QVERIFY(!io.hasFrontMatter());
     QVERIFY(edit.toPlainText().contains(QStringLiteral("Título")));
+}
+
+void TestDocumentIo::frontMatterOrRule_data()
+{
+    QTest::addColumn<QString>("content");
+    QTest::addColumn<QString>("frontMatter");
+    QTest::newRow("raya al principio")
+        << "---\n\n# Titulo\n\nTexto importante\n\n---\n\nResto\n" << "";
+    QTest::newRow("raya, y un párrafo que parece una clave")
+        << "---\n\nNota: texto\n\n---\n\nResto\n" << "";
+    QTest::newRow("metadatos tras una línea en blanco")
+        << "---\n\ntitle: a\nlang: es\n---\n\nResto\n" << "---\n\ntitle: a\nlang: es\n---\n";
+    QTest::newRow("con una línea en blanco dentro")
+        << "---\ntitle: a\n\nlang: es\n\n---\nResto\n" << "---\ntitle: a\n\nlang: es\n\n---\n";
+    QTest::newRow("vacío") << "---\n---\n\n# Titulo\n\n---\n\nResto\n" << "---\n---\n";
+    QTest::newRow("TOML") << "+++\n\ntitle = 1\n\n+++\nResto\n" << "+++\n\ntitle = 1\n\n+++\n";
+    QTest::newRow("sin cerrar") << "---\ntitle: a\n" << "";
+    QTest::newRow("sin nada detrás") << "---\ntitle: a\n---" << "---\ntitle: a\n---";
+}
+
+void TestDocumentIo::frontMatterOrRule()
+{
+    QFETCH(QString, content);
+    QFETCH(QString, frontMatter);
+    QTextEdit edit;
+    DocumentIo io(&edit);
+    io.loadFromString(content);
+    QCOMPARE(io.frontMatter(), frontMatter);
+}
+
+void TestDocumentIo::savedBytes_data()
+{
+    // Lo que se guarda sin haber tocado nada: igual que estaba.
+    QTest::addColumn<QByteArray>("bytes");
+    QTest::newRow("párrafo") << QByteArray("uno\n");
+    QTest::newRow("cita") << QByteArray("> uno\n");
+    QTest::newRow("lista") << QByteArray("- uno\n- dos\n");
+    QTest::newRow("código") << QByteArray("```\nuno\n\n```\n");
+    QTest::newRow("tabla al principio") << QByteArray("|a|b|\n|---|---|\n|1|2|\n\nfin\n");
+    QTest::newRow("CRLF") << QByteArray("uno\r\n\r\ndos\r\n");
+    QTest::newRow("CR") << QByteArray("# uno\r\rdos\r");
+    QTest::newRow("BOM") << QByteArray("\xEF\xBB\xBF" "uno\n");
+    QTest::newRow("front matter con BOM y CRLF")
+        << QByteArray("\xEF\xBB\xBF---\r\ntitle: a\r\n---\r\n\r\nuno\r\n");
+    QTest::newRow("solo front matter") << QByteArray("---\ntitle: a\n---\n");
+    QTest::newRow("vacío") << QByteArray();
+}
+
+void TestDocumentIo::savedBytes()
+{
+    QFETCH(QByteArray, bytes);
+    QTextEdit edit;
+    DocumentIo io(&edit);
+    const QString path = writeBytes(QStringLiteral("bytes.md"), bytes);
+    QString error;
+    QVERIFY(io.load(path, &error));
+    QVERIFY(!io.isModified());
+    QVERIFY(!io.hadMixedEol());
+    QVERIFY(io.write(path, &error));
+    QCOMPARE(bytesOf(path), bytes);
+}
+
+void TestDocumentIo::readsOtherLineEndings_data()
+{
+    QTest::addColumn<QByteArray>("eol");
+    QTest::newRow("LF") << QByteArray("\n");
+    QTest::newRow("CRLF") << QByteArray("\r\n");
+    QTest::newRow("CR") << QByteArray("\r");
+}
+
+void TestDocumentIo::readsOtherLineEndings()
+{
+    QFETCH(QByteArray, eol);
+    QTextEdit edit;
+    DocumentIo io(&edit);
+    QByteArray bytes("# Titulo\n\nparrafo uno\n\nparrafo dos\n");
+    bytes.replace("\n", eol);
+    QVERIFY(io.load(writeBytes(QStringLiteral("eol.md"), bytes), nullptr));
+    QCOMPARE(edit.toPlainText(), QStringLiteral("Titulo\nparrafo uno\nparrafo dos"));
+}
+
+void TestDocumentIo::rejectsWhatIsNotUtf8_data()
+{
+    QTest::addColumn<QByteArray>("bytes");
+    QTest::newRow("latin-1") << QByteArray("espa\xF1" "a\n");
+    QTest::newRow("UTF-16 sin marca") << QByteArray("#\0 \0T\0", 6);
+    QTest::newRow("binario") << QByteArray("abc\0def\n", 8);
+}
+
+void TestDocumentIo::rejectsWhatIsNotUtf8()
+{
+    QFETCH(QByteArray, bytes);
+    QTextEdit edit;
+    DocumentIo io(&edit);
+    for (const char *name : {"no.md", "no", "no.txt"}) {
+        QVERIFY(!io.load(writeBytes(QString::fromLatin1(name), bytes), nullptr));
+        QVERIFY(io.decodeFailed());
+    }
+}
+
+void TestDocumentIo::convertsUtf16()
+{
+    // «č» lleva dentro el byte de un retorno de carro.
+    const QString text = QStringLiteral("Praha čeština / řeč\r\n\r\nfin\r\n");
+    QStringEncoder encoder(QStringConverter::Utf16LE, QStringConverter::Flag::WriteBom);
+    const QByteArray encoded = encoder.encode(text);
+    const QString path = writeBytes(QStringLiteral("cz.md"), encoded);
+    QTextEdit edit;
+    DocumentIo io(&edit);
+    QVERIFY(!io.load(path, nullptr));  // como un .txt: se pregunta antes de convertirlo
+    QVERIFY(io.decodeFailed());
+    QVERIFY(io.load(path, nullptr, QStringLiteral("UTF-16LE")));
+    QCOMPARE(edit.toPlainText(), QStringLiteral("Praha čeština / řeč\nfin"));
+    QVERIFY(io.isModified());
+    QVERIFY(io.write(path, nullptr));
+    QCOMPARE(bytesOf(path), text.toUtf8());
+}
+
+void TestDocumentIo::brokenReadIsNotADocument()
+{
+    const QString broken = QStringLiteral("/proc/self/mem");  // se abre bien y falla al leer
+    if (!QFile::exists(broken))
+        QSKIP("Solo en Linux");
+    QTextEdit edit;
+    DocumentIo io(&edit);
+    QString error;
+    QVERIFY(!io.load(broken, &error));
+    QVERIFY(!error.isEmpty());
+    QVERIFY(!io.decodeFailed());
+}
+
+void TestDocumentIo::imagesFollowTheFolder()
+{
+    for (const char *folder : {"uno", "dos"})
+        QVERIFY(QDir(m_dir.path()).mkpath(QString::fromLatin1(folder)));
+    QImage image(40, 30, QImage::Format_RGB32);
+    image.fill(Qt::red);
+    QVERIFY(image.save(pathFor(QStringLiteral("uno/i.png"))));
+    QImage big(90, 70, QImage::Format_RGB32);
+    big.fill(Qt::blue);
+    QVERIFY(big.save(pathFor(QStringLiteral("dos/i.png"))));
+
+    QTextEdit edit;
+    edit.resize(400, 300);
+    edit.show();
+    DocumentIo io(&edit);
+    const auto pixels = [&edit](const QColor &color) {
+        const QImage shot = edit.viewport()->grab().toImage();
+        int count = 0;
+        for (int y = 0; y < shot.height(); ++y)
+            for (int x = 0; x < shot.width(); ++x)
+                count += shot.pixelColor(x, y) == color;
+        return count;
+    };
+    io.loadFromString(QStringLiteral("texto ![i](i.png)\n"));
+    QCOMPARE(pixels(Qt::red), 0);
+    QSignalSpy moved(&io, &DocumentIo::folderChanged);
+    QVERIFY(io.write(pathFor(QStringLiteral("uno/a.md")), nullptr));
+    QCOMPARE(pixels(Qt::red), 40 * 30);
+    QVERIFY(io.write(pathFor(QStringLiteral("dos/a.md")), nullptr));
+    QCOMPARE(pixels(Qt::red), 0);
+    QCOMPARE(pixels(Qt::blue), 90 * 70);
+    QVERIFY(io.write(pathFor(QStringLiteral("dos/b.md")), nullptr));
+    QCOMPARE(moved.count(), 2);
+    QVERIFY(!io.isModified());
+    QCOMPARE(edit.document()->baseUrl().resolved(QUrl(QStringLiteral("z.md"))).toLocalFile(),
+             pathFor(QStringLiteral("dos/z.md")));
+    io.reset();
+    QVERIFY(edit.document()->baseUrl().isEmpty());
 }
 
 void TestDocumentIo::resetClearsAndSignals()

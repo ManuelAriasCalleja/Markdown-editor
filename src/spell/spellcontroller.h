@@ -4,6 +4,7 @@
 /// \file
 /// \brief Integración del corrector ortográfico en el editor WYSIWYG (idioma y menú contextual).
 
+#include <QList>
 #include <QObject>
 #include <QSet>
 #include <QString>
@@ -11,7 +12,6 @@
 #include "spellchecker.h"
 
 class CodeBlockHighlighter;
-class DictionaryInstaller;
 class DocumentIo;
 class LiteralHighlighter;
 class QContextMenuEvent;
@@ -34,13 +34,16 @@ class SpellController : public QObject
 public:
     SpellController(QTextEdit *editor, CodeBlockHighlighter *highlighter,
                     DocumentIo *documentIo, QObject *parent = nullptr);
+    ~SpellController() override;
 
     /// \brief Editor y resaltador de los documentos literales. Se corrigen los de prosa
     /// (mdformat::Format::prose); el resto va sin subrayado ni avisos.
     void setLiteralEditor(QTextEdit *editor, LiteralHighlighter *highlighter);
 
     /// \brief Activa/desactiva el corrector (persiste el ajuste y recarga/limpia).
-    void setEnabled(bool on);
+    /// Con `remember` a false solo vale para esta pestaña: el ajuste guardado no cambia.
+    void setEnabled(bool on, bool remember = true);
+    bool isEnabled() const { return m_enabled; }
     /// \brief Fija el idioma de corrección (basename de diccionario); vacío = automático.
     void setLanguageOverride(const QString &code);
     /// (Re)carga el diccionario del idioma actual y rehace el resaltado. Llamar al
@@ -74,6 +77,8 @@ private:
 
     QTextEdit *currentEditor() const;  // donde vive el documento actual
     void rehighlight();                // rehace el subrayado del documento actual
+    static void addWord(const QString &word);     // al diccionario personal
+    static void ignoreWord(const QString &word);  // hasta cerrar el programa
 
     QTextEdit *m_editor = nullptr;
     QTextEdit *m_literalEditor = nullptr;
@@ -82,9 +87,12 @@ private:
     DocumentIo *m_documentIo = nullptr;
     SpellChecker m_checker;       // motor; lo consume el highlighter
     bool m_enabled = true;        // interruptor del corrector (Ver → ...)
-    QSet<QString> m_warnedLanguages;  // idiomas ya avisados en esta sesión
-    DictionaryInstaller *m_installer = nullptr;  // perezoso: solo si se descarga
-    QString m_downloadCode;  // idioma de la descarga en curso
+
+    // Las palabras añadidas o ignoradas, los avisos dados y los diccionarios son los mismos para
+    // todas las pestañas, y hay un controlador en cada una.
+    static QList<SpellController *> s_all;
+    static QSet<QString> s_ignoredWords;     // en esta sesión
+    static QSet<QString> s_warnedLanguages;  // ídem
 };
 
 #endif // SPELLCONTROLLER_H

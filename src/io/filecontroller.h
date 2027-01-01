@@ -8,6 +8,7 @@
 #include <QString>
 
 #include <functional>
+#include <optional>
 
 #include "docformat.h"
 
@@ -44,15 +45,29 @@ public:
     /// DiskWatcher). Se consulta antes de sobrescribirlo.
     void setDiskChanged(std::function<bool()> fn) { m_diskChanged = std::move(fn); }
 
+    /// \brief Cómo saber si un archivo está abierto en otra pestaña, de esta ventana o de otra
+    /// (lo sabe MainWindow). Se consulta en «Guardar como».
+    void setOpenElsewhere(std::function<bool(const QString &)> fn)
+    {
+        m_openElsewhere = std::move(fn);
+    }
+
     /// \brief Cuerpo Markdown editable: del panel de fuente si tiene cambios sin volcar
     /// (modo fuente o vista dividida); si no, serializado del documento WYSIWYG.
     QString currentBody() const;
+    /// \brief Lo mismo con los metadatos del documento delante: lo que se guarda en el borrador.
+    QString draftText() const;
 
     /// \brief Guarda el documento en `path` (vuelca antes el fuente). false si falla.
     bool writeToFile(const QString &path);
     /// \brief Si hay cambios sin guardar, pregunta. Devuelve false solo si el usuario
     /// cancela (true si guarda o descarta). Llámalo antes de descartar el documento.
     bool maybeSave();
+    /// \brief `maybeSave` antes de pasar el documento a otra ventana. Si se descartan los cambios,
+    /// los recuerda para no volver a preguntar por ellos cuando la otra ventana lo tenga.
+    bool maybeHandOver();
+    /// \brief ¿Sigue todo como cuando se descartaron los cambios en `maybeHandOver`?
+    bool handedOverAsIs() const;
     /// \brief Recupera el borrador de ESTA pestaña, si lo hay. Devuelve false si no
     /// había borrador.
     bool recoverDraft();
@@ -61,9 +76,12 @@ public:
     /// original ("" = sin título): abre el archivo asociado (si existe) y le
     /// superpone el cuerpo, dejándolo marcado como modificado. Lo usa el arranque
     /// (`untitledText`: sin título, pero de texto plano)
-    /// para repartir varios borradores huérfanos entre pestañas.
+    /// para repartir varios borradores huérfanos entre pestañas. Con `apart`, se recupera
+    /// como documento sin título aunque el archivo exista. `whole`: ver `RecoveryManager::Draft`.
+    /// \return false si lo recuperado no se ha podido guardar en un borrador nuevo: el
+    /// viejo es entonces la única copia y no se puede borrar.
     bool loadRecoveredDraft(const QString &originalPath, const QString &body,
-                            bool untitledText = false);
+                            bool untitledText = false, bool apart = false, bool whole = false);
 
     /// \brief Marca que hubo cambios desde el último autoguardado (lo conecta MainWindow a
     /// los textChanged de los editores).
@@ -107,9 +125,10 @@ signals:
     void loadFailed(const QString &path);
 
 private:
-    void autosaveDraft();
+    // Escribe el borrador si hace falta. False si no se ha podido.
+    bool autosaveDraft();
     // Superpone el cuerpo de un borrador al documento abierto, según su formato.
-    void restoreBody(const QString &body);
+    void restoreBody(const QString &body, bool whole = false);
     // Lo mismo, pero sin archivo asociado.
     void loadUntitledBody(mdformat::Id format, const QString &body);
     // Lleva el cursor a la posición recordada del archivo actual (si la hay).
@@ -122,9 +141,12 @@ private:
     QWidget *m_parent = nullptr;            // padre de los diálogos
     std::function<void(const QString &)> m_renderBody;
     std::function<bool()> m_diskChanged;
+    std::function<bool(const QString &)> m_openElsewhere;
 
     QTimer *m_autosaveTimer = nullptr;
     bool m_autosaveDirty = false;           // hubo cambios desde el último autoguardado
+    std::optional<QString> m_discarded;     // lo que se descartó al pasarlo a otra ventana
+    bool m_autosaveFailed = false;          // ya se ha avisado de que no se puede escribir
 };
 
 #endif // FILECONTROLLER_H

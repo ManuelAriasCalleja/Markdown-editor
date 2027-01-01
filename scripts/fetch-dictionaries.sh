@@ -27,6 +27,9 @@ API="https://api.github.com/repos/LibreOffice/dictionaries/contents"
 # selección de diccionario (mdspell::pickDictionary): el alemán viaja upstream
 # como `de_DE_frami` y el francés como `fr`, y con esos nombres no se encontrarían
 # al pedir «de_DE» o «fr_FR».
+#
+# El programa descarga de las mismas rutas (mdspell::dictionaryUrls), y conoce además otras
+# variantes (en_GB, pt_PT…) que aquí no se empaquetan: solo se descargan si se piden.
 DICTS=(
   "es_ES=es/es_ES"
   "en_US=en/en_US"
@@ -68,9 +71,10 @@ for entry in "${DICTS[@]}"; do
   # listan con la API en vez de adivinarlos). Si la API no responde, se avisa y se
   # sigue: sin diccionario no hay paquete, sin el README sí, pero queda anotado.
   mkdir -p "$DEST/licenses/$name"
+  # (${auth[@]+…}: el bash 3.2 de macOS trata un array vacío como variable sin definir.)
   auth=()
   [ -n "${GITHUB_TOKEN:-}" ] && auth=(-H "Authorization: Bearer $GITHUB_TOKEN")
-  if listing=$(curl -sSL --fail --max-time 60 "${auth[@]}" "$API/$dir"); then
+  if listing=$(curl -sSL --fail --max-time 60 ${auth[@]+"${auth[@]}"} "$API/$dir"); then
     # Los nombres se sacan con grep/sed a propósito, sin python ni jq: este script
     # corre también en el runner de Windows (Git Bash), donde `python3` no está en
     # el PATH y `jq` tampoco es seguro.
@@ -87,6 +91,13 @@ for entry in "${DICTS[@]}"; do
     echo "$name: $BASE/$path.{aff,dic} — licencia en https://github.com/LibreOffice/dictionaries/tree/master/$dir" >> "$THIRDPARTY"
   fi
 done
+
+# Que falte la de algún idioma se tolera (queda su enlace); que falten todas es que
+# algo va mal aquí, y no se puede publicar así un paquete con diccionarios de terceros.
+if [ -z "$(find "$DEST/licenses" -type f)" ]; then
+  echo "Error: no se ha podido traer la licencia de ningún diccionario." >&2
+  exit 1
+fi
 
 echo
 echo "Diccionarios en $DEST:"

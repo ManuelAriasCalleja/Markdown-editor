@@ -9,6 +9,7 @@
 #include "chromezoom.h"
 #include "footnotes.h"
 #include "tasklist.h"
+#include "diskfile.h"
 #include "diskwatcher.h"
 #include "distractionfreecontroller.h"
 #include "dataoutline.h"
@@ -29,19 +30,21 @@
 #include "docstats.h"
 #include "epubimport.h"
 #include "htmlimport.h"
+#include "legacyencodingdialog.h"
 #include "markdownrender.h"
 #include "pandocimport.h"
-#include "richpaste.h"
 #include "diagramcontroller.h"
 #include "mathblocks.h"
 #include "outlinepanel.h"
 #include "recentfilesmanager.h"
 #include "recoverymanager.h"
+#include "settingsmerge.h"
 #include "spellcontroller.h"
 #include "symbolpicker.h"
 #include "splitviewcontroller.h"
 #include "tableedit.h"
 #include "tabmenu.h"
+#include "texttransform.h"
 #include "themecontroller.h"
 #include "usertemplatesdialog.h"
 
@@ -60,11 +63,9 @@
 #include <QDir>
 #include <QElapsedTimer>
 #include <QEvent>
-#include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QProcess>
-#include <QStandardPaths>
 #include <QTabBar>
 #include <QTabWidget>
 #include <QFont>
@@ -217,6 +218,10 @@ MainWindow::MainWindow(QWidget *parent)
             setWindowModified(true);
         });
     });
+    m_wordCountTimer = new QTimer(this);
+    m_wordCountTimer->setSingleShot(true);
+    m_wordCountTimer->setInterval(0);
+    connect(m_wordCountTimer, &QTimer::timeout, this, &MainWindow::updateWordCount);
     // El índice se reconstruye al editar (con debounce). La conexión al documento
     // activo la (re)hace setActiveStack; este timer es de la ventana.
     m_outlineTimer = new QTimer(this);
@@ -332,6 +337,7 @@ MainWindow::MainWindow(QWidget *parent)
         tr("Editor Markdown WYSIWYG — escribe y da formato con la barra superior"));
     m_stack->format()->updateActions();
     updateWordCount();
+    updateLineColumn();
 
     // Restaura el tema de la sesión anterior (la señal themeChanged marca la acción
     // del menú). Si se sigue el SO, se deriva de su esquema actual.
@@ -348,14 +354,19 @@ void MainWindow::connectStack(EditorStack *stack)
     // documentos viven en segundo plano sin tocar el cromo de la ventana.
     connect(stack, &EditorStack::statusMessage, this, &MainWindow::showStatusMessage);
     connect(stack, &EditorStack::windowModifiedChanged, this, [this, stack](bool m) {
+        // Un cambio en el WYSIWYG no quita lo que esté escrito en el código y sin volcar.
         if (stack == m_stack)
-            setWindowModified(m);
-        updateTabLabel(stack);  // el [*] de la pestaña, venga del activo o no
+            setWindowModified(m || stack->split()->isSourceDirty());
+        // El [*] de la pestaña, venga del activo o no. Sin volver a mirarlo: es guardar el
+        // documento entero, y esto pasa mientras se escribe.
+        updateTabLabel(stack, m || stack->split()->isSourceDirty());
     });
     connect(stack, &EditorStack::currentFileChanged, this, &MainWindow::onCurrentFileChanged);
+    // Después, y no dentro del aviso: a mitad de deshacer, la selección puede ser de unas celdas que
+    // ya no existen, y pedirle su texto cerraba el programa.
     connect(stack, &EditorStack::wordCountShouldUpdate, this, [this, stack] {
         if (stack == m_stack)
-            updateWordCount();
+            m_wordCountTimer->start();
     });
     connect(stack, &EditorStack::cursorMoved, this, [this, stack] {
         if (stack == m_stack)
@@ -365,6 +376,8 @@ void MainWindow::connectStack(EditorStack *stack)
         if (stack == m_stack)
             updateProblem();
     });
+    stack->file()->setOpenElsewhere(
+        [this, stack](const QString &path) { return isOpenElsewhere(path, stack); });
     connect(stack, &EditorStack::loadFailed, this, [this](const QString &path) {
         if (m_recentFiles)
             m_recentFiles->removeFile(path);  // ya no accesible: quitar de recientes
@@ -382,7 +395,7 @@ void MainWindow::connectStack(EditorStack *stack)
     });
     connect(stack, &EditorStack::diskVanished, this, [this, stack] {
         if (stack == m_stack)
-            showStatusMessage(tr("El archivo se eliminó o movió en disco."), 6000);
+            warnIfMissing();
     });
     connect(stack, &EditorStack::documentLoaded, this, [this, stack] {
         if (stack == m_stack)
@@ -399,6 +412,7 @@ void MainWindow::setLanguage(const QString &code)
     // retranslateUi() que reasigne cada cadena). Antes de descartarla, ofrece
     // guardar los cambios pendientes de CADA pestaña; si alguna cancela, no
     // cambiamos nada.
+    QWidget *const active = m_tabs->currentWidget();
     for (int i = 0; i < m_tabs->count(); ++i) {
         EditorStack *s = stackAt(i);
         if (!s)
@@ -408,18 +422,20 @@ void MainWindow::setLanguage(const QString &code)
             // El menú ya ha marcado el idioma pulsado: que vuelva a decir el que hay.
             for (QAction *action : m_languageGroup->actions())
                 action->setChecked(action->data().toString() == AppSettings::language());
+            m_tabs->setCurrentWidget(active);
             return;
         }
     }
+    m_tabs->setCurrentWidget(active);
 
     AppSettings::setLanguage(code);
 
     // Persistimos el estado de ventana para que la ventana recreada arranque con
     // el mismo tamaño/posición y disposición; main() lee estas mismas claves al
-    // construirla. El menú de idioma no es accesible en modo sin distracciones,
-    // así que basta el estado plano (no el `sessionState` del cierre).
-    AppSettings::setWindowGeometry(saveGeometry());
-    AppSettings::setWindowState(saveState());
+    // construirla. En modo sin distracciones se llega aquí por la paleta: como al cerrar, vale
+    // el estado de antes de entrar, o la ventana nueva saldría sin barras.
+    AppSettings::setWindowGeometry(m_distraction->sessionGeometry());
+    AppSettings::setWindowState(m_distraction->sessionState());
     AppSettings::setSplitterState(m_stack->split()->splitView()->saveState());
 
     // Sesión de pestañas + cursores, para que la ventana recreada reabra todos los
@@ -429,16 +445,21 @@ void MainWindow::setLanguage(const QString &code)
         EditorStack *s = stackAt(i);
         if (!s)
             continue;
+        s->recovery()->clearDraft();  // guardado o descartado, como al cerrar
         s->file()->rememberCursorPosition();
         const QString f = s->documentIo()->currentFile();
         if (!f.isEmpty())
             openFiles << f;
     }
-    AppSettings::setOpenFiles(openFiles);
+    // Como al cerrar: quien arrancó en blanco no pisa la sesión de otra ventana. Las pestañas
+    // viajan en la señal, así que la recreada tampoco reabre las de esa sesión.
+    if (!m_keepSessionIfEmpty)
+        AppSettings::setOpenFiles(openFiles);
 
     // main() intercambia los traductores y recrea la ventana, que reabrirá la
-    // sesión (ver relaunchSession). Pasa el documento activo por compatibilidad.
-    emit languageChangeRequested(m_stack->documentIo()->currentFile());
+    // sesión (ver relaunchSession) y volverá al documento activo.
+    emit languageChangeRequested(m_stack->documentIo()->currentFile(), openFiles,
+                                 m_keepSessionIfEmpty);
 }
 
 // relaunchSession vive en mainwindowsession.cpp.
@@ -454,7 +475,10 @@ void MainWindow::showSymbolPicker()
             // no tiene el foco, pero la ventana lo recuerda.
             QTextEdit *source = m_stack->split()->sourceEditor();
             QTextEdit *editor = focusWidget() == source ? source : m_stack->activeEditor();
-            editor->insertPlainText(symbol);
+            if (editor != source)
+                m_stack->insertPlainText(symbol);
+            else
+                source->insertPlainText(symbol);
         });
     }
     m_symbolPicker->show();
@@ -562,7 +586,8 @@ void MainWindow::updateWordCount()
 
 void MainWindow::updateLineColumn()
 {
-    if (!m_lineColLabel || !m_lineColLabel->isVisible())
+    // isHidden() y no !isVisible(): al arrancar, la ventana aún no se ve, pero el rótulo saldrá.
+    if (!m_lineColLabel || m_lineColLabel->isHidden())
         return;  // oculto: no malgastar trabajo en cada movimiento del cursor
     const QTextCursor cursor = m_stack->activeEditor()->textCursor();
     // 1-based para el usuario; «línea» = bloque (en fuente, la línea del Markdown).
@@ -581,8 +606,7 @@ void MainWindow::updateProblem()
     QString shown = problem.left(kMaxShown);
     if (shown.size() < problem.size())
         shown += QChar(0x2026);
-    shown.replace(QLatin1Char('&'), QLatin1String("&&"));
-    m_problemButton->setText(QStringLiteral("⚠ ") + shown);
+    m_problemButton->setText(QStringLiteral("⚠ ") + mdtext::escapeMnemonic(shown));
     m_problemButton->setAccessibleName(problem);
     // La etiqueta <a> del mensaje no es formato.
     m_problemButton->setToolTip(QStringLiteral("<p>%1</p>").arg(
@@ -703,6 +727,8 @@ EditorStack *MainWindow::addTab()
     stack->split()->sourceEditor()->installEventFilter(this);
     if (m_sourceModeAction)        // si los menús ya existen, dale las acciones
         configureStack(stack);
+    if (m_autosaving)
+        stack->file()->startAutosave();
     const int idx = m_tabs->addTab(stack, tr("Sin título"));
     m_tabs->setCurrentIndex(idx);  // dispara setActiveStack
     return stack;
@@ -713,6 +739,9 @@ void MainWindow::setActiveStack(EditorStack *stack)
     if (!stack)
         return;
     m_stack = stack;
+    for (int i = 0; i < m_tabs->count(); ++i)
+        if (EditorStack *other = stackAt(i))
+            other->setActive(other == stack);
 
     // El control del tema (único de la ventana) se reapunta al editor/resaltador de
     // la pestaña activa: recolorea sus enlaces y fija su resaltado al tema vigente.
@@ -783,13 +812,20 @@ void MainWindow::setActiveStack(EditorStack *stack)
         QTimer::singleShot(0, stack->diskWatcher(), [w = stack->diskWatcher()] { w->recheck(); });
 
     // Título, indicador de modificado y recuento del documento activo.
-    setWindowModified(stack->documentIo()->isModified());
+    setWindowModified(stack->hasChanges());
     const QString file = stack->documentIo()->currentFile();
     setWindowTitle(tr("%1[*] — md-editor")
                        .arg(file.isEmpty() ? tr("Sin título") : QFileInfo(file).fileName()));
     updateWordCount();
     updateLineColumn();
     updateProblem();
+    warnIfMissing();  // de una pestaña en segundo plano no se avisa cuando pasa
+}
+
+void MainWindow::warnIfMissing()
+{
+    if (m_stack->documentIo()->isMissingOnDisk())
+        showStatusMessage(tr("El archivo se eliminó o movió en disco."), 6000);
 }
 
 void MainWindow::newTab()
@@ -820,7 +856,8 @@ void MainWindow::showTabContextMenu(const QPoint &pos)
     const int index = bar->tabAt(pos);
     if (index < 0)
         return;  // clic derecho en zona vacía de la barra: sin menú
-    EditorStack *stack = stackAt(index);
+    // Con el menú abierto la pestaña puede pasar a otra ventana y cerrarse.
+    const QPointer<EditorStack> stack = stackAt(index);
     if (!stack)
         return;
     // Datos derivados de la ruta (lógica pura, sin GUI): qué copiar y qué carpeta
@@ -850,7 +887,7 @@ void MainWindow::showTabContextMenu(const QPoint &pos)
         QApplication::clipboard()->setText(info.fileName);
     else if (chosen == copyPath)
         QApplication::clipboard()->setText(info.fullPath);
-    else if (newWindow && chosen == newWindow)
+    else if (newWindow && chosen == newWindow && stack)
         openInNewWindow(stack);
 }
 
@@ -868,7 +905,7 @@ void MainWindow::openInNewWindow(EditorStack *stack)
     // Lo que la ventana nueva cargue es lo que hay en disco: los cambios pendientes
     // se guardan (o descartan) antes, con la pregunta de siempre; cancelar aborta.
     m_tabs->setCurrentWidget(stack);
-    if (!stack->file()->maybeSave())
+    if (!stack->file()->maybeHandOver())
         return;
     launchNewWindow(stack);
 }
@@ -953,15 +990,27 @@ void MainWindow::importHtml()
     if (path.isEmpty())
         return;
 
-    QFile file(path);
-    if (!file.open(QIODevice::ReadOnly)) {
+    QByteArray bytes;
+    if (QString error; !mdfile::read(path, &bytes, &error)) {
         mdfileerr::showError(this, tr("No se pudo importar"),
                              tr("No se pudo leer «%1».").arg(QDir::toNativeSeparators(path)),
-                             path, file.errorString(), mdfileerr::Op::Read);
+                             path, error, mdfileerr::Op::Read);
         return;
     }
-    const QString html = mdimport::decodeHtml(file.readAll());
-    const QString markdown = mdrichpaste::htmlToMarkdown(html);
+    QString language = AppSettings::language();
+    if (language.isEmpty())
+        language = QLocale::system().name();
+    QString html = mdimport::decodeHtml(bytes, language);
+    // Una página antigua que no dice en qué está escrita: lo decide el usuario, como al abrirla.
+    const QList<mdlegacy::Encoding> encodings = mdimport::doubtfulEncodings(bytes, language);
+    if (!encodings.isEmpty()) {
+        LegacyEncodingDialog dialog(path, bytes, encodings, this);
+        if (dialog.exec() != QDialog::Accepted)
+            return;
+        html = mdlegacy::decode(bytes, dialog.encoding());
+    }
+    const QString markdown =
+        mdimport::htmlFileToMarkdown(html, QFileInfo(path).absolutePath());
 
     // Documento nuevo sin título en una pestaña nueva (como «Nuevo desde plantilla»):
     // no pisa el HTML de origen y cuenta como modificado para que no se pierda sin avisar.
@@ -977,14 +1026,27 @@ void MainWindow::importEpub()
     if (path.isEmpty())
         return;
 
-    QFile file(path);
-    if (!file.open(QIODevice::ReadOnly)) {
+    QByteArray bytes;
+    if (QString error; !mdfile::read(path, &bytes, &error)) {
         mdfileerr::showError(this, tr("No se pudo importar"),
                              tr("No se pudo leer «%1».").arg(QDir::toNativeSeparators(path)),
-                             path, file.errorString(), mdfileerr::Op::Read);
+                             path, error, mdfileerr::Op::Read);
         return;
     }
-    const QString markdown = mdimport::epubToMarkdown(file.readAll());
+    const QString mediaDir = mdimport::freeMediaDirFor(path);
+    mdimport::EpubReport report;
+    const QString markdown = mdimport::epubToMarkdown(bytes, mediaDir, &report);
+    if (report.tooBig) {
+        QMessageBox box(QMessageBox::Warning, tr("No se pudo importar"),
+                        tr("«%1» ocupa demasiado al descomprimirlo.")
+                            .arg(QFileInfo(path).fileName()),
+                        QMessageBox::Ok, this);
+        box.setInformativeText(tr(
+            "Su texto es mucho más grande que el de cualquier libro, y leerlo podría dejar el "
+            "equipo sin memoria. Seguramente el archivo está dañado o preparado a propósito."));
+        box.exec();
+        return;
+    }
     if (markdown.isEmpty()) {
         QMessageBox box(QMessageBox::Warning, tr("No se pudo importar"),
                         tr("No se pudo sacar texto de «%1».")
@@ -1002,6 +1064,11 @@ void MainWindow::importEpub()
     }
     addTab();
     m_stack->file()->newFromTemplate(markdown);
+    if (report.lostImages > 0)
+        showStatusMessage(tr("No se han podido sacar %n imagen(es) del libro.", nullptr,
+                             report.lostImages), 8000);
+    else if (report.images > 0)
+        showStatusMessage(tr("Imágenes extraídas a: %1").arg(mediaDir), 8000);
 }
 
 void MainWindow::importWithPandoc()
@@ -1030,22 +1097,45 @@ void MainWindow::importWithPandoc()
 
     // Las imágenes incrustadas se extraen a `<nombre>-media`, junto al documento de
     // origen; sin eso se pierden (Pandoc las referenciaría por una ruta que solo
-    // existe DENTRO del paquete). Si esa carpeta no se puede escribir (un medio de
-    // solo lectura, un adjunto abierto desde una carpeta ajena), se cae a los datos
-    // de la aplicación en vez de abortar la importación entera.
-    QString mediaDir = mdimport::mediaDirFor(path);
-    if (!QFileInfo(QFileInfo(path).absolutePath()).isWritable()) {
-        mediaDir = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)
-                   + QStringLiteral("/imported-media/")
-                   + QFileInfo(path).completeBaseName();
-    }
+    // existe DENTRO del paquete).
+    const QString mediaDir = mdimport::freeMediaDirFor(path);
 
     QProcess pandoc;
-    pandoc.start(QStringLiteral("pandoc"), mdimport::pandocArguments(path, mediaDir));
-    // Síncrono: la importación es una acción puntual y el resultado se necesita ya.
-    const bool finished = pandoc.waitForFinished(30000);
+    pandoc.setWorkingDirectory(QFileInfo(path).absolutePath());  // las rutas relativas son de ahí
+    const auto run = [&](bool sandbox) {
+        pandoc.start(QStringLiteral("pandoc"),
+                     mdimport::pandocArguments(path, mediaDir, sandbox));
+        // Síncrono: la importación es una acción puntual y el resultado se necesita ya.
+        return pandoc.waitForFinished(30000);
+    };
+    bool finished = run(true);
+    QString errors = QString::fromUtf8(pandoc.readAllStandardError()).trimmed();
+    // Lo que el documento necesita para convertirse y la protección no deja leer.
+    QString needed = finished && pandoc.exitCode() != 0 ? mdimport::neededFile(errors) : QString();
+    const bool isRemote = needed.contains(QLatin1String("://"));
+    const bool isThere =
+        !needed.isEmpty() && (isRemote || QFileInfo(QFileInfo(path).absoluteDir(), needed).isFile());
+    if (finished && pandoc.exitCode() != 0 && (isThere || mdimport::lacksSandbox(errors))) {
+        QMessageBox box(QMessageBox::Warning, tr("Importar con Pandoc"),
+                        tr("¿Confías en «%1»?").arg(QFileInfo(path).fileName()),
+                        QMessageBox::NoButton, this);
+        box.setInformativeText(isThere
+            ? tr("Para convertirlo hay que leer también «%1». Si sigues, Pandoc podrá leer "
+                 "cualquier archivo de tu equipo y conectarse a internet si el documento lo "
+                 "pide. Impórtalo solo si sabes de dónde viene.").arg(needed)
+            : tr("Tu versión de Pandoc es anterior a la 2.15 y no se le puede impedir que, al "
+            "convertir el documento, lea otros archivos de tu equipo o se conecte a internet "
+            "si el documento lo pide. Impórtalo solo si sabes de dónde viene."));
+        QPushButton *import = box.addButton(tr("Importar de todos modos"), QMessageBox::AcceptRole);
+        box.setDefaultButton(box.addButton(QMessageBox::Cancel));
+        box.exec();
+        if (box.clickedButton() != import)
+            return;
+        finished = run(false);
+        errors = QString::fromUtf8(pandoc.readAllStandardError()).trimmed();
+        needed = mdimport::neededFile(errors);
+    }
     if (!finished || pandoc.exitStatus() != QProcess::NormalExit || pandoc.exitCode() != 0) {
-        const QString err = QString::fromUtf8(pandoc.readAllStandardError()).trimmed();
         QMessageBox box(QMessageBox::Warning, tr("No se pudo importar"),
                         tr("Pandoc no pudo convertir «%1».").arg(QFileInfo(path).fileName()),
                         QMessageBox::Ok, this);
@@ -1054,22 +1144,31 @@ void MainWindow::importWithPandoc()
                  "es muy grande, conviértelo desde una terminal, sin límite de tiempo:"
                  "\n\n    pandoc \"%1\" -t gfm -o documento.md")
                   .arg(QDir::toNativeSeparators(path))
+            : !needed.isEmpty()
+            ? tr("Necesita otro archivo que no se encuentra: «%1».").arg(needed)
             : tr("Puede que el archivo esté dañado, protegido con contraseña, o que su "
                  "extensión no corresponda a su formato real. Prueba a abrirlo con su "
                  "programa original y guardarlo de nuevo.");
-        if (!err.isEmpty())
-            info += QStringLiteral("\n\n") + tr("Motivo que da Pandoc: %1").arg(err);
+        if (!errors.isEmpty())
+            info += QStringLiteral("\n\n") + tr("Motivo que da Pandoc: %1").arg(errors);
         box.setInformativeText(info);
         box.setTextInteractionFlags(Qt::TextSelectableByMouse);
         box.exec();
         return;
     }
+    QStringList folders;
+    if (QByteArray latex; path.endsWith(QLatin1String(".tex"), Qt::CaseInsensitive)
+                          && mdfile::read(path, &latex, nullptr))
+        folders = mdimport::graphicsFolders(QString::fromUtf8(latex));
     // Lo que GFM no sabe expresar, Pandoc lo emite como HTML crudo; y el editor
-    // carga sin HTML, así que se vería como texto literal. Se rescatan las dos
-    // cosas que importan: las imágenes con tamaño (`<img>`) y las tablas con
-    // celdas combinadas, multipárrafo o anidadas (`<table>`).
-    const QString markdown = mdimport::htmlTablesToMarkdown(
-        mdimport::repairImages(QString::fromUtf8(pandoc.readAllStandardOutput())));
+    // carga sin HTML, así que se vería como texto literal. Se rescatan las
+    // cosas que importan: las imágenes con tamaño (`<img>`), las tablas con
+    // celdas combinadas, multipárrafo o anidadas (`<table>`) y los subíndices.
+    // Las tablas, antes: una imagen ya convertida dentro de una no dejaría leer su HTML.
+    QStringList missingImages;
+    const QString markdown = mdimport::inlineTagsToMarkdown(mdimport::repairImages(
+        mdimport::htmlTablesToMarkdown(QString::fromUtf8(pandoc.readAllStandardOutput())),
+        mediaDir, QFileInfo(path).absolutePath(), folders, &missingImages));
     if (markdown.trimmed().isEmpty()) {
         QMessageBox box(QMessageBox::Information, tr("No se pudo importar"),
                         tr("«%1» no contiene texto que importar.")
@@ -1089,58 +1188,54 @@ void MainWindow::importWithPandoc()
     // Markdown apuntan ahí).
     if (QFileInfo::exists(mediaDir))
         showStatusMessage(tr("Imágenes extraídas a: %1").arg(mediaDir), 8000);
+    if (const QStringList skipped = mdimport::skippedIncludes(errors); !skipped.isEmpty()) {
+        QMessageBox box(QMessageBox::Information, tr("Importar con Pandoc"),
+                        tr("Falta el contenido de otros archivos que el documento incluye."),
+                        QMessageBox::Ok, this);
+        box.setInformativeText(
+            tr("Por seguridad, al importar solo se lee el archivo elegido. No se ha incluido:"
+               "\n\n%1\n\nSi los necesitas, impórtalos por separado.")
+                .arg(skipped.mid(0, 10).join(QLatin1Char('\n'))));
+        box.exec();
+    }
+    if (!missingImages.isEmpty()) {
+        QMessageBox box(QMessageBox::Information, tr("Importar con Pandoc"),
+                        tr("Faltan imágenes que el documento cita."), QMessageBox::Ok, this);
+        box.setInformativeText(
+            tr("No están en la carpeta de «%1»:\n\n%2\n\nCópialas ahí, con ese nombre, y vuelve a "
+               "importarlo para verlas.")
+                .arg(QFileInfo(path).fileName(),
+                     missingImages.mid(0, 10).join(QLatin1Char('\n'))));
+        box.exec();
+    }
 }
 
 void MainWindow::saveAsTemplate()
 {
     // Cuerpo actual con su front matter delante (como al guardar), para que la
     // plantilla conserve los metadatos (title, date…).
-    QString body = m_stack->file()->currentBody();
-    const QString frontMatter = m_stack->documentIo()->frontMatter();
-    if (!frontMatter.isEmpty()) {
-        QString fm = frontMatter;
-        if (!fm.endsWith(QLatin1Char('\n')))
-            fm += QLatin1Char('\n');
-        body = fm + QLatin1Char('\n') + body;
-    }
+    const QString body = m_stack->file()->draftText();
 
-    UserTemplatesDialog dialog(AppSettings::userTemplates(), this);
-    dialog.startNewFromBody(body);
-    if (dialog.exec() != QDialog::Accepted)
-        return;
-    AppSettings::setUserTemplates(dialog.templates());
-    rebuildTemplateMenu();
+    runTemplatesDialog(&body);
 }
 
 void MainWindow::manageTemplates()
 {
-    UserTemplatesDialog dialog(AppSettings::userTemplates(), this);
-    if (dialog.exec() != QDialog::Accepted)
-        return;
-    AppSettings::setUserTemplates(dialog.templates());
-    rebuildTemplateMenu();
+    runTemplatesDialog(nullptr);
 }
 
-void MainWindow::openPathInTab(const QString &path)
+void MainWindow::runTemplatesDialog(const QString *newBody)
 {
-    // Si ya está abierto, salta a esa pestaña.
-    for (int i = 0; i < m_tabs->count(); ++i)
-        if (EditorStack *s = stackAt(i); s && s->documentIo()->currentFile() == path) {
-            m_tabs->setCurrentIndex(i);
-            return;
-        }
-    // Reusa la pestaña actual si es un documento nuevo vacío y sin cambios; si no,
-    // abre en una pestaña nueva.
-    const bool reuse = m_stack->documentIo()->currentFile().isEmpty()
-                       && !m_stack->documentIo()->isModified();
-    EditorStack *target = reuse ? m_stack : addTab();
-    m_tabs->setCurrentWidget(target);
-    if (!target->file()->openFile(path) && !reuse) {
-        // La carga falló en una pestaña recién creada: no dejar una pestaña vacía
-        // huérfana (activa y sin documento).
-        m_tabs->removeTab(m_tabs->indexOf(target));
-        target->deleteLater();
-    }
+    const QList<mdusertemplate::UserTemplate> before = AppSettings::userTemplates();
+    UserTemplatesDialog dialog(before, this);
+    if (newBody)
+        dialog.startNewFromBody(*newBody);
+    if (dialog.exec() != QDialog::Accepted)
+        return;
+    // Otra ventana ha podido guardar las suyas con el diálogo abierto.
+    AppSettings::setUserTemplates(
+        mdsettings::merged(before, dialog.templates(), AppSettings::userTemplates()));
+    rebuildTemplateMenu();
 }
 
 MainWindow::~MainWindow()
@@ -1160,17 +1255,24 @@ void MainWindow::closeTabImpl(int index, bool remember)
     EditorStack *stack = stackAt(index);
     if (!stack)
         return;
-    m_tabs->setCurrentWidget(stack);  // mostrarlo para el posible diálogo de guardado
-    if (!stack->file()->maybeSave())
-        return;  // el usuario canceló
+    QWidget *const previous = m_tabs->currentWidget();
+    // Al pasarlo a otra ventana ya se preguntó, y lo que entonces se descartó no se vuelve a
+    // ofrecer: guardarlo ahora pisaría el archivo que la otra tiene abierto.
+    if (stack->hasChanges() && (remember || !stack->file()->handedOverAsIs())) {
+        m_tabs->setCurrentWidget(stack);  // que se vea por qué documento se pregunta
+        if (!stack->file()->maybeSave())
+            return;  // el usuario canceló
+    }
     // La pestaña se cierra limpiamente (guardada o descartada): su borrador de
     // recuperación es basura. Sin esto, reaparecería como falso «documento con
     // cambios sin guardar» en el siguiente arranque.
     if (stack->recovery())
         stack->recovery()->clearDraft();
     // Recuerda su ruta para poder reabrirla (solo documentos con archivo en disco).
-    if (remember)
+    if (remember) {
+        stack->file()->rememberCursorPosition();
         closedtabs::push(m_closedTabs, stack->documentIo()->currentFile());
+    }
     if (m_tabs->count() == 1) {
         stack->documentIo()->reset();  // última pestaña: queda como documento nuevo
         // Si estaba en modo fuente, el panel de fuente conservaba el texto del
@@ -1180,8 +1282,11 @@ void MainWindow::closeTabImpl(int index, bool remember)
         stack->spell()->applyLanguage();  // el formato cerrado pudo ir sin corrector
         return;
     }
+    // Si se ha cerrado otra que la que se estaba viendo, se sigue en esta.
+    m_tabs->setCurrentWidget(previous);
     m_tabs->removeTab(m_tabs->indexOf(stack));
     stack->deleteLater();
+    emit openFilesChanged();
 }
 
 void MainWindow::reopenClosedTab()
@@ -1194,7 +1299,7 @@ void MainWindow::reopenClosedTab()
     openPathInTab(path);  // si ya está abierta, salta a ella; si no existe, avisa al cargar
 }
 
-void MainWindow::updateTabLabel(EditorStack *stack)
+void MainWindow::updateTabLabel(EditorStack *stack, bool modified)
 {
     if (!m_tabs)
         return;
@@ -1202,10 +1307,10 @@ void MainWindow::updateTabLabel(EditorStack *stack)
     if (idx < 0)
         return;
     const QString file = stack->documentIo()->currentFile();
-    const QString name = file.isEmpty() ? tr("Sin título") : QFileInfo(file).fileName();
+    const QString name = mdtext::escapeMnemonic(
+        file.isEmpty() ? tr("Sin título") : QFileInfo(file).fileName());
     // Un punto delante marca los cambios sin guardar (las pestañas no soportan [*]).
-    m_tabs->setTabText(idx, stack->documentIo()->isModified()
-                                ? QStringLiteral("• %1").arg(name) : name);
+    m_tabs->setTabText(idx, modified ? QStringLiteral("• %1").arg(name) : name);
 }
 
 // onCurrentFileChanged / onDiskExternalChange / reloadFromDisk viven en
@@ -1239,9 +1344,9 @@ void MainWindow::closeEvent(QCloseEvent *event)
         if (!f.isEmpty())
             openFiles << f;
     }
-    // Una ventana que se vació porque su documento pasó a otra no tiene sesión que
-    // contar: con otras ventanas abiertas, guardaría una lista vacía encima de la suya.
-    if (!m_skipSessionSave)
+    // Una ventana que se vació porque su documento pasó a otra, o que arrancó en blanco por
+    // haber otra, no tiene sesión que contar: guardaría una lista vacía encima de la suya.
+    if (!m_keepSessionIfEmpty || !openFiles.isEmpty())
         AppSettings::setOpenFiles(openFiles);
     // Tamaño/posición y disposición de barras (si se cierra sin distracciones, el
     // controlador devuelve el estado previo a entrar, no la pantalla completa).

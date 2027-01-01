@@ -4,6 +4,7 @@
 #include "tasklist.h"
 
 #include <QTextBlock>
+#include <QTextDocument>
 #include <QTextEdit>
 
 namespace {
@@ -48,4 +49,15 @@ bool mdtask::toggleCheckboxAt(QTextEdit *editor, const QPoint &viewportPos)
     QTextCursor edit(block);
     edit.setBlockFormat(bf);  // edición deshacible; marca el documento como modificado
     return true;
+}
+
+void mdtask::clearStrayMarkers(QTextDocument *doc)
+{
+    if (!doc)
+        return;
+    QTextBlockFormat none;
+    none.setMarker(QTextBlockFormat::MarkerType::NoMarker);
+    for (QTextBlock b = doc->begin(); b.isValid(); b = b.next())
+        if (!b.textList() && b.blockFormat().marker() != QTextBlockFormat::MarkerType::NoMarker)
+            QTextCursor(b).mergeBlockFormat(none);
 }

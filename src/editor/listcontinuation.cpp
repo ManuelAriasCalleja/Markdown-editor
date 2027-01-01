@@ -14,8 +14,9 @@ Continuation analyze(const QString &line)
     // (5) casilla de tarea opcional · (6) contenido.
     static const QRegularExpression re(
         QStringLiteral(R"(^([ \t]*)(?:([-*+])|([0-9]+)([.)]))[ \t]+(\[[ xX]\][ \t]+)?(.*)$)"));
+    static const QRegularExpression ruleRe(QStringLiteral(R"(^ {0,3}([-*])(?:[ \t]*\1){2,}[ \t]*$)"));
     const QRegularExpressionMatch m = re.match(line);
-    if (!m.hasMatch())
+    if (!m.hasMatch() || ruleRe.match(line).hasMatch())
         return {};
 
     const QString indent = m.captured(1);
@@ -43,6 +44,7 @@ Continuation analyze(const QString &line)
     c.isItem = true;
     c.empty = content.trimmed().isEmpty();
     c.nextPrefix = indent + marker;
+    c.contentStart = int(m.capturedStart(6));
     return c;
 }
 

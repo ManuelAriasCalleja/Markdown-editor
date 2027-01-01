@@ -72,8 +72,8 @@ lipsește, vei vedea comanda pentru a-l instala.
 
 ## Corector ortografic
 
-Activează-l în Vizualizare → Corector ortografic (necesită Hunspell). Limba se alege
-după cea a documentului sau manual în Vizualizare → Limba corectorului. Clic dreapta pe
+Activează-l în Vizualizare → Corectare ortografică (necesită Hunspell). Limba se alege
+după cea a documentului sau manual în Vizualizare → Limba de corectare. Clic dreapta pe
 un cuvânt subliniat oferă sugestii și adăugarea lui la dicționarul personal.
 
 ## Moduri de vizualizare

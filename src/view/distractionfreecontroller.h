@@ -76,6 +76,9 @@ signals:
     void activeChanged(bool on);
 
 private:
+    // Esc sale del modo, salvo con el foco en la barra de búsqueda.
+    void updateEscape();
+
     QMainWindow *m_window = nullptr;
     FocusEditor *m_editor = nullptr;
     SplitViewController *m_split = nullptr;
@@ -88,6 +91,7 @@ private:
     qreal m_uiScale = 1.0;                // factor de zoom de la interfaz (1.0 = sin zoom)
     bool m_active = false;
     bool m_wasMaximized = false;          // estado de ventana previo, para restaurar
+    bool m_formatBarWasVisible = true;    // el usuario puede tenerla oculta
     bool m_findBarWasVisible = false;     // visibilidad previa de la barra de búsqueda
     // Geometría y disposición de barras justo antes de entrar, para restaurarlas
     // al salir y, sobre todo, para persistir esas si se cierra dentro del modo.

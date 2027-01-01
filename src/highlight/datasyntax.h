@@ -20,6 +20,10 @@ int scanYaml(const QString &line, int state, QList<mdsyntax::Token> *tokens);
 /// \brief INI, TOML y los `.conf` de `clave = valor`.
 int scanIni(const QString &line, int state, QList<mdsyntax::Token> *tokens);
 
+/// \brief Sangría de la clave cuya lista de varias líneas sigue abierta en ese estado de
+/// `scanIni`, o -1 si no hay ninguna.
+int iniListIndent(int state);
+
 }  // namespace mddatasyntax
 
 #endif // DATASYNTAX_H

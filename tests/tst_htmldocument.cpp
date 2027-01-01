@@ -5,6 +5,7 @@
 #include <QComboBox>
 #include <QDesktopServices>
 #include <QMimeData>
+#include <QPainter>
 #include <QStatusBar>
 #include <QPlainTextEdit>
 #include <QSettings>
@@ -20,11 +21,15 @@
 #include "documentio.h"
 #include "editorstack.h"
 #include "exportcontroller.h"
+#include "exporters.h"
+#include "exportutil.h"
 #include "filecontroller.h"
 #include "focuseditor.h"
+#include "gunzip.h"
 #include "htmlpage.h"
 #include "htmlpreview.h"
 #include "legacyencodingdialog.h"
+#include "localresource.h"
 #include "mainwindow.h"
 #include "splitviewcontroller.h"
 
@@ -47,6 +52,18 @@ private slots:
     void previewLinks();
     void hostilePageIsHarmless();
     void deepTablesAreFlattened();
+    void deepTagsAreFlattened_data();
+    void deepTagsAreFlattened();
+    void hostileImages_data();
+    void hostileImages();
+    void hostileImagesWithoutFile_data() { hostileImages_data(); }
+    void hostileImagesWithoutFile();
+    void networkImagesAreNotRead();
+    void missingImageAppearsLater();
+    void compressedSvg();
+    void unclosedTagsKeepTheRest_data();
+    void unclosedTagsKeepTheRest();
+    void quotedSignsInDeepTags();
     void highlightsOnlyHtml();
     void exportsThePage();
     void exportKeepsPointSizes();
@@ -243,6 +260,250 @@ void TestPlainText::deepTablesAreFlattened()
     QVERIFY(view(w)->toPlainText().contains(QStringLiteral("n59")));
     w.m_stack->exporter()->copyHtmlToClipboard();
     QVERIFY(QApplication::clipboard()->text().contains(QStringLiteral("n59")));
+}
+
+void TestPlainText::deepTagsAreFlattened_data()
+{
+    QTest::addColumn<QString>("tags");
+    for (const char *tags : {"<b>", "<div>", "<span>", "<div><p>", "<ul><li>", "<p>",
+                             "<table><tr><td></table><b>", "<p><i>", "<blockquote>", "<b><!-- </b> -->"})
+        QTest::newRow(tags) << QString::fromLatin1(tags);
+}
+
+void TestPlainText::deepTagsAreFlattened()
+{
+    // Sin cerrar, cada una queda dentro de la anterior, y la ventana se paraba 20 segundos.
+    QFETCH(QString, tags);
+    const QString page = QStringLiteral("<p>uno</p>") + tags.repeated(20000) + QStringLiteral("dos");
+    QElapsedTimer t;
+    t.start();
+    const mdhtmlpage::Document doc(page, QUrl(), QFont());
+    QVERIFY(doc.toPlainText().endsWith(QStringLiteral("dos")));
+    QVERIFY2(t.elapsed() < 4000, qPrintable(QString::number(t.elapsed())));
+
+    // Lo que no es profundo no se toca, aunque no se cierre.
+    const QString flat = QStringLiteral("<ul>") + QStringLiteral("<li>a<br><p>b<img src=x>").repeated(2000)
+                         + QStringLiteral("</ul><table>") + QStringLiteral("<tr><td>c").repeated(2000);
+    QCOMPARE(mdhtmlpage::withoutDeepTags(flat), flat);
+}
+
+void TestPlainText::hostileImages_data()
+{
+    QTest::addColumn<QString>("file");
+    QTest::addColumn<QString>("image");
+    QString bomb = QStringLiteral("<svg xmlns='http://www.w3.org/2000/svg' "
+                                  "xmlns:xlink='http://www.w3.org/1999/xlink' viewBox='0 0 10 10'>"
+                                  "<defs><g id='a0'><rect width='5' height='5'/></g>");
+    for (int i = 1; i <= 12; ++i)
+        bomb += QStringLiteral("<g id='a%1'>").arg(i)
+                + QStringLiteral("<use xlink:href='#a%1'/>").arg(i - 1).repeated(10)
+                + QStringLiteral("</g>");
+    bomb += QStringLiteral("</defs><use xlink:href='#a12'/></svg>");
+    write(QStringLiteral("bomba.svg"), bomb.toUtf8());
+    write(QStringLiteral("disfrazada.png"), bomb.toUtf8());
+    write(QStringLiteral("rara.svg"), "<!DOCTYPE x>" + bomb.toUtf8());
+    const QString data = QStringLiteral("data:image/svg+xml;base64,")
+                         + QString::fromLatin1(bomb.toUtf8().toBase64());
+    for (const QString &image : {QStringLiteral("/dev/zero"), QStringLiteral("/proc/self/pagemap"),
+                                 QStringLiteral("bomba.svg"), QStringLiteral("disfrazada.png"),
+                                 QStringLiteral("rara.svg"), data}) {
+        const QString name = image.left(20);
+        QTest::newRow(qPrintable(QStringLiteral("md ") + name))
+            << QStringLiteral("x.md") << QStringLiteral("z ![z](%1)").arg(image);
+        QTest::newRow(qPrintable(QStringLiteral("html ") + name))
+            << QStringLiteral("x.html") << QStringLiteral("<p>z<img src='%1'></p>").arg(image);
+    }
+    QTest::newRow("css") << QStringLiteral("x.html")
+                         << QStringLiteral("<style>@import url(/proc/self/pagemap);</style>"
+                                           "<p style='background-image:url(/proc/self/pagemap)'>z");
+}
+
+void TestPlainText::hostileImages()
+{
+    // Agotaban la memoria o no terminaban nunca, con solo abrir el archivo.
+    QFETCH(QString, file);
+    QFETCH(QString, image);
+    const QString path = write(file, image.toUtf8());
+    MainWindow w;
+    w.show();
+    w.openPathInTab(path);
+    QCoreApplication::processEvents();
+    w.grab();
+    QCOMPARE(w.m_stack->documentIo()->currentFile(), path);
+    w.m_stack->exporter()->copyHtmlToClipboard();
+    QVERIFY(QApplication::clipboard()->mimeData()->html().contains(QLatin1Char('z')));
+    // Los que dibuja Qt por su cuenta, sobre un clon.
+    const auto clone = [&w] {
+        if (!w.m_stack->documentIo()->isLiteral())
+            return std::unique_ptr<QTextDocument>(
+                mdexport::cloneForExport(w.m_stack->editor()->document()));
+        const mdhtmlpage::Document page(w.m_stack->documentIo()->literalText(),
+                                        w.m_stack->editor()->document()->baseUrl(), QFont());
+        return std::unique_ptr<QTextDocument>(mdexport::cloneForExport(&page, true));
+    };
+    const QString out = m_dir.filePath(QStringLiteral("salida"));
+    const mdexport::Language language;
+    QString error;
+    QVERIFY(mdexport::writeOdf(clone().get(), out, language, QString(), &error));
+    QVERIFY(mdexport::writeDocx(clone().get(), out, language, QString(), &error));
+    const auto printed = clone();
+    mdexport::bakeImageResources(printed.get());
+    QImage page(200, 200, QImage::Format_RGB32);
+    QPainter painter(&page);
+    printed->drawContents(&painter);
+}
+
+void TestPlainText::hostileImagesWithoutFile()
+{
+    // Sin archivo no hay dirección base, y las rutas llegan sin esquema.
+    QFETCH(QString, file);
+    QFETCH(QString, image);
+    if (!file.endsWith(QLatin1String(".md")))
+        return;
+    const QString device = image.section(QLatin1Char('('), 1).chopped(1);
+    if (device.startsWith(QLatin1Char('/')) && !QFileInfo::exists(device))  // no en Windows
+        return;
+    image.replace(QLatin1String("(bomba"), QLatin1Char('(') + m_dir.filePath(QStringLiteral("bomba")));
+    image.replace(QLatin1String("(disfr"), QLatin1Char('(') + m_dir.filePath(QStringLiteral("disfr")));
+    image.replace(QLatin1String("(rara"), QLatin1Char('(') + m_dir.filePath(QStringLiteral("rara")));
+    image += QStringLiteral(" ![s](//servidor/x.png)");
+    MainWindow w;
+    w.show();
+    w.m_stack->documentIo()->loadFromString(image);
+    QCoreApplication::processEvents();
+    w.grab();
+    const QTextDocument *doc = w.m_stack->editor()->document();
+    QVERIFY(doc->baseUrl().isEmpty());
+    const std::unique_ptr<QTextDocument> clone(mdexport::cloneForExport(doc));
+    int images = 0;
+    for (const QTextDocument *d : {doc, static_cast<const QTextDocument *>(clone.get())})
+        for (auto it = d->begin().begin(); !it.atEnd(); ++it) {
+            const QTextCharFormat f = it.fragment().charFormat();
+            if (!f.isImageFormat())
+                continue;
+            ++images;
+            const QUrl name(f.toImageFormat().name());
+            QCOMPARE(qvariant_cast<QImage>(d->resource(QTextDocument::ImageResource, name)),
+                     mdhtmlpage::blockedImage());
+        }
+    QCOMPARE(images, 4);
+    QImage page(200, 200, QImage::Format_RGB32);
+    QPainter painter(&page);
+    clone->drawContents(&painter);
+}
+
+void TestPlainText::missingImageAppearsLater()
+{
+    MainWindow w;
+    w.show();
+    w.openPathInTab(write(QStringLiteral("falta.md"), "![x](luego.png)"));
+    QCoreApplication::processEvents();
+    w.grab();
+    QImage image(44, 20, QImage::Format_RGB32);
+    image.fill(Qt::red);
+    QVERIFY(image.save(m_dir.filePath(QStringLiteral("luego.png"))));
+    const QVariant shown = w.m_stack->editor()->document()->resource(
+        QTextDocument::ImageResource, QUrl(QStringLiteral("luego.png")));
+    QCOMPARE(qvariant_cast<QPixmap>(shown).size(), image.size());
+}
+
+void TestPlainText::compressedSvg()
+{
+    // Qt comprime igual, con otra cabecera (seis bytes) y otro final (cuatro).
+    const auto gzip = [](const QByteArray &bytes, const QByteArray &name = QByteArray()) {
+        const QByteArray packed = qCompress(bytes, 9);
+        return QByteArray("\x1f\x8b\x08", 3) + (name.isEmpty() ? '\0' : '\x08') + QByteArray(6, '\0')
+               + (name.isEmpty() ? name : name + '\0') + packed.sliced(6, packed.size() - 10)
+               + QByteArray(8, '\0');
+    };
+    const QByteArray good = gzip("<svg xmlns='http://www.w3.org/2000/svg' width='40' height='20'>"
+                                 "<rect width='40' height='20' fill='red'/></svg>", "z.svg");
+    const auto load = [this](const QByteArray &bytes) {
+        const QUrl url = QUrl::fromLocalFile(write(QStringLiteral("z.svgz"), bytes));
+        return qvariant_cast<QImage>(mdresource::load(QTextDocument::ImageResource, url, QUrl()));
+    };
+    const QImage image = load(good);
+    QCOMPARE(image.size(), QSize(40, 20));
+    QCOMPARE(image.pixelColor(20, 10), QColor(Qt::red));
+    for (qsizetype size = 3; size < good.size() - 8; ++size)  // cortado no se dibuja, ni se cuelga
+        QVERIFY(mdgzip::unpacked(good.first(size), 1000).isEmpty());
+    QCOMPARE(mdgzip::unpacked(good, 50), QByteArray());
+
+    QByteArray numbers;  // copias a distancias largas y bloques con sus propios códigos
+    for (int i = 0; i < 30000; ++i)
+        numbers += QByteArray::number(i * 7919 % 10007) + ' ';
+    QCOMPARE(mdgzip::unpacked(gzip(numbers), numbers.size()), numbers);
+    // Unos pocos kilobytes que dan 200 MB.
+    QVERIFY(load(gzip(QByteArray(200'000'000, ' '))) == mdhtmlpage::blockedImage());
+}
+
+void TestPlainText::unclosedTagsKeepTheRest_data()
+{
+    QTest::addColumn<QString>("tag");
+    for (const char *tag : {"<a name='p'>\n<p>t</p>", "<font size=2>t<br>", "<center>t<br>"})
+        QTest::newRow(tag) << QString::fromLatin1(tag);
+}
+
+void TestPlainText::unclosedTagsKeepTheRest()
+{
+    // Cada una deja lo que la sigue un nivel más dentro, pero el final está bien escrito.
+    QFETCH(QString, tag);
+    const mdhtmlpage::Document doc(
+        QStringLiteral("<html><body>") + tag.repeated(3000)
+            + QStringLiteral("<h2>Final</h2><p>con <b>negrita</b></p><ul><li>uno<li>dos</ul>"
+                             "<table><tr><td>1<td>2</table></body></html>"), QUrl(), QFont());
+    int titles = 0;
+    int items = 0;
+    int bold = 0;
+    for (QTextBlock b = doc.begin(); b.isValid(); b = b.next()) {
+        titles += b.blockFormat().headingLevel() == 2 ? 1 : 0;
+        items += b.textList() ? 1 : 0;
+        for (auto it = b.begin(); !it.atEnd(); ++it)
+            bold += it.fragment().text() == QLatin1String("negrita")
+                            && it.fragment().charFormat().fontWeight() > QFont::Normal ? 1 : 0;
+    }
+    QCOMPARE(titles, 1);
+    QCOMPARE(items, 2);
+    QCOMPARE(bold, 1);
+    QCOMPARE(doc.rootFrame()->childFrames().size(), 1);
+}
+
+void TestPlainText::quotedSignsInDeepTags()
+{
+    const QString cell = QStringLiteral("<div title='a > b' x=\"c > d\" don't>x</div>");
+    const QString deep = QStringLiteral("<div>").repeated(3000) + cell.repeated(3);
+    QTextDocument doc;
+    doc.setHtml(mdhtmlpage::withoutDeepTags(deep));
+    QCOMPARE(doc.toPlainText().simplified(), QStringLiteral("x x x"));
+    const QString table = QStringLiteral("<table><tr><td title='a > b'>x");
+    doc.setHtml(mdhtmlpage::withoutDeepTables(table.repeated(15)));
+    QVERIFY(!doc.toPlainText().contains(QLatin1Char('b')));
+}
+
+void TestPlainText::networkImagesAreNotRead()
+{
+    // En Windows, intentar leerlas manda al otro equipo las credenciales del usuario.
+    MainWindow w;
+    w.show();
+    const QStringList images = {QStringLiteral("//servidor/r/x.png"),
+                                QStringLiteral("file:///%2Fservidor/r/y.png"),
+                                QStringLiteral("file://servidor/z.png"),
+                                QStringLiteral("file:///%5C%5Cservidor/z.png")};
+    w.openPathInTab(write(QStringLiteral("red.md"),
+                          QStringLiteral("![](%1)").arg(images.join(QStringLiteral(") ![](")))
+                              .toUtf8()));
+    const QTextDocument *doc = w.m_stack->editor()->document();
+    const std::unique_ptr<QTextDocument> clone(mdexport::cloneForExport(doc));
+    for (const QString &image : images) {
+        for (const QTextDocument *d : {doc, static_cast<const QTextDocument *>(clone.get())})
+            QCOMPARE(qvariant_cast<QImage>(d->resource(QTextDocument::ImageResource, QUrl(image))),
+                     mdhtmlpage::blockedImage());
+        QVERIFY(mdexport::localFileFor(image, doc->baseUrl()).isEmpty());
+    }
+    // Si el propio documento está en ese servidor no hay nada que proteger: las suyas se leen.
+    const QUrl base = QUrl::fromLocalFile(QStringLiteral("//servidor/docs/"));
+    QVERIFY(!mdhtmlpage::isRegularLocalFile(base.resolved(QUrl(QStringLiteral("i.png")))));
+    QVERIFY(mdresource::isForbidden(base.resolved(QUrl(QStringLiteral("//otro/i.png"))), base));
 }
 
 void TestPlainText::highlightsOnlyHtml()

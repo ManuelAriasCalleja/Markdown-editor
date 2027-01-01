@@ -3,18 +3,29 @@
 
 #include "codeblock.h"
 
+#include <QMap>
 #include <QRegularExpression>
 #include <QStringList>
 #include <QTextBlock>
 #include <QTextCursor>
 #include <QTextDocument>
+#include <QTextFragment>
+#include <QTextList>
+#include <QTextTable>
 
 #include <atomic>
+#include <limits>
 
+#include "blockseparators.h"
+#include "codespanfix.h"
 #include "fencescan.h"
+#include "listprefix.h"
+#include "mathblocks.h"
+#include "quotes.h"
 #include "rawhtml.h"
 #include "sentinels.h"
 #include "signs.h"
+#include "tableedit.h"
 
 namespace mdcodeblock {
 
@@ -65,16 +76,160 @@ QString emptyCodeLine(const QString &fence)
            + mdsentinel::kFenceLine;
 }
 
+// El cierre de `fence`, la valla que abre un bloque, en su misma columna.
+QString closingLine(const QString &fence)
+{
+    static const QRegularExpression re(QStringLiteral("^([^`~]*)(`+|~+)"));
+    static const QRegularExpression markerRe(QStringLiteral("[^ \\t>]"));
+    const QRegularExpressionMatch m = re.match(fence);
+    return m.captured(1).replace(markerRe, QStringLiteral(" ")) + m.captured(2);
+}
+
+bool isCode(const QTextBlock &b)
+{
+    return mdcodeblock::isCode(b.blockFormat());
+}
+
+// Un salto de Mayús+Intro (U+2028) en el código es una línea más, con su prefijo como las otras.
+void splitLines(QTextDocument *clone)
+{
+    QTextCursor c(clone);
+    for (QTextBlock b = clone->lastBlock(); b.isValid();) {
+        const QTextBlock previous = b.previous();
+        const QString text = isCode(b) ? b.text() : QString();
+        const int start = b.position();
+        for (qsizetype at = text.lastIndexOf(QChar::LineSeparator); at >= 0;
+             at = at > 0 ? text.lastIndexOf(QChar::LineSeparator, at - 1) : -1) {
+            c.setPosition(start + int(at));
+            c.setPosition(start + int(at) + 1, QTextCursor::KeepAnchor);
+            c.insertBlock();
+        }
+        b = previous;
+    }
+}
+
+// Qt escribe el código trozo a trozo: con las marcas del formato que tuviera el texto que se le ha
+// unido y, en una lista, con la sangría repetida delante de cada uno. De una imagen queda su código.
+void plainCode(QTextDocument *clone)
+{
+    struct Piece {
+        int start;
+        int end;
+        QString image;
+    };
+    QList<Piece> pieces;
+    for (QTextBlock b = clone->begin(); b.isValid(); b = b.next()) {
+        if (!isCode(b))
+            continue;
+        if (b.blockFormat().headingLevel() > 0) {
+            QTextBlockFormat text;
+            text.setHeadingLevel(0);
+            QTextCursor(b).mergeBlockFormat(text);
+        }
+        for (auto it = b.begin(); !it.atEnd(); ++it) {
+            const QTextFragment f = it.fragment();
+            const QTextCharFormat format = f.charFormat();
+            QString image;
+            if (format.isImageFormat())
+                image = QStringLiteral("![%1](%2)")
+                            .arg(format.stringProperty(QTextFormat::ImageAltText),
+                                 format.stringProperty(QTextFormat::ImageName))
+                            .repeated(f.length());
+            pieces << Piece{f.position(), f.position() + f.length(), image};
+        }
+    }
+    QTextCursor c(clone);
+    c.beginEditBlock();
+    for (qsizetype i = pieces.size() - 1; i >= 0; --i) {
+        const Piece &piece = pieces.at(i);
+        c.setPosition(piece.start);
+        c.setPosition(piece.end, QTextCursor::KeepAnchor);
+        if (piece.image.isEmpty())
+            c.setCharFormat(QTextCharFormat());
+        else
+            c.insertText(piece.image, QTextCharFormat());
+    }
+    c.endEditBlock();
+}
+
+// ¿Va `code` justo detrás de una lista? Su sangría sería la del elemento, y el código, texto. El
+// elemento puede acabar en una cita o en una tabla.
+bool followsItem(const QTextBlock &code)
+{
+    int indent = std::numeric_limits<int>::max();  // la menor de esas citas
+    for (QTextBlock before = code.previous(); before.isValid(); before = before.previous()) {
+        const QTextBlockFormat format = before.blockFormat();
+        const QTextList *list = before.textList();
+        if (const QTextTable *table = QTextCursor(before).currentTable()) {
+            const int item = mdtable::listLevel(table);
+            if (table->format().intProperty(mdlistprefix::TableQuotesProperty) == 0)
+                return item > 0 && indent > 0;
+            indent = qMin(indent, item);
+        } else if (before.text().isEmpty() && !list && format.indent() == 0 && !isCode(before)
+                   && !format.hasProperty(QTextFormat::BlockTrailingHorizontalRulerWidth)) {
+            continue;
+        } else if (format.hasProperty(QTextFormat::BlockQuoteLevel)) {
+            indent = qMin(indent, list ? list->format().indent() - 1 : format.indent());
+        } else {
+            const int item = list ? list->format().indent() : format.indent();
+            return item > 0 && indent > 0;
+        }
+    }
+    return false;
+}
+
+// Retroceso al principio de una línea le quita la sangría solo a ella. Manda la primera: con unas
+// líneas dentro de la lista y otras fuera, la valla no se cerraba.
+void evenIndent(QTextDocument *clone, const Group &group)
+{
+    const int indent = clone->findBlockByNumber(group.firstBlock).blockFormat().indent();
+    for (int i = group.firstBlock + 1; i <= group.lastBlock; ++i) {
+        const QTextBlock line = clone->findBlockByNumber(i);
+        if (line.blockFormat().indent() == indent)
+            continue;
+        QTextBlockFormat format;
+        format.setIndent(indent);
+        QTextCursor(line).mergeBlockFormat(format);
+    }
+}
+
+// Recorriendo los bloques en orden, dice cuáles son de una nota al pie aunque Qt los lea como código: van
+// cuatro columnas dentro, en la misma cita y el mismo elemento. Con una valla dejarían de ser de ella.
+class NoteBlocks
+{
+public:
+    bool contains(const QTextBlock &block)
+    {
+        const QTextBlockFormat format = block.blockFormat();
+        const bool code = isCode(block) && !isFence(block);
+        const int indent = block.textList() ? block.textList()->format().indent() : format.indent();
+        const int quotes = format.intProperty(QTextFormat::BlockQuoteLevel);
+        if (code)
+            return m_open && !block.textList() && indent == m_indent && quotes == m_quotes;
+        static const QRegularExpression re(QStringLiteral("^\\[\\^[^\\]\\s]+\\]:"));
+        m_open = re.match(block.text()).hasMatch();
+        m_indent = indent;
+        m_quotes = quotes;
+        return false;
+    }
+
+private:
+    bool m_open = false;
+    int m_indent = 0;
+    int m_quotes = 0;
+};
+
 // El código sangrado de una lista, Qt lo escribe como código en línea, y al reabrir se unía al
 // elemento siguiente; el de una cita, como un párrafo. Con una valla es lo mismo y se lee bien.
 void fenceIndentedCode(QTextDocument *clone)
 {
     int id = 0;
+    NoteBlocks notes;
     for (QTextBlock b = clone->begin(); b.isValid(); b = b.next()) {
         const QTextBlockFormat format = b.blockFormat();
-        if (isFence(b) || !format.hasProperty(QTextFormat::BlockCodeLanguage)
-            || (format.indent() == 0 && !b.textList()
-                && !format.hasProperty(QTextFormat::BlockQuoteLevel))) {
+        if (notes.contains(b) || isFence(b) || !format.hasProperty(QTextFormat::BlockCodeLanguage)
+            || (id == 0 && format.indent() == 0 && !b.textList()
+                && !format.hasProperty(QTextFormat::BlockQuoteLevel) && !followsItem(b))) {
             id = 0;
             continue;
         }
@@ -103,7 +258,8 @@ bool sameFence(const QTextBlockFormat &a, const QTextBlockFormat &b)
            && a.intProperty(QTextFormat::BlockQuoteLevel)
                   == b.intProperty(QTextFormat::BlockQuoteLevel)
            && a.stringProperty(QTextFormat::BlockCodeLanguage)
-                  == b.stringProperty(QTextFormat::BlockCodeLanguage);
+                  == b.stringProperty(QTextFormat::BlockCodeLanguage)
+           && mdquote::splitLevel(a, b) < 0;
 }
 
 bool startsNextFence(const QTextBlock &block)
@@ -111,6 +267,51 @@ bool startsNextFence(const QTextBlock &block)
     const QTextBlock previous = block.previous();
     return isFence(block) && isFence(previous)
            && !sameFence(previous.blockFormat(), block.blockFormat());
+}
+
+QString joinContinuations(const QString &markdown)
+{
+    static const QRegularExpression breakRe(QStringLiteral("(?: {2,}|(?<!\\\\)(?:\\\\\\\\)*(\\\\))$"));
+    const QStringList lines = markdown.split(QLatin1Char('\n'));
+    QList<bool> continuations;
+    QList<mdfence::Place> places;
+    mdfence::indentedCode(lines, &continuations, &places);
+    if (!continuations.contains(true))
+        return markdown;
+    QStringList out;
+    out.reserve(lines.size());
+    // Con el párrafo ya en una línea, Qt haría una tabla de esta raya: necesita tantas celdas como ella.
+    static const QRegularExpression rowRe(QStringLiteral("^[ \\t>]*\\|?[ \\t]*:?-+:?[ \\t]*\\|[ \\t]*:?-[-:| \\t]*$"));
+    // Dentro de un código en línea, una barra o dos espacios al final no son un salto.
+    const auto spans = mdcodespan::inlineCode(markdown);
+    auto span = spans.cbegin();
+    qsizetype start = 0;
+    for (qsizetype i = 0; i < lines.size(); start += lines.at(i).size() + 1, ++i) {
+        while (span != spans.cend() && span->end <= start)
+            ++span;
+        const bool inCode = span != spans.cend() && span->start < start;
+        const bool row = i > 0 && continuations.at(i - 1) && places.at(i).inner == places.at(i).content
+                         && !lines.at(i - 1).contains(QLatin1Char('|'))
+                         && rowRe.match(lines.at(i)).hasMatch();
+        if (!continuations.at(i) && !row) {
+            out << lines.at(i);
+            continue;
+        }
+        QString &above = out.last();
+        // Un salto forzado va dentro de la línea: el que hay al final lo quitaría la unión.
+        QString joint(QLatin1Char(' '));
+        if (const QRegularExpressionMatch m = breakRe.match(above); m.hasMatch() && !inCode) {
+            const bool backslash = m.hasCaptured(1);
+            above.truncate(backslash ? m.capturedStart(1) : m.capturedStart());
+            joint += (backslash ? mdsigns::kBreakBackslash : mdsigns::kBreakSpaces) + joint;
+        }
+        above += joint + lines.at(i).mid(mdfence::quotePrefixLen(lines.at(i), places.at(i).quotes)).trimmed();
+        // Y el que tenga esta al final, si el párrafo sigue.
+        if (lines.at(i).endsWith(QLatin1String("  ")) && i + 1 < lines.size()
+            && !QStringView{lines.at(i + 1)}.mid(mdfence::quotePrefixLen(lines.at(i + 1))).trimmed().isEmpty())
+            above += QLatin1String("  ");
+    }
+    return out.join(QLatin1Char('\n'));
 }
 
 QString protectAdjacentFences(const QString &markdown)
@@ -127,11 +328,11 @@ QString protectAdjacentFences(const QString &markdown)
     const auto quotesOf = [](const QString &line) {
         return line.left(mdfence::quotePrefixLen(line));
     };
+    const auto levelOf = [](const QString &quotes) { return int(quotes.count(QLatin1Char('>'))); };
     QString quotes;  // las de la línea anterior
     const auto isText = [](const QString &line) {
         return !QStringView{line}.mid(mdfence::quotePrefixLen(line)).trimmed().isEmpty();
     };
-    mdfence::Tracker tracker;
     bool opened = false;     // la línea anterior abre un bloque
     bool closed = false;     // la línea anterior cierra un bloque
     bool afterText = false;  // la línea anterior es texto
@@ -140,48 +341,91 @@ QString protectAdjacentFences(const QString &markdown)
     bool changed = false;
     qsizetype opening = 0;    // la línea que abre el bloque en el que se está
     qsizetype codeLines = 0;  // cuántas lleva
-    qsizetype indent = 0;     // los espacios de delante de su valla
-    const QList<bool> indented = mdfence::indentedCode(source);
+    qsizetype indent = 0;     // las columnas de delante de su valla
+    qsizetype surplus = 0;    // las que Qt no quitaría del código
+    QString fence;            // la línea que lo abre
+    QList<mdfence::Place> places;
+    const QList<bool> indented = mdfence::indentedCode(source, nullptr, &places);
     qsizetype index = -1;
     for (QString line : source) {
         ++index;
-        const mdfence::Tracker::Line kind = tracker.feed(line, indented.at(index));
-        const QString body = line.mid(mdfence::quotePrefixLen(line));
-        // Un bloque sin nada dentro Qt no lo lee.
-        if (opened && kind == mdfence::Tracker::Line::Closes) {
-            lines << emptyCodeLine(line);
+        const mdfence::Tracker::Line kind = places.at(index).kind;
+        // Las `>` de más de una línea de código son del código, y las de una muy sangrada, también.
+        const bool code = kind == mdfence::Tracker::Line::Code;
+        const QString body = line.mid(mdfence::quotePrefixLen(
+            line, code || indented.at(index) ? places.at(index).quotes : -1));
+        // Un bloque sin nada dentro Qt no lo lee, lo cierre una valla o acabe con su elemento.
+        if (opened && !code) {
+            lines << emptyCodeLine(fence);
+            changed = true;
+        }
+        // Uno sin cerrar acaba con su elemento, pero Qt toma por su cierre la valla que venga detrás.
+        if (kind == mdfence::Tracker::Line::Opens && index > 0
+            && (places.at(index - 1).kind == mdfence::LineKind::Opens
+                || places.at(index - 1).kind == mdfence::LineKind::Code)) {
+            lines << closingLine(fence);
+            adjacent = true;
             changed = true;
         }
         opened = kind == mdfence::Tracker::Line::Opens;
         const qsizetype quoted = line.size() - body.size();
         if (opened) {
             static const QRegularExpression startRe(QStringLiteral("[`~]"));
-            indent = body.indexOf(startRe);
-        } else if (kind == mdfence::Tracker::Line::Code) {
+            indent = mdfence::columnsOf(line, quoted, quoted + body.indexOf(startRe));
+            fence = line;
+            // En una cita, Qt toma por código los espacios de delante de la valla.
+            surplus = quoted > 0 && places.at(index).inner == 0 ? indent : 0;
+            if (surplus > 0) {
+                line.remove(quoted, body.indexOf(startRe));
+                fence = line;
+                changed = true;
+            }
+        } else if (kind == mdfence::LineKind::Closes && surplus > 0) {
+            line = line.left(quoted) + body.trimmed();
+        } else if (code) {
             qsizetype from = quoted;
-            while (from < line.size() && from < quoted + indent && line.at(from) == QLatin1Char(' '))
+            while (from < line.size() && line.at(from).isSpace()
+                   && mdfence::columnsOf(line, quoted, from) < indent)
                 ++from;
-            if (from == quoted + indent) {
+            if (surplus > 0) {  // un tabulador puede llegar más allá
+                const int more = qMax(0, int(mdfence::columnsOf(line, quoted, from) - indent));
+                line.replace(quoted, from - quoted, QString(more, QLatin1Char(' ')));
+                protectTabs(line, quoted + more);
+                changed = true;
+            } else if (mdfence::columnsOf(line, quoted, from) >= indent) {
                 changed = changed || line.contains(QLatin1Char('\t'));
                 protectTabs(line, from);
             }
-        } else if (indented.at(index) && !mdfence::insideList(source, index)) {
+            // Al principio del documento Qt se salta las líneas en blanco con las que empieza.
+            if (codeLines == 0 && index + 1 < source.size() && body.trimmed().isEmpty()) {
+                line = body.size() > indent ? line + mdsentinel::kFenceLine : emptyCodeLine(fence);
+                changed = true;
+            }
+        } else if (indented.at(index) && places.at(index).content == 0) {  // en una lista, Qt las cuenta bien
             changed = changed || line.contains(QLatin1Char('\t'));
-            protectTabs(line, quoted + (body.startsWith(QLatin1Char('\t')) ? 1 : 4));
+            qsizetype from = quoted;
+            while (from < line.size() && line.at(from).isSpace()
+                   && mdfence::columnsOf(line, quoted, from) < 4)
+                ++from;
+            protectTabs(line, from);
         }
         codeLines = opened ? 0 : codeLines + 1;
         const bool item = itemRe.match(body).hasMatch();
-        const bool code = !item && body.startsWith(QLatin1Char(' '))
-                          && ((kind == mdfence::Tracker::Line::Opens && afterText)
-                              || (kind == mdfence::Tracker::Line::Text && closed && isText(line)));
-        const bool quote = afterText && isText(line) && !indented.at(index)
-                           && quotesOf(line).count(QLatin1Char('>'))
-                                  > quotes.count(QLatin1Char('>'));
-        if (code || quote) {
-            lines << (quote ? quotes : quotesOf(line)).trimmed();
+        const bool apart = !item && !body.isEmpty() && body.at(0).isSpace()
+                           && ((kind == mdfence::Tracker::Line::Opens && afterText)
+                               || (kind == mdfence::Tracker::Line::Text && closed && isText(line)));
+        const int inQuotes = indented.at(index) ? places.at(index).quotes : levelOf(quotesOf(line));
+        const bool quote = afterText && isText(line) && !places.at(index).afterText
+                           && inQuotes > levelOf(quotes);
+        if (apart || quote) {
+            // Con la sangría del elemento en el que esté: sin ella, acabaría ahí.
+            const int level = quote ? levelOf(quotes) : indented.at(index) ? places.at(index).quotes : -1;
+            lines << mdfence::blankLine(line.left(mdfence::quotePrefixLen(line, level)));
             changed = true;
         }
-        quotes = quotesOf(line);
+        // A una línea que sigue a un párrafo le puede faltar la `>`.
+        if (!places.at(index).goesOn || levelOf(quotesOf(line)) > levelOf(quotes))
+            quotes = quotesOf(line);
         closed = kind == mdfence::Tracker::Line::Closes;
         afterText = kind == mdfence::Tracker::Line::Text && isText(line) && !indented.at(index);
         switch (kind) {
@@ -217,7 +461,9 @@ QString protectAdjacentFences(const QString &markdown)
         lines << line;
     }
     // Lo mismo si el documento se acaba nada más abrirlo.
-    if (tracker.inside() && (codeLines == 0 || (codeLines == 1 && lines.last().isEmpty()))) {
+    const bool inside = places.constLast().kind == mdfence::LineKind::Opens
+                        || places.constLast().kind == mdfence::LineKind::Code;
+    if (inside && (codeLines == 0 || (codeLines == 1 && lines.last().isEmpty()))) {
         lines.insert(opening + 1, emptyCodeLine(lines.at(opening)));
         changed = true;
     }
@@ -229,6 +475,11 @@ void numberFences(QTextDocument *doc)
     if (!doc)
         return;
     int id = 0;
+    // Qt lee el lenguaje como Latin-1. Uno que no lo sea al revés es que ya estaba bien.
+    const auto fixed = [](const QString &language) {
+        const QString text = QString::fromUtf8(language.toLatin1());
+        return text.contains(QChar::ReplacementCharacter) ? language : text;
+    };
     QTextBlockFormat previous;  // el de la línea anterior, con la marca todavía puesta
     for (QTextBlock b = doc->begin(); b.isValid(); b = b.next()) {
         const QTextBlockFormat format = b.blockFormat();
@@ -237,16 +488,16 @@ void numberFences(QTextDocument *doc)
                 id = nextFenceId();
             QTextBlockFormat change;
             QString language = format.stringProperty(QTextFormat::BlockCodeLanguage);
-            if (language.contains(markInLanguage())) {
-                language.remove(markInLanguage());
-                change.setProperty(QTextFormat::BlockCodeLanguage, language);
-            }
+            language.remove(markInLanguage());
+            if (language != format.stringProperty(QTextFormat::BlockCodeLanguage)
+                || fixed(language) != language)
+                change.setProperty(QTextFormat::BlockCodeLanguage, fixed(language));
             if (const qsizetype at = language.indexOf(infoMarkInLanguage()); at >= 0) {
                 const QByteArray info =
                     language.mid(at + infoMarkInLanguage().size()).toLatin1();
                 language.truncate(at);
-                change.setProperty(QTextFormat::BlockCodeLanguage, language);
-                change.setProperty(InfoProperty, QString(language + QLatin1Char(' ')
+                change.setProperty(QTextFormat::BlockCodeLanguage, fixed(language));
+                change.setProperty(InfoProperty, QString(fixed(language) + QLatin1Char(' ')
                                                  + QString::fromUtf8(QByteArray::fromHex(info))));
             }
             change.setProperty(FenceIdProperty, id);
@@ -272,6 +523,9 @@ void markFences(QTextDocument *clone)
 {
     if (!clone)
         return;
+    mdmath::writeAsText(clone);
+    splitLines(clone);
+    plainCode(clone);
     fenceIndentedCode(clone);
     for (QTextBlock b = clone->begin(); b.isValid(); b = b.next()) {
         if (!isFence(b) || (isFence(b.previous())
@@ -279,30 +533,52 @@ void markFences(QTextDocument *clone)
             continue;
         const QString mark = b.blockFormat().stringProperty(QTextFormat::BlockCodeFence);
         const Group group = groupAt(clone, b.blockNumber());
+        evenIndent(clone, group);
         int longest = 0;
         for (int i = group.firstBlock; i <= group.lastBlock; ++i) {
             const QTextBlock line = clone->findBlockByNumber(i);
             const mdfence::Fence fence = mdfence::fenceOf(line.text());
-            // Dentro de una lista, el escritor pone dos saltos por cada línea vacía.
-            if (line.length() < 2 && line.blockFormat().indent() > 0
-                && group.firstBlock != group.lastBlock)
-                QTextCursor(line).insertText(QString(mdsentinel::kFenceLine));
+            // Dentro de una lista o detrás de ella, el escritor pone dos saltos por cada línea vacía.
+            if (line.length() < 2 && group.firstBlock != group.lastBlock)
+                QTextCursor(line).insertText(QString(mdsentinel::kFenceLine), QTextCharFormat());
             if (!fence.ok || !mark.startsWith(fence.ch))
                 continue;
             longest = qMax(longest, fence.len);
-            QTextCursor(line).insertText(QString(mdsentinel::kFenceLine));
+            QTextCursor(line).insertText(QString(mdsentinel::kFenceLine), QTextCharFormat());
         }
         QTextCursor end(clone->findBlockByNumber(group.lastBlock));
         end.movePosition(QTextCursor::EndOfBlock);
         // Dos, si no hay nada dentro: entonces sobra también la línea.
         const bool empty = group.firstBlock == group.lastBlock && end.block().length() < 2;
-        end.insertText(QString(empty ? 2 : 1, mdsentinel::kFenceEnd));
+        // Una línea vacía puede tener el formato de un título o de una negrita, y Qt escribiría sus marcas.
+        end.insertText(QString(empty ? 2 : 1, mdsentinel::kFenceEnd), QTextCharFormat());
+        // Tras el código de una lista, con párrafos vacíos hasta el final o hasta otro código, el escritor
+        // no lo cierra bien: le da a la valla la sangría dos veces, o los une. No dicen nada: se quitan.
+        QTextBlock next = end.block().next();
+        while (next.isValid() && next.length() < 2 && !isCode(next) && !next.textList()
+               && !next.blockFormat().hasProperty(QTextFormat::BlockTrailingHorizontalRulerWidth)
+               && !QTextCursor(next).currentTable())
+            next = next.next();
+        if (b.blockFormat().indent() > 0 && end.block().next() != next && !QTextCursor(b).currentTable()
+            && (!next.isValid() || isCode(next))) {
+            const QTextBlock last = next.isValid() ? next.previous() : clone->lastBlock();
+            QTextCursor blanks(end);
+            blanks.setPosition(last.position(), QTextCursor::KeepAnchor);
+            blanks.removeSelectedText();
+        }
         // Si se le ha puesto otro lenguaje, lo demás ya no vale.
         const QString info = b.blockFormat().stringProperty(InfoProperty);
         const bool hasInfo = info.startsWith(group.language + QLatin1Char(' '));
-        if (longest == 0 && !hasInfo)
+        // Una barra delante de un signo no se vería al volver a abrirlo.
+        static const QRegularExpression escapeRe(QStringLiteral("\\\\(?=[!-/:-@\\[-`{-~])"));
+        QString language = group.language;
+        language.replace(escapeRe, QStringLiteral("\\\\"));
+        if (language.startsWith(QLatin1Char('~')))  // sería parte de la valla
+            language.prepend(QLatin1Char('\\'));
+        if (longest == 0 && !hasInfo && language == group.language)
             continue;
-        QString language = hasInfo ? info : group.language;
+        if (hasInfo)
+            language += info.mid(group.language.size());
         if (longest > 0)
             language += mdsentinel::kFenceWidth + QString::number(longest + 1);
         QTextBlockFormat change;
@@ -312,22 +588,66 @@ void markFences(QTextDocument *clone)
     }
 }
 
+// Un número sin nada detrás (`1.`, con una lista debajo) da a lo suyo una columna menos de las que escribe Qt:
+// con las mismas, el código ganaría un espacio cada vez que se guardara.
+static bool isBareNumber(const QTextBlock &item)
+{
+    const QTextBlockFormat format = item.blockFormat();
+    const QTextBlock next = item.next();
+    return item.length() < 2 && next.textList() && item.textList()->format().style() <= QTextListFormat::ListDecimal
+           && format.marker() == QTextBlockFormat::MarkerType::NoMarker && format.headingLevel() == 0
+           && !format.hasProperty(QTextFormat::BlockTrailingHorizontalRulerWidth)
+           && format.intProperty(QTextFormat::BlockQuoteLevel)
+                  == next.blockFormat().intProperty(QTextFormat::BlockQuoteLevel)
+           && item.textList()->itemText(item).size() == 2;  // los de más cifras ya ocupan lo justo
+}
+
 void replaceIndented(QTextDocument *clone, QStringList &pieces)
 {
     if (!clone)
         return;
+    const auto isIndented = [](const QTextBlock &b) { return b.isValid() && isCode(b) && !isFence(b); };
+    QMap<int, int> bareNumbers;  // por nivel de lista, los elementos abiertos así, y en cuántas citas
     for (QTextBlock b = clone->begin(); b.isValid(); b = b.next()) {
-        if (isFence(b) || !b.blockFormat().hasProperty(QTextFormat::BlockCodeLanguage)
-            || b.text().trimmed().isEmpty())
+        const int level = b.textList() ? b.textList()->format().indent() : b.blockFormat().indent();
+        const int quoted = b.blockFormat().intProperty(QTextFormat::BlockQuoteLevel);
+        // Un elemento cierra los de su nivel; lo demás, los de dentro.
+        // Un párrafo vacío o de relleno no cierra nada: no se escribe. Ni la tabla de un elemento.
+        if (!bareNumbers.isEmpty() && !QTextCursor(b).currentTable()
+            && (b.textList() || (b.length() > 1 && b.text() != QString(mdsentinel::kBlockSeparator))))
+            bareNumbers.erase(b.textList() ? bareNumbers.lowerBound(level) : bareNumbers.upperBound(level),
+                              bareNumbers.end());
+        if (b.textList() && isBareNumber(b))
+            bareNumbers.insert(level, quoted);
+        if (!isIndented(b))
             continue;
-        const QString text = b.text();
+        QStringList lines{b.text()};
+        QTextBlock last = b;
+        const auto sameSite = [&b](const QTextBlock &other) {
+            return other.blockFormat().indent() == b.blockFormat().indent()
+                   && other.blockFormat().intProperty(QTextFormat::BlockQuoteLevel)
+                          == b.blockFormat().intProperty(QTextFormat::BlockQuoteLevel);
+        };
+        for (; isIndented(last.next()) && sameSite(last.next()); last = last.next())
+            lines << last.next().text();
+        if (lines.join(QString()).trimmed().isEmpty()) {
+            b = last;
+            continue;
+        }
+        const QString indent(bareNumbers.value(level, -1) == quoted ? 3 : 4, QLatin1Char(' '));
+        for (QString &line : lines)
+            line.prepend(indent);
         QTextCursor c(b);
-        c.setPosition(b.position() + 1);
-        const QTextCharFormat format = c.charFormat();
-        c.setPosition(b.position());
-        c.movePosition(QTextCursor::EndOfBlock, QTextCursor::KeepAnchor);
-        c.insertText(mdhtml::placeholder(pieces.size()), format);
-        pieces << text;
+        c.setPosition(last.position() + last.length() - 1, QTextCursor::KeepAnchor);
+        c.insertText(mdhtml::placeholder(pieces.size()), QTextCharFormat());
+        QTextBlockFormat format;  // una nota puede ir en una cita o en una lista
+        format.setIndent(b.blockFormat().indent());
+        if (const int quotes = b.blockFormat().intProperty(QTextFormat::BlockQuoteLevel))
+            format.setProperty(QTextFormat::BlockQuoteLevel, quotes);
+        if (b.blockFormat().hasProperty(mdquote::PathProperty))
+            format.setProperty(mdquote::PathProperty, b.blockFormat().property(mdquote::PathProperty));
+        c.setBlockFormat(format);
+        pieces << lines.join(QLatin1Char('\n'));
         b = c.block();
     }
 }
@@ -369,6 +689,13 @@ QString restoreFences(const QString &markdown)
             width = 0;
     }
     return lines.join(QLatin1Char('\n'));
+}
+
+bool isCode(const QTextBlockFormat &format)
+{
+    // El sangrado no lleva valla, pero sí el lenguaje (vacío).
+    return format.hasProperty(QTextFormat::BlockCodeFence)
+           || format.hasProperty(QTextFormat::BlockCodeLanguage);
 }
 
 Group groupAt(const QTextDocument *doc, int blockNumber)

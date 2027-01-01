@@ -9,9 +9,11 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QFont>
+#include <QKeyEvent>
 #include <QLocale>
 #include <QMenu>
 #include <QMessageBox>
+#include <QPointer>
 #include <QPushButton>
 #include <QSysInfo>
 #include <QTimer>
@@ -28,8 +30,13 @@
 #include "exporters.h"
 #include "installcmd.h"
 #include "literalhighlighter.h"
-#include "mathblocks.h"
+#include "rehighlight.h"
+#include "spellblock.h"
 #include "spellscan.h"
+
+QList<SpellController *> SpellController::s_all;
+QSet<QString> SpellController::s_ignoredWords;
+QSet<QString> SpellController::s_warnedLanguages;
 
 SpellController::SpellController(QTextEdit *editor, CodeBlockHighlighter *highlighter,
                                 DocumentIo *documentIo, QObject *parent)
@@ -40,6 +47,14 @@ SpellController::SpellController(QTextEdit *editor, CodeBlockHighlighter *highli
 {
     m_enabled = AppSettings::spellCheck();
     m_highlighter->setSpellChecker(&m_checker);  // el resaltado consume el motor
+    for (const QString &word : std::as_const(s_ignoredWords))
+        m_checker.ignoreWord(word);
+    s_all.append(this);
+}
+
+SpellController::~SpellController()
+{
+    s_all.removeOne(this);
 }
 
 void SpellController::setLiteralEditor(QTextEdit *editor, LiteralHighlighter *highlighter)
@@ -57,9 +72,32 @@ QTextEdit *SpellController::currentEditor() const
 void SpellController::rehighlight()
 {
     if (currentEditor() == m_editor)
-        m_highlighter->rehighlight();
+        rehighlightAll(*m_highlighter);
     else
-        m_literalHighlighter->rehighlight();  // no hace nada si no está enganchado
+        rehighlightAll(*m_literalHighlighter);  // no hace nada si no está enganchado
+}
+
+void SpellController::addWord(const QString &word)
+{
+    // La lista guardada y no la de una pestaña: otra, u otra ventana, pudo añadir más.
+    const QString plain = mdspell::plainWord(word);
+    QStringList words = AppSettings::personalDictionary();
+    if (!words.contains(plain))
+        words << plain;
+    AppSettings::setPersonalDictionary(words);
+    for (SpellController *c : std::as_const(s_all)) {
+        c->m_checker.setPersonalWords(words);
+        c->rehighlight();
+    }
+}
+
+void SpellController::ignoreWord(const QString &word)
+{
+    s_ignoredWords.insert(word);
+    for (SpellController *c : std::as_const(s_all)) {
+        c->m_checker.ignoreWord(word);
+        c->rehighlight();
+    }
 }
 
 QString SpellController::languageLabel(const QString &code)
@@ -74,10 +112,11 @@ QString SpellController::languageLabel(const QString &code)
     return name;
 }
 
-void SpellController::setEnabled(bool on)
+void SpellController::setEnabled(bool on, bool remember)
 {
     m_enabled = on;
-    AppSettings::setSpellCheck(on);
+    if (remember)
+        AppSettings::setSpellCheck(on);
     applyLanguage();  // carga/descarga el diccionario y rehace el resaltado
 }
 
@@ -159,7 +198,7 @@ void SpellController::warnMissingDictionary(const QString &code)
 {
     // Sin motor el aviso es el mismo para todos los idiomas: una vez por sesión.
     const QString key = SpellChecker::isEngineAvailable() ? code : QStringLiteral("*");
-    if (!AppSettings::spellMissingWarning() || m_warnedLanguages.contains(key))
+    if (!AppSettings::spellMissingWarning() || s_warnedLanguages.contains(key))
         return;
     // Arranques automatizados (pruebas, paso de humo del empaquetado): el aviso es
     // una ventana que ahí no hay quien cierre, y además roba los atajos de la
@@ -167,7 +206,7 @@ void SpellController::warnMissingDictionary(const QString &code)
     // sigue saliendo.
     if (qEnvironmentVariableIsSet("MD_EDITOR_NO_POPUPS"))
         return;
-    m_warnedLanguages.insert(key);
+    s_warnedLanguages.insert(key);
 
     // Diferido: esto se dispara al cargar un documento, y un diálogo modal en
     // mitad del trazado inicial del editor sale mal colocado (misma razón por la
@@ -222,7 +261,7 @@ void SpellController::showMissingDictionaryDialog(const QString &code)
             "• Si has compilado el programa tú, instala Hunspell y vuelve a compilarlo "
             "e instalarlo:\n\n    %1").arg(command));
         box->addButton(QMessageBox::Close);
-        connect(box, &QMessageBox::finished, this, [dontAsk] {
+        connect(box, &QMessageBox::finished, box, [dontAsk] {
             if (dontAsk->isChecked())
                 AppSettings::setSpellMissingWarning(false);
         });
@@ -245,11 +284,13 @@ void SpellController::showMissingDictionaryDialog(const QString &code)
     }
     box->addButton(QMessageBox::Close);
 
-    connect(box, &QMessageBox::finished, this, [this, box, install, dontAsk, code] {
+    // Es el único aviso de todas las pestañas: vale también si se cierra la que lo sacó.
+    connect(box, &QMessageBox::finished, box, [self = QPointer(this), box, install, dontAsk, code] {
         if (dontAsk->isChecked())
             AppSettings::setSpellMissingWarning(false);
-        if (install && box->clickedButton() == install)
-            downloadDictionary(code);
+        SpellController *const target = self ? self.data() : s_all.value(0);
+        if (target && install && box->clickedButton() == install)
+            target->downloadDictionary(code);
     });
     box->show();
 }
@@ -306,41 +347,64 @@ void SpellController::showDownloadFailedDialog(const QString &code, const QStrin
 
 void SpellController::downloadDictionary(const QString &code)
 {
-    m_downloadCode = code;
-    if (!m_installer) {
-        m_installer = new DictionaryInstaller(this);
-        connect(m_installer, &DictionaryInstaller::finished, this,
-                [this](bool ok, const QString &error) {
-                    if (ok) {
-                        emit statusMessage(QCoreApplication::translate("MainWindow",
-                            "Diccionario instalado."), 5000);
-                        applyLanguage();  // recargar: ahora sí está
-                    } else {
-                        // Un aviso que se lee, no un mensaje fugaz: el usuario acaba
-                        // de pedir la descarga y tiene que saber qué hacer ahora.
-                        emit statusMessage(QString(), 0);
-                        showDownloadFailedDialog(m_downloadCode, error);
-                    }
-                });
-    }
+    // Uno por descarga: así una que tarde no estorba a la de otro idioma.
+    auto *installer = new DictionaryInstaller(this);
+    connect(installer, &DictionaryInstaller::finished, this,
+            [this, installer, code](bool ok, const QString &error) {
+                installer->deleteLater();
+                if (ok) {
+                    // Recargar en todas las pestañas: ahora sí está.
+                    for (SpellController *c : std::as_const(s_all))
+                        c->applyLanguage();
+                    emit statusMessage(QCoreApplication::translate("MainWindow",
+                        "Diccionario instalado."), 5000);
+                } else {
+                    // Un aviso que se lee, no un mensaje fugaz: el usuario acaba
+                    // de pedir la descarga y tiene que saber qué hacer ahora.
+                    emit statusMessage(QString(), 0);
+                    showDownloadFailedDialog(code, error);
+                }
+            });
     emit statusMessage(QCoreApplication::translate("MainWindow",
         "Descargando el diccionario…"), 0);
-    m_installer->install(code);
+    installer->install(code);
 }
 
 bool SpellController::showContextMenu(QContextMenuEvent *event)
 {
     QTextEdit *const editor = currentEditor();
     std::unique_ptr<QMenu> menu(editor->createStandardContextMenu());
+    // Cortar, Eliminar, Deshacer y Rehacer hacen lo mismo que sus teclas: las del menú de Qt no saben de
+    // encabezados, fórmulas ni diagramas.
+    if (editor == m_editor) {
+        const auto sendsKey = [&menu, editor](const QString &name, int key, Qt::KeyboardModifiers mods) {
+            auto *action = menu->findChild<QAction *>(name);
+            if (!action)
+                return;
+            action->disconnect(SIGNAL(triggered(bool)));
+            connect(action, &QAction::triggered, editor, [editor, key, mods] {
+                QKeyEvent press(QEvent::KeyPress, key, mods);
+                QCoreApplication::sendEvent(editor, &press);
+            });
+        };
+        sendsKey(QStringLiteral("edit-cut"), Qt::Key_X, Qt::ControlModifier);
+        sendsKey(QStringLiteral("edit-delete"), Qt::Key_Delete, Qt::NoModifier);
+        sendsKey(QStringLiteral("edit-undo"), Qt::Key_Z, Qt::ControlModifier);
+        // Cuál es la de rehacer depende del sistema.
+        const QList<QKeySequence> redo = QKeySequence::keyBindings(QKeySequence::Redo);
+        if (!redo.isEmpty() && !redo.first().isEmpty())
+            sendsKey(QStringLiteral("edit-redo"), redo.first()[0].key(), redo.first()[0].keyboardModifiers());
+    }
 
-    // Palabra bajo el clic (misma tokenización que el subrayado).
+    // Palabra bajo el clic (las mismas que mira el subrayado).
     const QTextCursor cursor = editor->cursorForPosition(event->pos());
     const QTextBlock block = cursor.block();
     const QString blockText = block.text();
     const int posInBlock = cursor.position() - block.position();
     int wordStart = -1;
     int wordLen = 0;
-    for (const mdspell::Word &w : mdspell::tokenize(blockText)) {
+    for (const mdspell::Word &w : editor == m_editor ? mdspell::wordsIn(block)
+                                                     : mdspell::tokenize(blockText)) {
         if (posInBlock >= w.start && posInBlock <= w.start + w.length) {
             wordStart = w.start;
             wordLen = w.length;
@@ -351,13 +415,7 @@ bool SpellController::showContextMenu(QContextMenuEvent *event)
     if (wordStart >= 0 && m_checker.isAvailable()) {
         const QString word = blockText.mid(wordStart, wordLen);
         const int absStart = block.position() + wordStart;
-        // Saltar código en línea / fórmula / enlace, igual que el subrayado.
-        QTextCursor fc(editor->document());
-        fc.setPosition(absStart + 1);
-        const QTextCharFormat cf = fc.charFormat();
-        const bool skip = cf.fontFixedPitch()
-                          || cf.boolProperty(mdmath::IsMathProperty) || cf.isAnchor();
-        if (!skip && !m_checker.isCorrect(word)) {
+        if (!m_checker.isCorrect(word)) {
             // Insertamos todo ANTES de la primera acción estándar (cortar/copiar…).
             QAction *before = menu->actions().value(0);
             const QStringList suggestions = m_checker.suggestions(word);
@@ -382,16 +440,9 @@ bool SpellController::showContextMenu(QContextMenuEvent *event)
             }
             QAction *addAct =
                 new QAction(QCoreApplication::translate("MainWindow", "Añadir «%1» al diccionario").arg(word), menu.get());
-            connect(addAct, &QAction::triggered, this, [this, word] {
-                m_checker.addToPersonal(word);
-                AppSettings::setPersonalDictionary(m_checker.personalWords());
-                rehighlight();
-            });
+            connect(addAct, &QAction::triggered, this, [word] { addWord(word); });
             QAction *ignoreAct = new QAction(QCoreApplication::translate("MainWindow", "Ignorar «%1»").arg(word), menu.get());
-            connect(ignoreAct, &QAction::triggered, this, [this, word] {
-                m_checker.ignoreWord(word);
-                rehighlight();
-            });
+            connect(ignoreAct, &QAction::triggered, this, [word] { ignoreWord(word); });
             menu->insertAction(before, addAct);
             menu->insertAction(before, ignoreAct);
             menu->insertSeparator(before);

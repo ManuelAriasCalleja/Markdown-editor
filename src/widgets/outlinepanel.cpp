@@ -252,7 +252,7 @@ void OutlinePanel::buildTree(const QString &emptyText)
     // o mayor y el nuevo se cuelga del que quede (o de la raíz si no queda).
     // Tolera saltos de nivel (p. ej. H1 seguido de H3).
     struct Node { int level; QTreeWidgetItem *item; };
-    QHash<QString, int> repeated;  // ruta -> cuántas van: en XML se repite el nombre
+    QHash<QString, int> repeated;  // clave -> cuántas van: los nombres se repiten
     QVector<Node> stack;
     int ordinal = 0;
     for (const OutlineHeading &h : m_headings) {
@@ -265,15 +265,13 @@ void OutlinePanel::buildTree(const QString &emptyText)
         item->setText(0, h.text);
         item->setData(0, Qt::UserRole, h.blockNumber);
         item->setData(0, ColumnRole, h.column);
-        QString key = h.text;
-        if (m_isData) {
-            // Sin lo que va tras el nombre, que cambia al escribir.
-            key = h.text.section(QStringLiteral(" · "), 0, 0);
-            if (!stack.isEmpty())
-                key.prepend(stack.last().item->data(0, KeyRole).toString() + QLatin1Char('\n'));
-            if (const int times = repeated[key]++; times > 0)
-                key += QLatin1Char('\t') + QString::number(times);
-        }
+        // En los datos, sin lo que va tras el nombre, que cambia al escribir, y con su ruta. En
+        // Markdown, sin ella: corregir un título abriría todo lo plegado que cuelga de él.
+        QString key = m_isData ? h.text.section(QStringLiteral(" · "), 0, 0) : h.text;
+        if (m_isData && !stack.isEmpty())
+            key.prepend(stack.last().item->data(0, KeyRole).toString() + QLatin1Char('\n'));
+        if (const int times = repeated[key]++; times > 0)
+            key += QLatin1Char('\t') + QString::number(times);
         item->setData(0, KeyRole, key);
         // Ordinal en orden de documento, para la reordenación por arrastre.
         item->setData(0, OrdinalRole, ordinal++);

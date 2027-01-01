@@ -46,6 +46,12 @@ class TestHtmlAnchors : public QObject
     Q_OBJECT
 
 private slots:
+    void imagesDoNotCountInFragments();
+    void headingsOfTheSource();
+    void backAfterEditingTheSource();
+    void backAfterTidyingTheSource();
+    void backAfterReplacingInTheSource();
+    void backToATable();
     void initTestCase() { QCoreApplication::setOrganizationName(QStringLiteral("md-editor-test")); }
     void cleanup() { QSettings().clear(); }
 
@@ -60,6 +66,8 @@ private slots:
     void slug();
     void targets();
     void sourceTargets();
+    void sameTargetsInBothViews_data();
+    void sameTargetsInBothViews();
     void isDrawn();
     void linksJump();
     void followAndGoBack();
@@ -225,6 +233,96 @@ void TestHtmlAnchors::sourceTargets()
              int(md.lastIndexOf(QLatin1String("# Dos"))));
 }
 
+void TestHtmlAnchors::sameTargetsInBothViews_data()
+{
+    QTest::addColumn<QString>("md");  // la línea a la que lleva, con ^ delante
+    QTest::addColumn<QString>("fragment");
+    QTest::newRow("título con un dibujo") << "fin\n\n^## 🚀 Inicio rápido"
+        << "-inicio-rápido";
+    QTest::newRow("dibujo al final") << "a\n\n^## Uso 📦"
+        << "uso-";
+    QTest::newRow("letra fuera del plano básico") << "a\n\n^## 𠮷 x"
+        << "𠮷-x";
+    QTest::newRow("título subrayado") << "a\n\n^Título uno\n==========\n\nb"
+        << "título-uno";
+    QTest::newRow("subrayado en dos líneas") << "a\n\n^Uno\ndos\n---"
+        << "uno-dos";
+    QTest::newRow("el segundo igual") << "T\n=\n\na\n\n^## T"
+        << "t-1";
+    QTest::newRow("enlace en el título") << "a\n\n^## [Foo](http://a.b) bar"
+        << "foo-bar";
+    QTest::newRow("enlace por referencia en el título") << "a\n\n^## [Foo][r] bar\n\n[r]: u"
+        << "foo-bar";
+    QTest::newRow("cursiva en el título") << "a\n\n^## _Uno_"
+        << "uno";
+    QTest::newRow("negrita en el título") << "a\n\n^## __Uno__"
+        << "uno";
+    QTest::newRow("imagen en el título") << "a\n\n^## ![x](i.png) Uno"
+        << "uno";
+    QTest::newRow("entidad en el título") << "a\n\n^## A &amp; B"
+        << "a--b";
+    QTest::newRow("etiqueta en un código del título") << "a\n\n^## Uno `<b>`"
+        << "uno-b";
+    QTest::newRow("título que es un código") << "a\n\n^## `foo()`"
+        << "foo";
+    QTest::newRow("título que empieza por código") << "a\n\n^## `foo` y bar"
+        << "foo-y-bar";
+    QTest::newRow("subrayado que empieza por código") << "a\n\n^`foo` x\n==="
+        << "foo-x";
+    QTest::newRow("código en un título de una lista") << "a\n\n^- ## `foo`"
+        << "foo";
+    QTest::newRow("título en una lista") << "a\n\n^- # En lista"
+        << "en-lista";
+    QTest::newRow("título en una cita") << "a\n\n^> ## En cita"
+        << "en-cita";
+    QTest::newRow("raya que no subraya") << "a\n\n---\n\n^## a"
+        << "a";
+    QTest::newRow("h2 con id") << "a\n\n^<h2 id=\"t\">Fin</h2>"
+        << "t";
+    QTest::newRow("h2 sin id") << "a\n\n^<h2>Fin <b>ya</b> &amp; x</h2>"
+        << "fin-ya--x";
+    QTest::newRow("div con id") << "a\n\n^<div id=\"t\"></div>"
+        << "t";
+    QTest::newRow("ancla cerrada en sí") << "a\n\n^<a name=\"t\"/>"
+        << "t";
+    QTest::newRow("ancla con más atributos") << "a\n\n^<a id=\"t\" class=\"k\"></a>"
+        << "t";
+    QTest::newRow("id sin comillas") << "a\n\n^<a id=t></a>"
+        << "t";
+    QTest::newRow("ancla con texto") << "a\n\n^<a id=\"t\">Fin</a>"
+        << "t";
+    QTest::newRow("span con id") << "a\n\n^b <span class=\"x\" id='t'></span>"
+        << "t";
+    QTest::newRow("id en un código") << "`<p id=\"t\">` ```x```\n\n    <p id=\"t\">"
+        << "t";
+    QTest::newRow("data-id no es un id") << "a <b data-id=\"t\">x</b>"
+        << "t";
+}
+
+void TestHtmlAnchors::sameTargetsInBothViews()
+{
+    QFETCH(QString, md);
+    QFETCH(QString, fragment);
+    const auto at = md.indexOf(QLatin1Char('^'));
+    md.remove(QLatin1Char('^'));
+    const int source = mdanchor::findTargetInSource(md, fragment);
+    QTextEdit editor;
+    mdrender::setMarkdownWithExtensions(&editor, md);
+    const int target = mdanchor::findTarget(editor.document(), fragment);
+    if (at < 0) {
+        QCOMPARE(source, -1);
+        QCOMPARE(target, -1);
+        return;
+    }
+    const auto line = [&md](qsizetype position) { return md.left(position).count(QLatin1Char('\n')); };
+    QCOMPARE(source < 0 ? -1 : line(source), line(at));
+    QVERIFY(target >= 0);
+    // No hay nada más en el documento que empiece así.
+    QTextCursor c(editor.document());
+    c.setPosition(target);
+    QVERIFY2(c.blockNumber() > 0, qPrintable(c.block().text()));
+}
+
 void TestHtmlAnchors::isDrawn()
 {
     QTextDocument doc;
@@ -347,6 +445,157 @@ void TestHtmlAnchors::followAndGoBack()
     QCOMPARE(source->textCursor().block().text(), QStringLiteral("# X"));
     w.goBack();
     QCOMPARE(source->textCursor().position(), link);
+}
+
+void TestHtmlAnchors::headingsOfTheSource()
+{
+    const QList<OutlineHeading> found = mdanchor::headingsInSource(QStringLiteral(
+        "# **Uno** `a` $x$\n\n```\n# no\n```\n\nDos\n---\n\n> ### Tres\n\n- - -\nTit\n==="));
+    QStringList lines;
+    for (const OutlineHeading &h : found)
+        lines << QStringLiteral("%1 %2 %3").arg(h.level).arg(h.blockNumber).arg(h.text);
+    QCOMPARE(lines, (QStringList{QStringLiteral("1 0 Uno a x"), QStringLiteral("2 6 Dos"),
+                                 QStringLiteral("3 9 Tres"), QStringLiteral("1 12 Tit")}));
+
+    // Ni el HTML ni las fórmulas tienen encabezados, como en la vista visual.
+    for (const char *md : {"<!--\n# no\n-->\n\n# si", "<div>\n# no\n</div>\n\n# si", "$$\n# no\n$$\n\n# si",
+                           "par\n<div>\n---\n\n# si", "$$\na\n---\nb\n$$\n\n# si", "> <div>\n> # no\n\n# si",
+                           "par\n$$\n# no\n$$\n\n# si"}) {
+        const QList<OutlineHeading> only = mdanchor::headingsInSource(QString::fromUtf8(md));
+        QCOMPARE(only.size(), 1);
+        QCOMPARE(only.first().text, QStringLiteral("si"));
+    }
+}
+
+// El texto se reescribe entero al volcar el código, y el cursor guardado se iba al final.
+void TestHtmlAnchors::backAfterEditingTheSource()
+{
+    for (const bool split : {false, true}) {
+        MainWindow w;
+        w.show();
+        w.m_stack->setBodyMarkdown(QStringLiteral("uno\n\npar dos\n\n# Fin\n\nzz"));
+        QTextEdit *ed = w.m_stack->editor();
+        ed->setTextCursor(ed->document()->find(QStringLiteral("dos")));
+        const int from = ed->textCursor().position();
+        w.openLink(QStringLiteral("#fin"));
+        QCOMPARE(ed->textCursor().block().text(), QStringLiteral("Fin"));
+        SplitViewController *view = w.m_stack->split();
+        split ? view->toggleSplitView(true) : view->toggleSourceMode(true);
+        view->sourceEditor()->moveCursor(QTextCursor::End);
+        view->sourceEditor()->insertPlainText(QStringLiteral(" más"));
+        // Y delante: el sitio se corre con lo que se añade.
+        view->sourceEditor()->moveCursor(QTextCursor::Start);
+        view->sourceEditor()->insertPlainText(QStringLiteral("antes\n\n"));
+        split ? view->toggleSplitView(false) : view->toggleSourceMode(false);
+        const MainWindow::Place place = w.m_places.constLast();
+        w.goBack();
+        QCOMPARE(ed->textCursor().position(), from + 6);
+        if (!split)
+            continue;
+        // Deshacerlo también rehace el documento entero.
+        w.openLink(QStringLiteral("#fin"));
+        QCOMPARE(w.m_places.constLast().revision, place.revision + 1);
+        ed->undo();
+        QVERIFY(!ed->toPlainText().contains(QStringLiteral("antes")));
+        w.goBack();
+        QCOMPARE(ed->textCursor().position(), from);
+    }
+}
+
+// Al limpiar el código se reescribe solo un trozo, y el cursor guardado se quedaba en su borde.
+void TestHtmlAnchors::backAfterTidyingTheSource()
+{
+    MainWindow w;
+    w.show();
+    w.m_stack->setBodyMarkdown(QStringLiteral(
+        "# Cero\n\npar uno\n\n|a|b|\n|-|-|\n|c|d|\n\ncua dos\n\n[ir](#destino)\n\ntres\n\n# Destino\n\nfinal"));
+    w.m_stack->split()->toggleSourceMode(true);
+    QTextEdit *source = w.m_stack->split()->sourceEditor();
+    QTextCursor c = source->document()->find(QStringLiteral("cua"));
+    source->setTextCursor(c);
+    w.openLink(QStringLiteral("#destino"));
+    QCOMPARE(source->textCursor().block().text(), QStringLiteral("# Destino"));
+    const QString before = source->toPlainText();
+    w.m_stack->cleanMarkdown();
+    QVERIFY(source->toPlainText() != before);
+    w.goBack();
+    QCOMPARE(source->textCursor().block().text(), QStringLiteral("cua dos"));
+    QCOMPARE(source->textCursor().positionInBlock(), 3);
+
+    // Editar la línea a la que se va a volver no lo mueve de su sitio.
+    w.openLink(QStringLiteral("#destino"));
+    QTextCursor edit = source->document()->find(QStringLiteral("cua dos"));
+    edit.setPosition(edit.selectionStart());
+    edit.insertText(QStringLiteral("la "));
+    w.goBack();
+    QCOMPARE(source->textCursor().positionInBlock(), 6);
+}
+
+// Un reemplazo en todo el documento cambia también la línea a la que se vuelve.
+void TestHtmlAnchors::backAfterReplacingInTheSource()
+{
+    const QStringList verbs = {QStringLiteral("come"), QStringLiteral("duerme"), QStringLiteral("juega"),
+                               QStringLiteral("oye")};
+    for (const QString &verb : verbs) {
+        MainWindow w;
+        w.show();
+        QString md;
+        for (const QString &v : verbs)
+            md += QStringLiteral("El perro %1 y luego come pan.\n\n").arg(v);
+        w.m_stack->setBodyMarkdown(md + QStringLiteral("[ir](#fin)\n\n# Fin"));
+        w.m_stack->split()->toggleSourceMode(true);
+        QTextEdit *source = w.m_stack->split()->sourceEditor();
+        QTextCursor c = source->document()->find(QStringLiteral("perro ") + verb);
+        c.setPosition(c.selectionEnd());
+        source->setTextCursor(c);
+        const int column = c.positionInBlock();
+        w.openLink(QStringLiteral("#fin"));
+        QTextCursor edit(source->document());
+        edit.beginEditBlock();
+        for (QTextCursor found = source->document()->find(QStringLiteral("pan")); !found.isNull();
+             found = source->document()->find(QStringLiteral("pan"), found))
+            found.insertText(QStringLiteral("bizcocho"));
+        edit.endEditBlock();
+        w.goBack();
+        QCOMPARE(source->textCursor().block().text(),
+                 QStringLiteral("El perro %1 y luego come bizcocho.").arg(verb));
+        QCOMPARE(source->textCursor().positionInBlock(), column);
+    }
+}
+
+void TestHtmlAnchors::backToATable()
+{
+    for (const bool split : {false, true}) {
+        MainWindow w;
+        w.show();
+        w.m_stack->setBodyMarkdown(QStringLiteral(
+            "uno\n\n|a|b|\n|-|-|\n|c|[ir](#fin)|\n|d|[vamos](#fin)|\n\npar\n\n# Fin\n\nzz"));
+        QTextEdit *ed = w.m_stack->editor();
+        ed->setTextCursor(ed->document()->find(QStringLiteral("vam")));
+        const int from = ed->textCursor().position();
+        w.openLink(QStringLiteral("#fin"));
+        QCOMPARE(ed->textCursor().block().text(), QStringLiteral("Fin"));
+        SplitViewController *view = w.m_stack->split();
+        split ? view->toggleSplitView(true) : view->toggleSourceMode(true);
+        view->sourceEditor()->moveCursor(QTextCursor::End);
+        view->sourceEditor()->insertPlainText(QStringLiteral(" nueva"));
+        // En el párrafo que va justo encima de la tabla.
+        view->sourceEditor()->moveCursor(QTextCursor::Start);
+        view->sourceEditor()->insertPlainText(QStringLiteral("más "));
+        split ? view->toggleSplitView(false) : view->toggleSourceMode(false);
+        w.goBack();
+        QCOMPARE(ed->textCursor().block().text(), QStringLiteral("vamos"));
+        QCOMPARE(ed->textCursor().position(), from + 4);
+    }
+}
+
+void TestHtmlAnchors::imagesDoNotCountInFragments()
+{
+    Editor editor(QStringLiteral("texto\n\n# ![logo](x.png) Mi proyecto"));
+    QCOMPARE(mdoutline::headingsOf(editor.document()).constFirst().text,
+             QStringLiteral("logo Mi proyecto"));
+    QCOMPARE(mdanchor::findTarget(editor.document(), QStringLiteral("mi-proyecto")),
+             editor.document()->lastBlock().position());
 }
 
 QTEST_MAIN(TestHtmlAnchors)

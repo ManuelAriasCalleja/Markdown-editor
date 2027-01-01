@@ -4,13 +4,20 @@
 #include <QAction>
 #include <QApplication>
 #include <QCoreApplication>
+#include <QDropEvent>
 #include <QKeySequence>
 #include <QLabel>
 #include <QLineEdit>
+#include <QMimeData>
 #include <QSettings>
 #include <QTextBlock>
 #include <QTextBlockFormat>
+#include <QTemporaryDir>
 #include <QTextEdit>
+#include <QScrollBar>
+#include <QTextTable>
+#include <QToolBar>
+#include <QToolButton>
 
 #include "appsettings.h"
 #include "distractionfreecontroller.h"
@@ -18,6 +25,11 @@
 #include "focuseditor.h"
 #include "mainwindow.h"
 #include "editorstack.h"
+#include "filecontroller.h"
+#include "literaltext.h"
+#include "tabletoolbar.h"
+#include "themecontroller.h"
+#include "documentio.h"
 #include "outline.h"
 #include "outlinepanel.h"
 #include "splitviewcontroller.h"
@@ -55,8 +67,28 @@ private slots:
     void noConflictingShortcuts();
     void lineSpacingAppliesToBlocks();
     void lineColumnIndicatorTracksCursor();
+    void frontMatterTypedInSource_data();
+    void frontMatterTypedInSource();
+    void frontMatterStaysInThePanel();
+    void hardSpacesSurviveTheSource_data();
+    void hardSpacesSurviveTheSource();
+    void dropLeavesTheFocusInItsPanel_data();
+    void dropLeavesTheFocusInItsPanel();
+    void visualKeepsItsPlace_data();
+    void visualKeepsItsPlace();
+    void tableBarWithTheFocusInTheSource();
+    void presentationChangesKeepTheSource();
+    void undoReachesTheOtherPanel();
+    void undoOfADumpRestoresTheDocument();
+    void emptyFirstItemKeepsTheHistory();
+    void headingActionsAfterTheSource();
+    void escapeClosesTheSearchFirst();
+    void hiddenFormatBarStaysHidden();
 
 private:
+    void open(MainWindow &w, const QString &markdown);
+    QString saved(MainWindow &w);
+    QTemporaryDir m_dir;
     // Markdown actual del documento WYSIWYG (serialización canónica, igual que
     // la que usa la propia ventana para volcar al panel de fuente).
     static QString docMarkdown(MainWindow &w);
@@ -400,6 +432,387 @@ void TestSplitView::lineColumnIndicatorTracksCursor()
     QVERIFY(w.m_lineColLabel->text().contains(
         QStringLiteral("Col %1").arg(c.positionInBlock() + 1)));
     QVERIFY(c.blockNumber() + 1 >= 2);  // de verdad bajó a la 2ª línea/bloque
+}
+
+void TestSplitView::open(MainWindow &w, const QString &markdown)
+{
+    const QString path = m_dir.filePath(QStringLiteral("a.md"));
+    QFile file(path);
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.write(markdown.toUtf8());
+    file.close();
+    w.show();
+    w.activateWindow();
+    QVERIFY(QTest::qWaitForWindowActive(&w));
+    w.openPathInTab(path);
+}
+
+QString TestSplitView::saved(MainWindow &w)
+{
+    if (!w.m_stack->file()->save())
+        return QStringLiteral("(no se ha guardado)");
+    QFile file(m_dir.filePath(QStringLiteral("a.md")));
+    return file.open(QIODevice::ReadOnly) ? QString::fromUtf8(file.readAll()) : QString();
+}
+
+void TestSplitView::frontMatterTypedInSource_data()
+{
+    QTest::addColumn<bool>("split");
+    QTest::addColumn<int>("pause");
+    QTest::newRow("fuente") << false << 0;
+    QTest::newRow("dividida") << true << 0;
+    QTest::newRow("dividida, con pausas") << true << 300;
+}
+
+void TestSplitView::frontMatterTypedInSource()
+{
+    // Se convertía en una raya y un encabezado: «- - -» y «## title: Mi informe lang: es».
+    QFETCH(bool, split);
+    QFETCH(int, pause);
+    MainWindow w;
+    open(w, QStringLiteral("# Hola\n"));
+    SplitViewController *view = w.m_stack->split();
+    if (split)
+        view->toggleSplitView(true);
+    else
+        view->toggleSourceMode(true);
+    QTextEdit *source = view->sourceEditor();
+    source->setFocus();
+    source->moveCursor(QTextCursor::Start);
+    for (const char *line : {"---", "title: Mi informe", "---", ""}) {
+        QTest::keyClicks(source, QString::fromLatin1(line));
+        QTest::keyClick(source, Qt::Key_Return);
+        QTest::qWait(pause);
+    }
+    // Lo que se añade después de haberlo reconocido también cuenta.
+    source->moveCursor(QTextCursor::Start);
+    source->moveCursor(QTextCursor::Down);
+    QTest::keyClicks(source, QStringLiteral("lang: es"));
+    QTest::keyClick(source, Qt::Key_Return);
+    QTest::qWait(pause);
+    const QString expected =
+        QStringLiteral("---\nlang: es\ntitle: Mi informe\n---\n\n# Hola\n");
+    QCOMPARE(w.m_stack->file()->draftText().trimmed(), expected.trimmed());
+    QCOMPARE(saved(w), expected);
+    QCOMPARE(w.m_stack->documentIo()->frontMatter(),
+             QStringLiteral("---\nlang: es\ntitle: Mi informe\n---\n"));
+    QVERIFY(!w.m_stack->documentIo()->isModified());
+
+    // Y si se borra, deja de haberlo.
+    source->setPlainText(QStringLiteral("# Hola\n"));
+    QCOMPARE(saved(w), QStringLiteral("# Hola\n"));
+}
+
+void TestSplitView::frontMatterStaysInThePanel()
+{
+    MainWindow w;
+    open(w, QStringLiteral("# Hola\n"));
+    w.m_stack->split()->toggleSplitView(true);
+    QTextEdit *source = w.m_stack->split()->sourceEditor();
+    source->setFocus();
+    source->setPlainText(QStringLiteral("---\ntitle: T\n---\n\n# Hola\n"));
+    w.m_stack->editor()->setFocus();
+    w.m_stack->editor()->moveCursor(QTextCursor::End);
+    QTest::keyClicks(w.m_stack->editor(), QStringLiteral(" x"));
+    QTest::qWait(400);
+    QCOMPARE(source->toPlainText(), QStringLiteral("---\ntitle: T\n---\n\n# Hola x\n\n"));
+    QCOMPARE(saved(w), QStringLiteral("---\ntitle: T\n---\n\n# Hola x\n"));
+}
+
+void TestSplitView::hardSpacesSurviveTheSource_data()
+{
+    QTest::addColumn<int>("way");
+    QTest::newRow("fuente") << 0;
+    QTest::newRow("dividida") << 1;
+    QTest::newRow("limpiar en la fuente") << 2;
+}
+
+void TestSplitView::hardSpacesSurviveTheSource()
+{
+    QFETCH(int, way);
+    const QString text = QStringLiteral("Son 10\u00A0km y \u00AB\u00A0oui\u00A0\u00BB.\n\n* fin");
+    MainWindow w;
+    open(w, text + QLatin1Char('\n'));
+    SplitViewController *view = w.m_stack->split();
+    if (way == 1)
+        view->toggleSplitView(true);
+    else
+        view->toggleSourceMode(true);
+    QTextEdit *source = view->sourceEditor();
+    source->setFocus();
+    source->moveCursor(QTextCursor::End);
+    QTest::keyClicks(source, QStringLiteral("x"));
+    QCOMPARE(w.m_stack->file()->currentBody().count(QChar(QChar::Nbsp)), 3);
+    if (way == 2)
+        w.m_stack->cleanMarkdown();
+    QCOMPARE(saved(w).count(QChar(QChar::Nbsp)), 3);
+}
+
+void TestSplitView::dropLeavesTheFocusInItsPanel_data()
+{
+    QTest::addColumn<bool>("intoSource");
+    QTest::newRow("al código") << true;
+    QTest::newRow("al visual") << false;
+}
+
+void TestSplitView::dropLeavesTheFocusInItsPanel()
+{
+    // Lo soltado en un panel sin foco lo borraba el otro, o hacía perder lo escrito en él.
+    QFETCH(bool, intoSource);
+    MainWindow w;
+    open(w, QStringLiteral("uno dos\n"));
+    SplitViewController *view = w.m_stack->split();
+    view->toggleSplitView(true);
+    QTextEdit *target = intoSource ? view->sourceEditor() : w.m_stack->editor();
+    QTextEdit *other = intoSource ? w.m_stack->editor() : view->sourceEditor();
+    other->setFocus();
+    other->moveCursor(QTextCursor::End);
+    if (!intoSource)
+        other->moveCursor(QTextCursor::Up);  // por encima de la línea en blanco final
+    other->moveCursor(QTextCursor::EndOfLine);
+    QTest::keyClicks(other, QStringLiteral(" ANTES"));
+    QCOMPARE(QApplication::focusWidget(), other);
+
+    QMimeData data;
+    data.setText(QStringLiteral("SOLTADO "));
+    const QPoint at = target->cursorRect(QTextCursor(target->document())).center();
+    QDropEvent drop(at, Qt::CopyAction | Qt::MoveAction, &data, Qt::LeftButton, Qt::NoModifier);
+    QDragEnterEvent enter(at, Qt::CopyAction | Qt::MoveAction, &data, Qt::LeftButton, Qt::NoModifier);
+    QApplication::sendEvent(target->viewport(), &enter);
+    QApplication::sendEvent(target->viewport(), &drop);
+    QCOMPARE(QApplication::focusWidget(), target);
+    QTest::keyClicks(target, QStringLiteral("DESPUES "));
+    QTest::qWait(400);
+    for (const char *word : {"ANTES", "SOLTADO", "DESPUES"}) {
+        QVERIFY2(docMarkdown(w).contains(QString::fromLatin1(word)), word);
+        QVERIFY2(view->sourceEditor()->toPlainText().contains(QString::fromLatin1(word)), word);
+    }
+}
+
+void TestSplitView::visualKeepsItsPlace_data()
+{
+    QTest::addColumn<bool>("split");
+    QTest::addColumn<bool>("pause");
+    QTest::newRow("dividida, sincronizada") << true << true;
+    QTest::newRow("dividida, al salir") << true << false;
+    QTest::newRow("fuente") << false << false;
+}
+
+void TestSplitView::visualKeepsItsPlace()
+{
+    QFETCH(bool, split);
+    QFETCH(bool, pause);
+    QString text;
+    for (int i = 0; i < 200; ++i)
+        text += QStringLiteral("parrafo %1\n\n").arg(i);
+    MainWindow w;
+    open(w, text);
+    QTextEdit *visual = w.m_stack->editor();
+    SplitViewController *view = w.m_stack->split();
+    visual->setTextCursor(QTextCursor(visual->document()->findBlockByNumber(150)));
+    visual->moveCursor(QTextCursor::EndOfBlock);
+    visual->ensureCursorVisible();
+    QVERIFY(visual->verticalScrollBar()->value() > 0);
+    const int top = visual->cursorRect().top();
+    const auto toggle = [&](bool on) {
+        if (split)
+            view->toggleSplitView(on);
+        else
+            view->toggleSourceMode(on);
+    };
+    toggle(true);
+    QTextEdit *source = view->sourceEditor();
+    source->setFocus();
+    source->moveCursor(QTextCursor::Start);
+    QTest::keyClicks(source, QStringLiteral("nuevo"));
+    QTest::keyClick(source, Qt::Key_Return);
+    QTest::keyClick(source, Qt::Key_Return);
+    source->moveCursor(QTextCursor::End);
+    QTest::keyClicks(source, QStringLiteral("final"));
+    if (pause)
+        QTest::qWait(400);
+    toggle(false);
+    QCOMPARE(visual->textCursor().block().text(), QStringLiteral("parrafo 150"));
+    QVERIFY(visual->textCursor().atBlockEnd());
+    QVERIFY(visual->viewport()->rect().intersects(visual->cursorRect()));
+    QVERIFY(qAbs(visual->cursorRect().top() - top) <= 2);
+}
+
+void TestSplitView::tableBarWithTheFocusInTheSource()
+{
+    MainWindow w;
+    open(w, QStringLiteral("|a|b|\n|-|-|\n|1|2|\n|3|4|\n"));
+    SplitViewController *view = w.m_stack->split();
+    view->toggleSplitView(true);
+    QTextEdit *visual = w.m_stack->editor();
+    auto *table = visual->document()->rootFrame()->childFrames().constFirst();
+    visual->setTextCursor(qobject_cast<QTextTable *>(table)->cellAt(1, 0).firstCursorPosition());
+    QTextEdit *source = view->sourceEditor();
+    source->setFocus();
+    source->moveCursor(QTextCursor::End);
+    QTest::keyClicks(source, QStringLiteral("x"));  // sin volcar
+    auto *bar = w.m_stack->findChild<TableToolbar *>();
+    emit bar->operationRequested(TableToolbar::Op::RowDelete);
+    source->setFocus();
+    source->moveCursor(QTextCursor::End);
+    QTest::keyClicks(source, QStringLiteral("fin"));
+    QTest::qWait(400);
+    for (const QString &text : {docMarkdown(w), source->toPlainText()}) {
+        QVERIFY2(!text.contains(QLatin1Char('1')), qPrintable(text));
+        QVERIFY(text.contains(QLatin1Char('3')));
+        QVERIFY(text.contains(QStringLiteral("fin")));
+    }
+
+    // Y si el documento cambia por otra vía con el foco en el código, le llega.
+    QTextCursor(visual->document()).insertText(QStringLiteral("otro"));
+    QTest::qWait(400);
+    QVERIFY(source->toPlainText().contains(QStringLiteral("otro")));
+}
+
+void TestSplitView::presentationChangesKeepTheSource()
+{
+    MainWindow w;
+    open(w, QStringLiteral("uno\n"));
+    w.m_stack->split()->toggleSplitView(true);
+    QTextEdit *source = w.m_stack->split()->sourceEditor();
+    source->setFocus();
+    source->moveCursor(QTextCursor::End);
+    const QString typed = QStringLiteral("* a\n* b\n\n[ref]: http://e.com");
+    source->insertPlainText(typed);
+    QTest::qWait(400);
+    w.m_findBar->showFind();  // el foco, fuera de los dos paneles
+    w.m_stack->setLineSpacing(150);
+    w.m_theme->applyTheme(mdtheme::ThemeId::Monokai);
+    QTest::qWait(400);
+    QVERIFY(source->toPlainText().endsWith(typed));
+    QVERIFY(source->document()->isUndoAvailable());
+}
+
+void TestSplitView::undoReachesTheOtherPanel()
+{
+    MainWindow w;
+    open(w, QStringLiteral("# Uno\n\n- a\n- b\n"));
+    w.m_stack->split()->toggleSplitView(true);
+    QTextEdit *visual = w.m_stack->editor();
+    QTextEdit *source = w.m_stack->split()->sourceEditor();
+    const QString original = docMarkdown(w);
+    visual->setFocus();
+    visual->selectAll();
+    QTest::keyClick(visual, Qt::Key_Delete);
+    QTest::qWait(400);
+    source->setFocus();
+    QTest::keyClicks(source, QStringLiteral("a"));
+    QTest::qWait(400);
+    QVERIFY(!docMarkdown(w).contains(QStringLiteral("Uno")));
+
+    // En el panel donde se escribió por último y en el otro se llega a lo borrado.
+    source->undo();
+    source->undo();
+    QCOMPARE(source->toPlainText(), original);
+    QTest::qWait(400);
+    QCOMPARE(docMarkdown(w), original);
+    visual->setFocus();
+    for (int i = 0; i < 3; ++i)
+        visual->undo();
+    QCOMPARE(docMarkdown(w), original);
+}
+
+void TestSplitView::undoOfADumpRestoresTheDocument()
+{
+    const QString text = QStringLiteral(
+        "# T\n\n> cita\n> - a\n>   - b\n\n|a|b|\n|:-:|-|\n|1|$x^2$|\n\n```c\nint x;\n```\n\n"
+        "1. uno\n2. dos\n\n> [!NOTE]\n> aviso\n\n$$\\frac{a}{b}$$\n\nfin **n** `c`\n");
+    MainWindow w;
+    open(w, text);
+    w.m_stack->split()->toggleSplitView(true);
+    const QString original = docMarkdown(w);
+    QTextEdit *source = w.m_stack->split()->sourceEditor();
+    source->setFocus();
+    source->moveCursor(QTextCursor::End);
+    for (int i = 0; i < 3; ++i) {
+        QTest::keyClicks(source, QStringLiteral("x"));
+        QTest::qWait(350);
+    }
+    QVERIFY(docMarkdown(w) != original);
+    for (int i = 0; i < 3; ++i)
+        w.m_stack->editor()->undo();
+    QCOMPARE(docMarkdown(w), original);
+}
+
+// Con el primer elemento sin texto, el volcado del panel de código vaciaba el historial.
+void TestSplitView::emptyFirstItemKeepsTheHistory()
+{
+    MainWindow w;
+    open(w, QStringLiteral("- uno\n- dos\n"));
+    w.m_stack->split()->toggleSplitView(true);
+    QTextEdit *visual = w.m_stack->editor();
+    QTextEdit *source = w.m_stack->split()->sourceEditor();
+    const QString original = docMarkdown(w);
+    visual->setFocus();
+    QTest::keyClicks(visual, QStringLiteral("z"));
+    QTest::qWait(400);
+    source->setFocus();
+    QTextCursor c = source->document()->find(QStringLiteral("zuno"));
+    QVERIFY(!c.isNull());
+    source->setTextCursor(c);
+    QTest::keyClick(source, Qt::Key_Delete);
+    QTest::qWait(400);
+    QCOMPARE(visual->document()->blockCount(), 2);
+    QVERIFY(visual->document()->begin().text().isEmpty());
+    QVERIFY(visual->document()->begin().textList());
+    visual->setFocus();
+    visual->undo();
+    visual->undo();
+    QCOMPARE(docMarkdown(w), original);
+}
+
+void TestSplitView::headingActionsAfterTheSource()
+{
+    MainWindow w;
+    open(w, QStringLiteral("# Titulo\n\ntexto\n"));
+    const auto states = [&w] {
+        QList<std::pair<bool, bool>> list;
+        for (const QAction *a : w.findChildren<QAction *>())
+            if (!a->text().isEmpty())
+                list.append({a->isEnabled(), a->isChecked()});
+        return list;
+    };
+    w.m_stack->refreshFormatActions();
+    const auto before = states();
+    w.m_stack->split()->toggleSourceMode(true);
+    QVERIFY(states() != before);
+    w.m_stack->split()->toggleSourceMode(false);
+    QCOMPARE(states(), before);
+}
+
+void TestSplitView::escapeClosesTheSearchFirst()
+{
+    MainWindow w;
+    open(w, QStringLiteral("uno\n"));
+    w.m_distraction->setActive(true);
+    w.m_findBar->showFind();
+    auto *field = w.m_findBar->findChild<QLineEdit *>(QStringLiteral("findEdit"));
+    field->setFocus();
+    QVERIFY(QTest::qWaitForWindowActive(&w));
+    QTest::keyClick(field, Qt::Key_Escape);
+    QVERIFY(w.m_findBar->isHidden());
+    QVERIFY(w.m_distraction->isActive());
+    QTest::keyClick(w.m_stack->editor(), Qt::Key_Escape);
+    QVERIFY(!w.m_distraction->isActive());
+}
+
+void TestSplitView::hiddenFormatBarStaysHidden()
+{
+    MainWindow w;
+    open(w, QStringLiteral("uno\n"));
+    QToolBar *bar = w.m_formatToolBar;
+    for (const bool hidden : {true, false}) {
+        bar->setVisible(!hidden);
+        w.m_distraction->setActive(true);
+        QVERIFY(bar->isHidden());
+        w.m_distraction->setActive(false);
+        QCOMPARE(bar->isHidden(), hidden);
+    }
 }
 
 QTEST_MAIN(TestSplitView)

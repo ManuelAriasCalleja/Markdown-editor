@@ -9,11 +9,11 @@ namespace mdhtmlsyntax {
 
 namespace {
 
-enum Mode { Text, InTag, InComment, DoubleQuoted, SingleQuoted, Raw, CData };
-enum RawTag { NoRaw, Script, Style };
+enum Mode { Text, InTag, InComment, DoubleQuoted, SingleQuoted, Raw, CData, Instruction };
+enum RawTag { NoRaw, Script, Style, Doctype };
 
 // El estado de una línea a otra: el modo y si la etiqueta en curso abre un contenido
-// que no es HTML.
+// que no es HTML (o es un `<!DOCTYPE`, que puede llevar declaraciones entre corchetes).
 struct State {
     int mode = Text;
     int raw = NoRaw;
@@ -83,6 +83,12 @@ int scanLine(const QString &line, int state, QList<Token> *tokens, Dialect diale
                 s.mode = Text;
             }
             break;
+        case Instruction:
+            if (until(QStringLiteral("?>"))) {
+                add(i - 2, i, Kind::Tag);
+                s.mode = Text;
+            }
+            break;
         case InTag:
             if (dialect == Dialect::Dtd && c == QLatin1Char('%')) {
                 const int length = mdsyntax::matchAt(parameter, line, i);
@@ -96,7 +102,11 @@ int scanLine(const QString &line, int state, QList<Token> *tokens, Dialect diale
             } else if (c == QLatin1Char('>')) {
                 add(i, i + 1, Kind::Tag);
                 ++i;
-                s.mode = s.raw == NoRaw ? Text : Raw;
+                s.mode = s.raw == Script || s.raw == Style ? Raw : Text;
+            } else if (s.raw == Doctype && c == QLatin1Char('[')) {
+                // Lo de dentro es como lo de fuera: declaraciones y comentarios.
+                ++i;
+                s = {};
             } else if (c == QLatin1Char('"') || c == QLatin1Char('\'')) {
                 ++i;
                 s.mode = c == QLatin1Char('"') ? DoubleQuoted : SingleQuoted;
@@ -144,7 +154,10 @@ int scanLine(const QString &line, int state, QList<Token> *tokens, Dialect diale
                     || (j < size && (line.at(j) == QLatin1Char('!') || line.at(j) == QLatin1Char('?'))))
                     ++j;
                 const int name = j;
-                if (j < size && line.at(j).isLetter())
+                if (j < size
+                    && (line.at(j).isLetter()
+                        || (dialect != Dialect::Html
+                            && (line.at(j) == QLatin1Char('_') || line.at(j) == QLatin1Char(':')))))
                     while (j < size && isNameChar(line.at(j)))
                         ++j;
                 if (j == name) {  // un «<» suelto es texto
@@ -152,8 +165,17 @@ int scanLine(const QString &line, int state, QList<Token> *tokens, Dialect diale
                     break;
                 }
                 const QString tag = line.mid(name, j - name).toLower();
-                s.mode = InTag;
-                s.raw = closing || dialect != Dialect::Html ? NoRaw
+                // Solo `<?xml …?>` y `<?xml-stylesheet …?>` llevan atributos: en las demás, un
+                // apóstrofo es texto.
+                const bool instruction = dialect != Dialect::Html
+                                         && line.at(i + 1) == QLatin1Char('?')
+                                         && !tag.startsWith(QLatin1String("xml"));
+                s.mode = instruction ? Instruction : InTag;
+                const bool doctype = dialect != Dialect::Html
+                                     && line.at(i + 1) == QLatin1Char('!')
+                                     && tag == QLatin1String("doctype");
+                s.raw = doctype                               ? Doctype
+                        : closing || dialect != Dialect::Html ? NoRaw
                         : tag == QLatin1String("script")    ? Script
                         : tag == QLatin1String("style")     ? Style
                                                             : NoRaw;

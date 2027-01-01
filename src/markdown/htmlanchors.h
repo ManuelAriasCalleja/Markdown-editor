@@ -4,8 +4,12 @@
 /// \file
 /// \brief Anclas de HTML (`<a id="x"></a>`) y adónde llevan los enlaces a `#x`.
 
+#include <QHash>
 #include <QString>
+#include <QStringList>
 #include <QTextFormat>
+
+#include "outline.h"
 
 class QTextDocument;
 
@@ -31,6 +35,11 @@ void renderInDocument(QTextDocument *doc, int from = 0, int to = -1);
 /// \p end (los extremos de una selección) a donde quedan.
 void restoreSource(QTextDocument *doc, int *start = nullptr, int *end = nullptr);
 
+/// \brief Para exportar, antes que `exportNames`: a cada encabezado al que lleve un enlace a `#x` le
+/// pone el ancla, y deja en el enlace el nombre tal cual. En el editor lo busca `findTarget`, pero
+/// lo exportado solo salta a un ancla con ese nombre.
+void exportLinkTargets(QTextDocument *doc);
+
 /// \brief Para exportar: quita las marcas de \p doc y pone el nombre como ancla de Qt en el texto
 /// que sigue.
 void exportNames(QTextDocument *doc);
@@ -45,8 +54,14 @@ QString headingSlug(const QString &heading);
 /// hay, el encabezado. -1 si no hay ni lo uno ni lo otro.
 int findTarget(const QTextDocument *doc, const QString &fragment);
 
-/// \brief Lo mismo en el código Markdown.
+/// \brief Lo mismo para muchos a la vez: buscarlos de uno en uno recorre el documento cada vez.
+QHash<QString, int> findTargets(const QTextDocument *doc, const QStringList &fragments);
+
+/// \brief Lo mismo que `findTarget`, en el código Markdown.
 int findTargetInSource(const QString &markdown, const QString &fragment);
+
+/// \brief Los encabezados del código Markdown, con su línea en `blockNumber`.
+QList<OutlineHeading> headingsInSource(const QString &markdown);
 
 }  // namespace mdanchor
 

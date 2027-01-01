@@ -4,14 +4,15 @@
 #include "mainwindow.h"
 
 #include "appsettings.h"
+#include "diskfile.h"
 #include "langtag.h"
 #include "singleinstance.h"
 
 #include <QApplication>
 #include <QFileInfo>
 #include <QIcon>
-#include <QLibraryInfo>
 #include <QLocale>
+#include <QProcess>
 #include <QStyleFactory>
 #include <QTimer>
 #include <QTranslator>
@@ -33,8 +34,10 @@ int main(int argc, char *argv[])
     app.setApplicationName(QStringLiteral("md-editor"));
     app.setApplicationDisplayName(QStringLiteral("md-editor"));
     app.setOrganizationName(QStringLiteral("md-editor"));  // para QSettings (tema)
-    // Asocia la ventana con su .desktop (Wayland usa este nombre para el icono).
-    app.setDesktopFileName(QStringLiteral("md-editor"));
+    // Asocia la ventana con su .desktop (Wayland usa este nombre para el icono). En Flatpak
+    // se llama como la aplicación.
+    app.setDesktopFileName(
+        qEnvironmentVariable("FLATPAK_ID", QStringLiteral("md-editor")));
 
     // --- Instancias coordinadas ----------------------------------------------
     // Si ya hay un editor en marcha (p. ej. al abrir otro .md desde el explorador),
@@ -51,6 +54,7 @@ int main(int argc, char *argv[])
         launch.paths = leftover;
     }
     SingleInstance singleInstance;
+    singleInstance.setOpenFiles(launch.paths);  // hasta que la ventana diga los suyos
     // Si falla, simplemente no recibirá archivos de otras ejecuciones.
     singleInstance.listen(SingleInstance::instanceName(QCoreApplication::applicationPid()));
     // -------------------------------------------------------------------------
@@ -106,9 +110,10 @@ int main(int argc, char *argv[])
         // por defecto era el del sistema; lo fijamos al `locale` ya resuelto.
         QLocale::setDefault(locale);
 
-        // Traducciones de Qt (diálogos estándar) para el idioma resuelto.
-        if (qtTranslator.load(locale, QStringLiteral("qtbase"), QStringLiteral("_"),
-                              QLibraryInfo::path(QLibraryInfo::TranslationsPath)))
+        // Traducciones de Qt (diálogos estándar), en el idioma que ha resultado: el sistema
+        // puede tener varios preferidos, y no han de salir los botones en otro.
+        if (mdlang::loadQtTranslation(qtTranslator,
+                                      loaded ? QLocale(appTranslator.language()) : locale))
             app.installTranslator(&qtTranslator);
     };
     applyTranslators();
@@ -128,7 +133,8 @@ int main(int argc, char *argv[])
     // languageChangeRequested (que reintercambia traductores y vuelve a llamarse,
     // reabriendo el documento) y difiere el arranque de sesión.
     std::unique_ptr<MainWindow> window;
-    std::function<void(const QString &, bool)> spawn;
+    // `arrange` decide qué documentos abre la ventana nueva.
+    std::function<void(const std::function<void(MainWindow *)> &, bool)> spawn;
 
     // Buzón de los mensajes de otras instancias o ejecuciones. Se atienden SOLO cuando
     // es seguro tocar las pestañas: con la sesión de la ventana ya arrancada (no antes:
@@ -136,19 +142,29 @@ int main(int argc, char *argv[])
     // iría a una ventana a punto de destruirse) y sin un diálogo modal abierto. Un
     // «¿guardar cambios?» de closeTab() está dentro de su propio bucle de eventos:
     // cerrar o abrir pestañas por debajo la dejaría con una pestaña que ya no es la
-    // suya. Mientras no sea seguro se reintenta con un temporizador.
+    // suya. Lo mismo con un menú desplegado, que puede ser el de la pestaña que se cerraría.
+    // Mientras no sea seguro se reintenta con un temporizador.
     bool sessionReady = false;
     bool draining = false;
     std::deque<SingleInstance::Message> inbox;
     QTimer inboxTimer;
     inboxTimer.setSingleShot(true);
     inboxTimer.setInterval(150);
+    // Lo que contesta el hilo del servidor si la ventana está ocupada. Cuenta también lo encolado.
+    auto publishOpenFiles = [&] {
+        QStringList open = window ? window->openFiles() : QStringList();
+        for (const SingleInstance::Message &message : inbox)
+            if (message.command == SingleInstance::kOpen)
+                open << message.args;
+        singleInstance.setOpenFiles(open);
+    };
     auto drainInbox = [&] {
         if (draining)
             return;
         draining = true;
         while (!inbox.empty()) {
-            if (!sessionReady || !window || QApplication::activeModalWidget()) {
+            if (!sessionReady || !window || QApplication::activeModalWidget()
+                || QApplication::activePopupWidget()) {
                 inboxTimer.start();
                 break;
             }
@@ -158,6 +174,7 @@ int main(int argc, char *argv[])
                 window->openExternalPaths(message.args);
             else if (message.command == SingleInstance::kAdopted && !message.args.isEmpty())
                 window->closeTabForPath(message.args.first());
+            publishOpenFiles();
         }
         draining = false;
     };
@@ -166,12 +183,11 @@ int main(int argc, char *argv[])
         // Cuenta también lo encolado que aún no se ha abierto (arranque en curso).
         QStringList open;
         for (const QString &path : paths) {
-            const QString abs = QFileInfo(path).absoluteFilePath();
             const bool queued = std::any_of(inbox.cbegin(), inbox.cend(),
                                             [&](const SingleInstance::Message &m) {
                 return m.command == SingleInstance::kOpen
                        && std::any_of(m.args.cbegin(), m.args.cend(), [&](const QString &q) {
-                    return QFileInfo(q).absoluteFilePath() == abs;
+                    return mdfile::sameFile(q, path);
                 });
             });
             if (queued || (window && window->hasOpenFile(path)))
@@ -182,6 +198,7 @@ int main(int argc, char *argv[])
     QObject::connect(&singleInstance, &SingleInstance::messageReceived, &app,
                      [&](const SingleInstance::Message &message) {
         inbox.push_back(message);
+        publishOpenFiles();
         drainInbox();
     });
 
@@ -198,19 +215,23 @@ int main(int argc, char *argv[])
                                       {SingleInstance::kAdopted, {launch.paths.first()}});
     };
 
-    spawn = [&](const QString &openPath, bool relaunch) {
+    spawn = [&](const std::function<void(MainWindow *)> &arrange, bool relaunch) {
         sessionReady = false;
         window = std::make_unique<MainWindow>();
         MainWindow *w = window.get();
         w->setInstanceName(singleInstance.name());
+        QObject::connect(w, &MainWindow::openFilesChanged, &app, publishOpenFiles);
 
         QObject::connect(w, &MainWindow::languageChangeRequested, &app,
-                         [&](const QString &reopenPath) {
+                         [&](const QString &reopenPath, const QStringList &openFiles, bool keepSession) {
             // Diferido: no se puede destruir la ventana mientras se procesa una
             // señal suya. Para cuando corra, la pila ya se ha desenrollado.
-            QTimer::singleShot(0, &app, [&, reopenPath] {
+            QTimer::singleShot(0, &app, [&, reopenPath, openFiles, keepSession] {
                 applyTranslators();      // carga los .qm del idioma nuevo
-                spawn(reopenPath, true); // recrea la ventana (rehace los tr())
+                // Recrea la ventana (rehace los tr()).
+                spawn([=](MainWindow *fresh) {
+                    fresh->relaunchSession(reopenPath, openFiles, keepSession);
+                }, true);
             });
         });
 
@@ -219,12 +240,9 @@ int main(int argc, char *argv[])
         // hace un ajuste de trazado interno y abrir en mitad de él provocaría un
         // diálogo espurio. En el primer arranque decide la sesión (línea de
         // comandos > borrador > último documento); en una recreación por idioma
-        // solo reabre el documento que la ventana anterior tenía abierto.
-        QTimer::singleShot(0, w, [&, w, openPath, relaunch] {
-            if (relaunch)
-                w->relaunchSession(openPath);
-            else
-                w->startSession(openPath);
+        // solo reabre lo que la ventana anterior tenía abierto.
+        QTimer::singleShot(0, w, [&, w, arrange, relaunch] {
+            arrange(w);
             sessionReady = true;
             if (!relaunch)
                 finishHandoff(w);
@@ -237,7 +255,15 @@ int main(int argc, char *argv[])
     const QString cmdLineFile = launch.paths.value(0);
     if (launch.paths.size() > 1)
         inbox.push_back({SingleInstance::kOpen, launch.paths.mid(1)});
-    spawn(cmdLineFile, false);
+    spawn([cmdLineFile](MainWindow *w) { w->startSession(cmdLineFile); }, false);
 
-    return app.exec();
+    const int code = app.exec();
+
+    // Lo que se entregó mientras se cerraba (con un «¿guardar cambios?» delante, por ejemplo)
+    // ya no tiene ventana aquí, y quien lo entregó lo da por abierto.
+    window.reset();
+    singleInstance.stop();
+    if (const auto arguments = SingleInstance::relaunchArguments({inbox.cbegin(), inbox.cend()}))
+        QProcess::startDetached(QCoreApplication::applicationFilePath(), *arguments);
+    return code;
 }

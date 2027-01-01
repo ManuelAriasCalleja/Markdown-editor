@@ -1,5 +1,6 @@
 #include <QtTest>
 
+#include <QElapsedTimer>
 #include <QTextBlock>
 #include <QTextCursor>
 #include <QTextDocument>
@@ -25,6 +26,7 @@ private slots:
     void roundTripPreservesFootnotes();
     void roundTripPreservesSingleWordDefinitions();
     void definitionBlockNumberFound();
+    void manyReferencesInAParagraphLoadInLinearTime();
 
 private:
     // Reproduce la carga real: protege, parsea y renderiza.
@@ -148,6 +150,23 @@ void TestFootnotes::definitionBlockNumberFound()
     QVERIFY(n >= 0);
     QVERIFY(doc.findBlockByNumber(n).text().startsWith(QStringLiteral("[^1]:")));
     QCOMPARE(mdfootnote::definitionBlockNumber(&doc, QStringLiteral("9")), -1);
+}
+
+// Por cada referencia se recorría el párrafo entero. La cuenta es de líneas, no de milisegundos.
+void TestFootnotes::manyReferencesInAParagraphLoadInLinearTime()
+{
+    const auto time = [](int count) {
+        QTextDocument doc;
+        doc.setPlainText(QStringLiteral("u[^1] x ").repeated(count));
+        QElapsedTimer timer;
+        timer.start();
+        mdfootnote::renderFootnotesInDocument(&doc);
+        return timer.nsecsElapsed();
+    };
+    const auto best = [&time](int count) { return qMin(time(count), qMin(time(count), time(count))); };
+    const qint64 one = best(1500);
+    const qint64 four = best(6000);
+    QVERIFY2(four < one * 9 + 20'000'000, qPrintable(QStringLiteral("%1 → %2").arg(one).arg(four)));
 }
 
 QTEST_MAIN(TestFootnotes)

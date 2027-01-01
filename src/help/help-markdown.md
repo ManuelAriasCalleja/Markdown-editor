@@ -36,7 +36,7 @@ espacios al final de una línea fuerzan un salto sin abrir un párrafo nuevo.
 ```
 
 Hasta seis niveles (`######`). En md-editor también puedes aplicarlos desde
-**Formato → Encabezado** o con Ctrl+1 … Ctrl+6.
+**Formato → H1** … **H6** o con Ctrl+1 … Ctrl+6.
 
 ## Énfasis
 

@@ -89,6 +89,12 @@ void TestPlainText::layout_data()
     row("espacio entre elementos", false, "<a>\n<p><b>uno</b> <i>dos</i></p>\n<q/></a>",
         "<a>\n  <p><b>uno</b> <i>dos</i></p>\n  <q/>\n</a>",
         "<a><p><b>uno</b> <i>dos</i></p><q/></a>");
+    row("comentario entre elementos", false, "<a><p><b>uno</b> <!-- c --> <i>dos</i></p><q/></a>",
+        "<a>\n  <p><b>uno</b> <!-- c --> <i>dos</i></p>\n  <q/>\n</a>",
+        "<a><p><b>uno</b> <!-- c --> <i>dos</i></p><q/></a>");
+    row("instrucción entre elementos", false, "<a><p><b/><?x y?> <!-- c --><i/></p><q/></a>",
+        "<a>\n  <p><b/><?x y?> <!-- c --><i/></p>\n  <q/>\n</a>",
+        "<a><p><b/><?x y?> <!-- c --><i/></p><q/></a>");
     row("solo espacios", false, "<a>\n<b>  </b>\n<c>\n</c></a>",
         "<a>\n  <b>  </b>\n  <c>\n</c>\n</a>", "<a><b>  </b><c>\n</c></a>");
     row("espacio duro", false, "<a><b>\u00a0<c/></b></a>", "<a>\n  <b>\u00a0<c/></b>\n</a>",
@@ -116,6 +122,20 @@ void TestPlainText::layout_data()
         "<a><p xmlns=\"http://www.w3.org/1999/xhtml\"><b>a</b><i>b</i></p></a>",
         "<a>\n  <p xmlns=\"http://www.w3.org/1999/xhtml\"><b>a</b><i>b</i></p>\n</a>",
         "<a><p xmlns=\"http://www.w3.org/1999/xhtml\"><b>a</b><i>b</i></p></a>");
+    row("xhtml con prefijo", false,
+        "<a xmlns:x=\"http://www.w3.org/1999/xhtml\"><x:p><x:b>a</x:b>\n<x:i>b</x:i></x:p><q/></a>",
+        "<a xmlns:x=\"http://www.w3.org/1999/xhtml\">\n  <x:p><x:b>a</x:b>\n<x:i>b</x:i></x:p>\n  <q/>\n</a>",
+        "<a xmlns:x=\"http://www.w3.org/1999/xhtml\"><x:p><x:b>a</x:b>\n<x:i>b</x:i></x:p><q/></a>");
+    row("el prefijo acaba con su elemento", false,
+        "<a xmlns:x='u'><x:p xmlns:x='http://www.w3.org/1999/xhtml'><x:b/><x:b/></x:p><x:c><x:d/><x:d/></x:c></a>",
+        "<a xmlns:x='u'>\n  <x:p xmlns:x='http://www.w3.org/1999/xhtml'><x:b/><x:b/></x:p>\n"
+        "  <x:c>\n    <x:d/>\n    <x:d/>\n  </x:c>\n</a>",
+        "<a xmlns:x='u'><x:p xmlns:x='http://www.w3.org/1999/xhtml'><x:b/><x:b/></x:p><x:c><x:d/><x:d/></x:c></a>");
+    row("xslt con xhtml heredado", false,
+        "<s:s xmlns:s='http://www.w3.org/1999/XSL/Transform' xmlns='http://www.w3.org/1999/xhtml'><p><b/></p></s:s>",
+        "<s:s xmlns:s='http://www.w3.org/1999/XSL/Transform' xmlns='http://www.w3.org/1999/xhtml'>\n"
+        "  <p>\n    <b/>\n  </p>\n</s:s>",
+        "<s:s xmlns:s='http://www.w3.org/1999/XSL/Transform' xmlns='http://www.w3.org/1999/xhtml'><p><b/></p></s:s>");
     row("xslt que genera xhtml", false,
         "<x:s xmlns:x=\"u\" xmlns=\"http://www.w3.org/1999/xhtml\"><x:t/></x:s>",
         "<x:s xmlns:x=\"u\" xmlns=\"http://www.w3.org/1999/xhtml\">\n  <x:t/>\n</x:s>",

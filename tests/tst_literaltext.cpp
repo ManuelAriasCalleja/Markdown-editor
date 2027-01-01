@@ -18,7 +18,7 @@ private slots:
     void mixedEolIsReportedAndUsesTheMajority();
     void rejectsWhatItCannotPreserve_data();
     void rejectsWhatItCannotPreserve();
-    void unicodeText();
+    void markdownAllowsSeparators();
 };
 
 void TestLiteralText::roundTripsByteForByte_data()
@@ -77,13 +77,12 @@ void TestLiteralText::rejectsWhatItCannotPreserve()
     QVERIFY(!mdliteral::decode(bytes).ok);
 }
 
-void TestLiteralText::unicodeText()
+void TestLiteralText::markdownAllowsSeparators()
 {
-    QVERIFY(mdliteral::isUnicodeText(QByteArray()));
-    QVERIFY(mdliteral::isUnicodeText("ñandú"));
-    QVERIFY(mdliteral::isUnicodeText("\xEF\xBB\xBFhola"));
-    QVERIFY(mdliteral::isUnicodeText(QByteArray("\xFF\xFEh\0o\0", 6)));  // UTF-16 con BOM
-    QVERIFY(!mdliteral::isUnicodeText("espa\xF1" "a"));
+    QVERIFY(mdliteral::decode("a\xE2\x80\xA9" "b", true).ok);
+    QVERIFY(!mdliteral::decode("espa\xF1" "a", true).ok);
+    QVERIFY(!mdliteral::decode(QByteArray("a\0b", 3), true).ok);
+    QVERIFY(!mdliteral::decode(QByteArray("\xFF\xFEh\0o\0", 6), true).ok);  // se convierte antes
 }
 
 QTEST_MAIN(TestLiteralText)

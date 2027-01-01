@@ -4,6 +4,7 @@
 #include "literaltext.h"
 
 #include <QStringDecoder>
+#include <QSysInfo>
 #include <QTextDocument>
 
 namespace mdliteral {
@@ -11,27 +12,15 @@ namespace mdliteral {
 namespace {
 const QByteArray kBom = QByteArrayLiteral("\xEF\xBB\xBF");
 
-// Caracteres que QTextDocument usa como separadores internos (los convertiría en
-// saltos de línea) y el NUL, que delata un archivo binario.
-bool isUnsafe(QChar c)
+// Caracteres que QTextDocument usa como separadores internos: los convertiría en saltos.
+bool isSeparator(QChar c)
 {
     const char16_t u = c.unicode();
-    return u == 0 || u == QChar::ParagraphSeparator || u == 0xFDD0 || u == 0xFDD1;
+    return u == QChar::ParagraphSeparator || u == 0xFDD0 || u == 0xFDD1;
 }
 }  // namespace
 
-bool isUnicodeText(const QByteArray &bytes)
-{
-    if (QStringConverter::encodingForData(bytes).value_or(QStringConverter::Utf8)
-        != QStringConverter::Utf8)
-        return true;
-    QStringDecoder decoder(QStringConverter::Utf8, QStringConverter::Flag::Stateless);
-    const QString text = decoder.decode(bytes);
-    Q_UNUSED(text)  // decode() es perezoso: el error no se sabe hasta convertirlo
-    return !decoder.hasError();
-}
-
-Decoded decode(const QByteArray &bytes)
+Decoded decode(const QByteArray &bytes, bool allowSeparators)
 {
     Decoded d;
     d.bom = bytes.startsWith(kBom);
@@ -51,7 +40,8 @@ Decoded decode(const QByteArray &bytes)
     d.text.reserve(raw.size());
     for (qsizetype i = 0; i < raw.size(); ++i) {
         const QChar c = raw.at(i);
-        if (isUnsafe(c)) {
+        // El NUL delata un archivo binario (o UTF-16 sin marca).
+        if (c.isNull() || (!allowSeparators && isSeparator(c))) {
             d.text.clear();
             return d;
         }
@@ -86,6 +76,11 @@ QByteArray encode(const QString &text, bool bom, Eol eol)
     else if (eol == Eol::Cr)
         out.replace('\n', '\r');
     return bom ? kBom + out : out;
+}
+
+Eol nativeEol()
+{
+    return QSysInfo::kernelType() == QLatin1String("winnt") ? Eol::CrLf : Eol::Lf;
 }
 
 QString textOf(const QTextDocument *doc)

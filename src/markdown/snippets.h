@@ -18,6 +18,8 @@ namespace mdsnippet {
 struct Snippet {
     QString name;   ///< rótulo que se ve en el menú
     QString body;   ///< cuerpo Markdown que se inserta
+
+    bool operator==(const Snippet &o) const { return name == o.name && body == o.body; }
 };
 
 /// Serializa la lista a una QStringList (una entrada por snippet) apta para

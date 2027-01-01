@@ -3,37 +3,17 @@
 
 #include "dictionaryinstaller.h"
 
+#include <QCoreApplication>
 #include <QDir>
 #include <QFile>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
-#include <QPointer>
+#include <QSaveFile>
 #include <QUrl>
 
 #include "spellchecker.h"
 #include "spellscan.h"
-
-namespace {
-
-// Nombre con el que se guarda el diccionario: el que espera pickDictionary
-// (es_ES, de_DE…), no el del fichero upstream (de_DE_frami, fr…).
-QString targetName(const QString &lang)
-{
-    QString key = lang;
-    key.replace(QLatin1Char('-'), QLatin1Char('_'));
-    static const QHash<QString, QString> kBase = {
-        {QStringLiteral("es"), QStringLiteral("es_ES")}, {QStringLiteral("en"), QStringLiteral("en_US")},
-        {QStringLiteral("de"), QStringLiteral("de_DE")}, {QStringLiteral("fr"), QStringLiteral("fr_FR")},
-        {QStringLiteral("it"), QStringLiteral("it_IT")}, {QStringLiteral("pt"), QStringLiteral("pt_BR")},
-        {QStringLiteral("pl"), QStringLiteral("pl_PL")}, {QStringLiteral("nl"), QStringLiteral("nl_NL")},
-        {QStringLiteral("ro"), QStringLiteral("ro_RO")},
-    };
-    const QString base = kBase.value(key.section(QLatin1Char('_'), 0, 0).toLower());
-    return key.contains(QLatin1Char('_')) ? key : base;
-}
-
-}  // namespace
 
 DictionaryInstaller::DictionaryInstaller(QObject *parent)
     : QObject(parent)
@@ -46,13 +26,35 @@ bool DictionaryInstaller::canInstall(const QString &lang)
     return !mdspell::dictionaryUrls(lang).first.isEmpty();
 }
 
+void DictionaryInstaller::fetch(const QString &url,
+                                const std::function<void(const QByteArray &)> &done)
+{
+    QNetworkRequest request{QUrl(url)};
+    // Sin límite, una conexión que se queda muda dejaba la descarga en curso para siempre.
+    request.setTransferTimeout(m_timeout);
+    QNetworkReply *const reply = m_net->get(request);
+    connect(reply, &QNetworkReply::finished, this, [this, reply, done] {
+        reply->deleteLater();
+        if (reply->error() == QNetworkReply::NoError) {
+            done(reply->readAll());
+            return;
+        }
+        m_busy = false;
+        // Nadie más la cancela, así que es que ha vencido el plazo.
+        emit finished(false, reply->error() == QNetworkReply::OperationCanceledError
+                                 ? QCoreApplication::translate(
+                                       "DiagramRenderer", "sin respuesta en %1 s")
+                                       .arg(m_timeout / 1000)
+                                 : reply->errorString());
+    });
+}
+
 void DictionaryInstaller::install(const QString &lang)
 {
     if (m_busy)
         return;
     const auto urls = mdspell::dictionaryUrls(lang);
-    const QString name = targetName(lang);
-    if (urls.first.isEmpty() || name.isEmpty()) {
+    if (urls.first.isEmpty()) {
         emit finished(false, tr("No hay descarga disponible para ese idioma."));
         return;
     }
@@ -60,40 +62,39 @@ void DictionaryInstaller::install(const QString &lang)
 
     // Se piden los dos y se guardan al final, juntos: un .dic sin su .aff no es
     // un diccionario y el motor lo ignoraría sin decir por qué.
-    auto *affReply = m_net->get(QNetworkRequest(QUrl(urls.first)));
-    connect(affReply, &QNetworkReply::finished, this, [this, affReply, urls, name] {
-        affReply->deleteLater();
-        if (affReply->error() != QNetworkReply::NoError) {
+    const QString name = mdspell::downloadName(lang);
+    fetch(urls.first, [this, urls, name](const QByteArray &aff) {
+        fetch(urls.second, [this, name, aff](const QByteArray &dic) {
             m_busy = false;
-            emit finished(false, affReply->errorString());
-            return;
-        }
-        const QByteArray aff = affReply->readAll();
-
-        auto *dicReply = m_net->get(QNetworkRequest(QUrl(urls.second)));
-        connect(dicReply, &QNetworkReply::finished, this, [this, dicReply, aff, name] {
-            dicReply->deleteLater();
-            m_busy = false;
-            if (dicReply->error() != QNetworkReply::NoError) {
-                emit finished(false, dicReply->errorString());
-                return;
-            }
-            const QString dir = SpellChecker::userDictionaryDir();
-            if (!QDir().mkpath(dir)) {
-                emit finished(false, tr("No se pudo crear la carpeta %1.").arg(dir));
-                return;
-            }
-            QFile affFile(dir + QLatin1Char('/') + name + QStringLiteral(".aff"));
-            QFile dicFile(dir + QLatin1Char('/') + name + QStringLiteral(".dic"));
-            if (!affFile.open(QIODevice::WriteOnly) || affFile.write(aff) < 0
-                || !dicFile.open(QIODevice::WriteOnly)
-                || dicFile.write(dicReply->readAll()) < 0) {
-                emit finished(false, tr("No se pudo escribir en %1.").arg(dir));
-                return;
-            }
-            affFile.close();
-            dicFile.close();
-            emit finished(true, QString());
+            QString error;
+            const bool saved = save(name, aff, dic, &error);
+            emit finished(saved, error);
         });
     });
+}
+
+bool DictionaryInstaller::save(const QString &name, const QByteArray &aff, const QByteArray &dic,
+                               QString *error)
+{
+    const QString dir = SpellChecker::userDictionaryDir();
+    if (!QDir().mkpath(dir)) {
+        *error = tr("No se pudo crear la carpeta %1.").arg(dir);
+        return false;
+    }
+    // Con el disco lleno, write() escribe lo que cabe y no da error: a su sitio solo pasa lo que
+    // se ha escrito entero.
+    const QString base = dir + QLatin1Char('/') + name;
+    QSaveFile affFile(base + QStringLiteral(".aff"));
+    QSaveFile dicFile(base + QStringLiteral(".dic"));
+    const auto write = [](QSaveFile &file, const QByteArray &bytes) {
+        return file.open(QIODevice::WriteOnly) && file.write(bytes) == bytes.size()
+               && file.flush();
+    };
+    if (write(affFile, aff) && write(dicFile, dic) && affFile.commit()) {
+        if (dicFile.commit())
+            return true;
+        QFile::remove(affFile.fileName());
+    }
+    *error = tr("No se pudo escribir en %1.").arg(dir);
+    return false;
 }

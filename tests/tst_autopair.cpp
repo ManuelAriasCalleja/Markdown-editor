@@ -15,6 +15,7 @@ private slots:
     void wrapsSelection();
     void doesNotAutoCloseBeforeWord();
     void backtickIsSymmetric();
+    void fenceHasThreeBackticks();
     void ignoresNonPairChar();
     void closerWithoutTwinInsertsNormally();
 };
@@ -74,6 +75,16 @@ void TestAutoPair::backtickIsSymmetric()
     QVERIFY(run(cur, QLatin1Char('`')));
     QCOMPARE(doc.toPlainText(), QStringLiteral("``"));
     QCOMPARE(cur.position(), 2);
+}
+
+void TestAutoPair::fenceHasThreeBackticks()
+{
+    QTextDocument doc;
+    QTextCursor cur(&doc);
+    for (int i = 0; i < 3; ++i)
+        if (!run(cur, QLatin1Char('`')))
+            cur.insertText(QStringLiteral("`"));
+    QCOMPARE(doc.toPlainText(), QStringLiteral("```"));
 }
 
 void TestAutoPair::ignoresNonPairChar()

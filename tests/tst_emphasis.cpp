@@ -35,6 +35,8 @@ private slots:
     void trailingSpaceStaysOutsideTheMarks();
     void crossedRunsNest();
     void gluedMarksNeverReachTheText();
+    void tagsStayWhole_data();
+    void tagsStayWhole();
     void codeKeepsItsEmphasis();
     void nullSafe();
 };
@@ -222,6 +224,48 @@ void TestEmphasis::gluedMarksNeverReachTheText()
     mdrender::renderPasses(&again);
     QCOMPARE(again.firstBlock().text(), doc.firstBlock().text());
     QCOMPARE(mdtable::documentMarkdown(&again), once);
+}
+
+// Si la marca no puede ir detrás de una etiqueta, tampoco queda entre las dos de su elemento: un ancla
+// partida deja de serlo.
+void TestEmphasis::tagsStayWhole_data()
+{
+    QTest::addColumn<QString>("md");
+    QTest::addColumn<int>("start");
+    QTest::addColumn<int>("end");
+    QTest::addColumn<QString>("out");
+    QTest::newRow("ancla al final") << "hola <a id=\"x\"></a>adios" << 0 << 6 << "**hola** <a id=\"x\"></a>adios";
+    QTest::newRow("solo el ancla") << "<a id=\"x\"></a>hola" << 0 << 1 << "<a id=\"x\"></a>hola";
+    QTest::newRow("ancla con un espacio detrás")
+        << "hola <a id=\"x\"></a> adios" << 0 << 6 << "**hola <a id=\"x\"></a>** adios";
+    QTest::newRow("etiqueta al final") << "hola <b>adios</b>que" << 0 << 17 << "**hola** <b>**adios**</b>que";
+    QTest::newRow("etiqueta al principio") << "que<b>adios</b> hola" << 3 << 20 << "que<b>**adios**</b> **hola**";
+    QTest::newRow("dos etiquetas") << "<b><i>k</i></b>que" << 0 << 15 << "<b>**<i>k</i>**</b>que";
+    // Lo que elige quien escribe no se toca.
+    QTest::newRow("media etiqueta") << "hola <b>adios</b>" << 0 << 13 << "**hola <b>adios**</b>";
+}
+
+void TestEmphasis::tagsStayWhole()
+{
+    QFETCH(QString, md);
+    QFETCH(int, start);
+    QFETCH(int, end);
+    QFETCH(QString, out);
+    QTextDocument doc;
+    doc.setMarkdown(mdrender::protect(md), mdrender::kMarkdownFeatures);
+    mdrender::renderPasses(&doc);
+    QTextCursor c(&doc);
+    c.setPosition(start);
+    c.setPosition(end, QTextCursor::KeepAnchor);
+    QTextCharFormat bold;
+    bold.setFontWeight(QFont::Bold);
+    c.mergeCharFormat(bold);
+    QCOMPARE(mdtable::documentMarkdown(&doc).trimmed(), out);
+    QTextDocument again;
+    again.setMarkdown(mdrender::protect(out), mdrender::kMarkdownFeatures);
+    mdrender::renderPasses(&again);
+    QCOMPARE(mdtable::documentMarkdown(&again).trimmed(), out);
+    QCOMPARE(again.toPlainText(), doc.toPlainText());
 }
 
 // Qt no le pone al código el énfasis en el que está, y al guardar se perdía.

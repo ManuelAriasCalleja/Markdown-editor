@@ -72,8 +72,8 @@ imagem sob o bloco. Se faltar, verá o comando para a instalar.
 
 ## Correção ortográfica
 
-Ative-a em Exibir → Correção ortográfica (requer Hunspell). O idioma escolhe-se pelo
-do documento ou à mão em Exibir → Idioma de correção. Clique direito sobre uma
+Ative-a em Exibir → Verificação ortográfica (requer Hunspell). O idioma escolhe-se pelo
+do documento ou à mão em Exibir → Idioma da verificação. Clique direito sobre uma
 palavra sublinhada oferece sugestões e adicioná-la ao dicionário pessoal.
 
 ## Modos de vista

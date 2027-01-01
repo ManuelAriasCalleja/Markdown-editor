@@ -10,6 +10,10 @@
 #include <QKeySequence>
 #include <QMenu>
 #include <QMenuBar>
+#include <QRegularExpression>
+#include <QSet>
+
+#include "texttransform.h"
 
 namespace mdcommands {
 namespace {
@@ -55,7 +59,85 @@ void collectFrom(const QMenu *menu, const QString &prefix, QList<Command> &out)
     }
 }
 
+// Dónde está el `&` que marca la letra de acceso, o -1. «&&» es un «&» de verdad.
+qsizetype mnemonicAt(const QString &s)
+{
+    for (qsizetype i = 0; i + 1 < s.size(); ++i) {
+        if (s.at(i) != QLatin1Char('&'))
+            continue;
+        if (s.at(i + 1) != QLatin1Char('&'))
+            return i;
+        ++i;
+    }
+    return -1;
+}
+
+// Solo las que tiene cualquier teclado.
+bool isUsableKey(QChar c)
+{
+    return c.unicode() < 128 && c.isLetterOrNumber();
+}
+
+// `text` con otra letra de acceso que no esté en `used`, que se apunta ahí.
+QString withAnotherMnemonic(const QString &text, QSet<QChar> &used)
+{
+    static const QRegularExpression appended(QStringLiteral("\\(&[A-Za-z0-9]\\)"));
+    if (const QRegularExpressionMatch m = appended.match(text); m.hasMatch()) {
+        for (char c = 'A'; c <= 'Z'; ++c) {
+            if (used.contains(QChar(QLatin1Char(c)).toLower()))
+                continue;
+            used << QChar(QLatin1Char(c)).toLower();
+            return QString(text).replace(m.capturedStart() + 2, 1, QLatin1Char(c));
+        }
+        return QString(text).remove(m.capturedStart(), m.capturedLength());
+    }
+    QString plain = text;
+    plain.remove(mnemonicAt(text), 1);
+    for (const bool wordStart : {true, false}) {
+        for (qsizetype i = 0; i < plain.size(); ++i) {
+            const QChar c = plain.at(i);
+            if (!isUsableKey(c) || used.contains(c.toLower())
+                || (wordStart && i > 0 && plain.at(i - 1).isLetterOrNumber()))
+                continue;
+            used << c.toLower();
+            return plain.insert(i, QLatin1Char('&'));
+        }
+    }
+    return plain;
+}
+
 }  // namespace
+
+QStringList uniqueMnemonics(const QStringList &texts)
+{
+    QStringList out = texts;
+    QSet<QChar> used;
+    QList<qsizetype> repeated;
+    for (qsizetype i = 0; i < out.size(); ++i) {
+        const qsizetype at = mnemonicAt(out.at(i));
+        if (at < 0)
+            continue;
+        const QChar key = out.at(i).at(at + 1).toLower();
+        if (used.contains(key))
+            repeated << i;
+        else
+            used << key;
+    }
+    for (const qsizetype i : std::as_const(repeated))
+        out[i] = withAnotherMnemonic(out.at(i), used);
+    return out;
+}
+
+void makeMnemonicsUnique(const QList<QAction *> &actions)
+{
+    QStringList texts;
+    for (const QAction *action : actions)
+        texts << action->text();
+    const QStringList unique = uniqueMnemonics(texts);
+    for (qsizetype i = 0; i < actions.size(); ++i)
+        if (unique.at(i) != texts.at(i))
+            actions.at(i)->setText(unique.at(i));
+}
 
 QList<Command> collectCommands(const QMenuBar *menuBar)
 {
@@ -72,8 +154,10 @@ QList<Command> collectCommands(const QMenuBar *menuBar)
     return out;
 }
 
-bool fuzzyMatch(const QString &text, const QString &query, int *score)
+bool fuzzyMatch(const QString &label, const QString &typed, int *score)
 {
+    const QString text = mdtext::folded(label);
+    const QString query = mdtext::folded(typed);
     if (query.isEmpty()) {
         if (score)
             *score = 0;
@@ -83,7 +167,7 @@ bool fuzzyMatch(const QString &text, const QString &query, int *score)
     int qi = 0;
     int consecutive = 0;
     for (int ti = 0; ti < text.size() && qi < query.size(); ++ti) {
-        if (text.at(ti).toLower() == query.at(qi).toLower()) {
+        if (text.at(ti) == query.at(qi)) {
             int bonus = 1;
             if (ti == 0)
                 bonus += 5;  // coincidencia al inicio absoluto (prefijo): la más fuerte

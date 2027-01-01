@@ -28,8 +28,10 @@ LegacyEncodingDialog::LegacyEncodingDialog(const QString &path, const QByteArray
     why->setWordWrap(true);
 
     m_choice = new QComboBox;
-    for (const mdlegacy::Encoding &e : candidates)
-        m_choice->addItem(QCoreApplication::translate("MainWindow", e.label), e.name);
+    for (const mdlegacy::Encoding &e : candidates) {
+        QString label = QCoreApplication::translate("MainWindow", e.label);
+        m_choice->addItem(label.replace(QLatin1String("%1"), e.name), e.name);
+    }
     auto *choiceLabel = new QLabel(tr("Codificación &original:"));
     choiceLabel->setBuddy(m_choice);
 

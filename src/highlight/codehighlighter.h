@@ -56,16 +56,19 @@ private:
 
     // Reglas compiladas (cacheadas) para un lenguaje, según su LangSpec.
     const QList<Rule> &rulesFor(const QString &language, const LangSpec &spec);
-    void highlightMultilineComments(const QString &text);
+    // Como setFormat, pero sin perder el color o el fondo que ya hubiera.
+    void addFormat(int start, int length, const QTextCharFormat &extra);
     // Aplica el color matemático a las posiciones del bloque ocupadas por
     // fragmentos con IsMathProperty.
     void highlightMathFragments();
     void highlightLinks();
+    // El título de un aviso (`[!NOTE]`), con un tono que se lea sobre la página del tema.
+    void highlightAdmonition(const QString &text);
     // Subraya las palabras mal escritas del bloque (solo en prosa), saltando
     // fragmentos de código en línea, fórmulas y enlaces.
     void highlightSpelling();
     // Pinta el fondo de resaltado sobre las marcas `==texto==` del bloque (solo en
-    // prosa), saltando código en línea, fórmulas y enlaces.
+    // prosa: los `==` de código en línea, fórmulas y enlaces no cuentan).
     void highlightMarks();
 
     QColor m_keywordColor;
@@ -74,6 +77,7 @@ private:
     QColor m_numberColor;
     QColor m_mathColor;
     QColor m_linkColor;  // inválido = el que traiga el documento
+    QColor m_pageColor;  // inválido = el título de los avisos, como venga
     QColor m_markColor;  // fondo del resaltado `==texto==` (inválido = desactivado)
 
     SpellChecker *m_spell = nullptr;

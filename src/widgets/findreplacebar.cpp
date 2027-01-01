@@ -17,8 +17,10 @@
 #include <QTextEdit>
 #include <QTimer>
 
+#include "diagramdoc.h"
 #include "find.h"
 #include "mathblocks.h"
+#include "sentinels.h"
 
 #include <algorithm>
 
@@ -34,6 +36,22 @@ bool overlapsMath(const QList<QPair<int, int>> &groups, int start, int length)
         if (start < g.second && g.first < end)
             return true;
     return false;
+}
+
+// ¿Lleva el reemplazo (por un `$1`) una imagen o una fórmula? Como texto sería solo el
+// carácter que la representa, y se perdería.
+bool movesObject(const QString &replacement)
+{
+    return replacement.contains(QChar(QChar::ObjectReplacementCharacter));
+}
+
+// ¿Pasa de una línea o de una celda el texto de una selección?
+bool hasBreaks(const QString &selected)
+{
+    return std::any_of(selected.cbegin(), selected.cend(), [](QChar c) {
+        return c == QChar::ParagraphSeparator || c == QChar::LineSeparator
+               || mdsentinel::isFrameMark(c);
+    });
 }
 
 }  // namespace
@@ -145,8 +163,7 @@ void FindReplaceBar::showFind()
     // lo que se acaba de encontrar: el término (una expresión regular) es otra cosa.
     const QTextCursor cursor = m_editor->textCursor();
     const QString sel = cursor.selectedText();
-    if (!sel.isEmpty() && !sel.contains(QChar(QChar::ParagraphSeparator))
-        && !selectionMatches(cursor))
+    if (!sel.isEmpty() && !hasBreaks(sel) && selectedMatch(cursor) < 0)
         m_findEdit->setText(sel);
     m_findEdit->setFocus();
     m_findEdit->selectAll();
@@ -195,9 +212,36 @@ QList<mdfind::Match> FindReplaceBar::currentMatches() const
 {
     if (!m_editor || m_findEdit->text().isEmpty())
         return {};
-    return mdfind::findAll(m_editor->toPlainText(), m_findEdit->text(),
+    QList<mdfind::Match> matches = allMatches();
+    matches.removeIf([this](const mdfind::Match &m) { return isInPreview(m); });
+    return matches;
+}
+
+QList<mdfind::Match> FindReplaceBar::allMatches() const
+{
+    return mdfind::findAll(m_editor->document()->toRawText(), m_findEdit->text(),
                            m_regexCheck->isChecked(), m_caseCheck->isChecked(),
                            m_wholeWordCheck->isChecked());
+}
+
+bool FindReplaceBar::isInPreview(const mdfind::Match &match) const
+{
+    return mddiagram::touchesPreview(m_editor->document(), match.start, match.start + match.length);
+}
+
+QStringList FindReplaceBar::currentReplacements() const
+{
+    const QStringList all =
+        mdfind::replacements(m_editor->document()->toRawText(), m_findEdit->text(),
+                             m_regexCheck->isChecked(), m_caseCheck->isChecked(),
+                             m_wholeWordCheck->isChecked(), m_replaceEdit->text());
+    // Uno por cada coincidencia de `currentMatches`, que se salta las de los diagramas.
+    const QList<mdfind::Match> matches = allMatches();
+    QStringList out;
+    for (qsizetype i = 0; i < matches.size(); ++i)
+        if (!isInPreview(matches.at(i)))
+            out.append(all.at(i));
+    return out;
 }
 
 void FindReplaceBar::updateMatches()
@@ -330,14 +374,15 @@ void FindReplaceBar::findPrev()
     doFind(true);
 }
 
-bool FindReplaceBar::selectionMatches(const QTextCursor &c) const
+qsizetype FindReplaceBar::selectedMatch(const QTextCursor &c) const
 {
     if (!c.hasSelection())
-        return false;
+        return -1;
     const QList<mdfind::Match> matches = currentMatches();
-    return std::any_of(matches.cbegin(), matches.cend(), [&c](const mdfind::Match &m) {
+    const auto it = std::find_if(matches.cbegin(), matches.cend(), [&c](const mdfind::Match &m) {
         return m.start == c.selectionStart() && m.start + m.length == c.selectionEnd();
     });
+    return it != matches.cend() ? it - matches.cbegin() : -1;
 }
 
 void FindReplaceBar::replaceOne()
@@ -345,10 +390,14 @@ void FindReplaceBar::replaceOne()
     QTextCursor c = m_editor->textCursor();
     // Si la selección actual ya es la coincidencia, la reemplazamos, salvo que
     // caiga dentro de una fórmula (grupo atómico): en ese caso no se toca.
-    if (selectionMatches(c)
+    const qsizetype match = selectedMatch(c);
+    if (match >= 0
         && !overlapsMath(mdmath::mathGroupBounds(m_editor->document()),
-                         c.selectionStart(), c.selectionEnd() - c.selectionStart()))
-        c.insertText(m_replaceEdit->text());
+                         c.selectionStart(), c.selectionEnd() - c.selectionStart())) {
+        const QString replacement = currentReplacements().at(match);
+        if (!movesObject(replacement))
+            c.insertText(replacement);
+    }
     findNext();
 }
 
@@ -370,10 +419,9 @@ void FindReplaceBar::replaceAll()
         return;
     }
 
-    // Cada marca es un cursor que Qt recoloca en cada sustitución: con miles, minutos.
-    clearHighlight();
+    const QStringList replacements = currentReplacements();
+    clearHighlight();  // que nadie recoloque las marcas en cada sustitución
     QTextDocument *doc = m_editor->document();
-    const QString replacement = m_replaceEdit->text();
     // Aciertos que caen dentro de una fórmula: se omiten (reemplazarlos corrompería
     // el TeX o partiría el grupo). Se calcula una vez sobre el documento actual.
     const QList<QPair<int, int>> mathGroups = mdmath::mathGroupBounds(doc);
@@ -383,12 +431,13 @@ void FindReplaceBar::replaceAll()
     // anteriores (que están antes en el documento).
     int replaced = 0;
     for (int i = matches.size() - 1; i >= 0; --i) {
-        if (overlapsMath(mathGroups, matches.at(i).start, matches.at(i).length))
+        if (overlapsMath(mathGroups, matches.at(i).start, matches.at(i).length)
+            || movesObject(replacements.at(i)))
             continue;
         QTextCursor c(doc);
         c.setPosition(matches.at(i).start);
         c.setPosition(matches.at(i).start + matches.at(i).length, QTextCursor::KeepAnchor);
-        c.insertText(replacement);
+        c.insertText(replacements.at(i));
         ++replaced;
     }
     group.endEditBlock();

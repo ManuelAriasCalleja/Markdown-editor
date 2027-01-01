@@ -27,6 +27,7 @@ private slots:
 
     void newLine_data();
     void newLine();
+    void newLineInABlockItem();
     void indentUnit_data();
     void indentUnit();
     void indentAndUnindent_data();
@@ -40,6 +41,7 @@ private slots:
     void pairs();
     void brackets_data();
     void brackets();
+    void emptyScriptInXhtml();
     void oneUndoStep();
     void keysInTheWindow();
     void proseIsLeftAlone();
@@ -107,6 +109,8 @@ void TestPlainText::newLine_data()
     row("corchete con espacios", Syntax::Json, "[| ]", "[\n  |\n]");
     row("en cadena", Syntax::Json, "\"a {|", "\"a {\n|");
     row("css", Syntax::Css, "a {|}", "a {\n  |\n}");
+    row("css: por id", Syntax::Css, "#menu {|}", "#menu {\n  |\n}");
+    row("comentario de ini", Syntax::Ini, "# a [|", "# a [\n|");
     row("sección de ini", Syntax::Ini, "[uno]|", "[uno]\n|");
     row("lista de toml", Syntax::Ini, "a = [|", "a = [\n  |");
     row("parte la línea", Syntax::Json, "  1,|2", "  1,\n  |2");
@@ -121,6 +125,9 @@ void TestPlainText::newLine_data()
     row("yaml: lista de claves", Syntax::Yaml, "- a: 1|", "- a: 1\n  |");
     row("yaml: elemento que abre", Syntax::Yaml, "- a:|", "- a:\n    |");
     row("yaml: elemento vacío", Syntax::Yaml, "- uno\n- |", "- uno\n|");
+    row("yaml: elemento de texto plegado", Syntax::Yaml, "- >-|", "- >-\n    |");
+    row("yaml: acaba en >", Syntax::Yaml, "- echo a >|", "- echo a >\n- |");
+    row("yaml: clave con #", Syntax::Yaml, "- c#: 1|", "- c#: 1\n  |");
     row("yaml: url", Syntax::Yaml, "- http://x|", "- http://x\n- |");
     row("yaml: separador", Syntax::Yaml, "---|", "---\n|");
     row("yaml: llave", Syntax::Yaml, "a: {|}", "a: {\n  |\n}");
@@ -133,6 +140,16 @@ void TestPlainText::newLine()
     Doc d(before);
     mdcode::newLine(d.cursor, syntax, QStringLiteral("  "));
     QTEST(d.marked(), "after");
+}
+
+// Aparte: el «|» de YAML es también la marca del cursor.
+void TestPlainText::newLineInABlockItem()
+{
+    QTextDocument text(QStringLiteral("a:\n  - |"));
+    QTextCursor cursor(&text);
+    cursor.movePosition(QTextCursor::End);
+    mdcode::newLine(cursor, Syntax::Yaml, QStringLiteral("  "));
+    QCOMPARE(text.toPlainText(), QStringLiteral("a:\n  - |\n      "));
 }
 
 void TestPlainText::indentUnit_data()
@@ -320,6 +337,21 @@ void TestPlainText::brackets()
         QCOMPARE(pair->first, from);
         QCOMPARE(pair->second, to);
     }
+}
+
+// En XHTML un `<script/>` está vacío; en HTML, la barra no cuenta.
+void TestPlainText::emptyScriptInXhtml()
+{
+    const auto colouredAfter = [](const QString &file) {
+        const Syntax syntax = mdformat::forPath(file).syntax;
+        QList<mdsyntax::Token> tokens;
+        const int state = SourceHighlighter::scan(syntax, QStringLiteral("<script src=\"x\"/>"), -1, &tokens);
+        tokens.clear();
+        SourceHighlighter::scan(syntax, QStringLiteral("<b>t</b>"), state, &tokens);
+        return !tokens.isEmpty();
+    };
+    QVERIFY(colouredAfter(QStringLiteral("a.xhtml")));
+    QVERIFY(!colouredAfter(QStringLiteral("a.html")));
 }
 
 void TestPlainText::oneUndoStep()

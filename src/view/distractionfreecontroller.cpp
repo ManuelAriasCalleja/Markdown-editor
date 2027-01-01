@@ -3,6 +3,7 @@
 
 #include "distractionfreecontroller.h"
 
+#include <QApplication>
 #include <QKeySequence>
 #include <QMainWindow>
 #include <QMenuBar>
@@ -41,6 +42,9 @@ DistractionFreeController::DistractionFreeController(
     m_escShortcut = new QShortcut(QKeySequence(Qt::Key_Escape), window);
     m_escShortcut->setEnabled(false);
     connect(m_escShortcut, &QShortcut::activated, this, [this] { setActive(false); });
+    // En la barra de búsqueda, Esc la cierra a ella. Con los dos atajos activos a la vez Qt no
+    // sabe cuál elegir, y no hace nada.
+    connect(qApp, &QApplication::focusChanged, this, [this] { updateEscape(); });
 }
 
 QByteArray DistractionFreeController::sessionGeometry() const
@@ -51,6 +55,12 @@ QByteArray DistractionFreeController::sessionGeometry() const
 QByteArray DistractionFreeController::sessionState() const
 {
     return m_active ? m_preState : m_window->saveState();
+}
+
+void DistractionFreeController::updateEscape()
+{
+    const QWidget *focus = QApplication::focusWidget();
+    m_escShortcut->setEnabled(m_active && !(focus && m_findBar->isAncestorOf(focus)));
 }
 
 void DistractionFreeController::setActive(bool on)
@@ -69,6 +79,7 @@ void DistractionFreeController::setActive(bool on)
         // completa con las barras ocultas).
         m_wasMaximized = m_window->isMaximized();
         m_findBarWasVisible = m_findBar->isVisible();
+        m_formatBarWasVisible = !m_formatToolBar->isHidden();
         // Ancho a restaurar al salir. Si el esquema está oculto (o flotante) al
         // entrar, su width() no es un ancho de dock acoplado válido — y si fuera
         // 0, la restauración se saltaría (guard `> 0` en updateLayout) y el dock
@@ -102,16 +113,16 @@ void DistractionFreeController::setActive(bool on)
         m_editor->setReadingColumnWidth(column);
         m_split->sourceEditor()->setReadingColumnWidth(column);
 
-        m_escShortcut->setEnabled(true);
+        updateEscape();
         m_window->showFullScreen();
     } else {
-        m_escShortcut->setEnabled(false);
+        updateEscape();
 
         m_editor->setReadingColumnWidth(0);
         m_split->sourceEditor()->setReadingColumnWidth(0);
 
         m_window->menuBar()->show();
-        m_formatToolBar->show();
+        m_formatToolBar->setVisible(m_formatBarWasVisible);
         m_window->statusBar()->show();
         if (m_tabBar)
             m_tabBar->show();

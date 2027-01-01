@@ -15,6 +15,10 @@ private slots:
     void languageAndDeclarationDecide();
     void sampleShowsTheDoubtfulLines();
     void validUtf8IsNotConverted();
+    void declaredEncodingOutsideTheList_data();
+    void declaredEncodingOutsideTheList();
+    void sourceCharset_data();
+    void sourceCharset();
     void latin9KeepsTheEuro();
     void charsetAfterALongHead();
     void htmlCharset_data();
@@ -85,6 +89,9 @@ void TestLegacyText::sampleShowsTheDoubtfulLines()
     const QString longLine = QString(500, QLatin1Char('x')) + QStringLiteral("ñ");
     QVERIFY(mdlegacy::sample(longLine).contains(QStringLiteral("ñ")));
     QVERIFY(mdlegacy::sample(longLine).size() <= 100);
+    // Un UTF-16 puede no tener ninguna: una muestra vacía parecería un archivo ilegible.
+    QCOMPARE(mdlegacy::sample(QStringLiteral("Name\tValue\r\n\r\nfoo\n")),
+             QStringLiteral("Name\tValue\nfoo"));
 }
 
 void TestLegacyText::validUtf8IsNotConverted()
@@ -129,7 +136,59 @@ void TestLegacyText::htmlCharset_data()
         << "windows-1252" << "<META http-equiv=Content-Type content='text/html; charset=utf-8'>";
     QTest::newRow("xml") << "<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?><html>"
                          << "ISO-8859-1" << "<?xml version=\"1.0\" encoding=\"utf-8\"?><html>";
-    QTest::newRow("sin declarar") << "<p>charset=latin1</p>" << "" << "<p>charset=latin1</p>";
+    // Sin declaración, el navegador supondría una codificación antigua.
+    QTest::newRow("sin declarar") << "<p>charset=latin1</p>" << ""
+                                  << "<meta charset=\"utf-8\"><p>charset=latin1</p>";
+    QTest::newRow("sin declarar, con cabecera")
+        << "<!DOCTYPE html>\r\n<html lang=\"es\">\r\n<head>\r\n<title>a</title></head>" << ""
+        << "<!DOCTYPE html>\r\n<html lang=\"es\">\r\n<head><meta charset=\"utf-8\">\r\n"
+           "<title>a</title></head>";
+    QTest::newRow("sin declarar ni cabecera") << "<!DOCTYPE html>\n<p>a" << ""
+                                              << "<!DOCTYPE html><meta charset=\"utf-8\">\n<p>a";
+    QTest::newRow("xhtml sin declarar")
+        << "<html xmlns=\"http://www.w3.org/1999/xhtml\"><head></head></html>" << ""
+        << "<html xmlns=\"http://www.w3.org/1999/xhtml\"><head><meta charset=\"utf-8\"/></head></html>";
+    QTest::newRow("cierre de cabecera en un comentario")
+        << "<head><!-- antes de <body> --><meta charset=latin1>" << "latin1"
+        << "<head><!-- antes de <body> --><meta charset=utf-8>";
+    QTest::newRow("cierre de cabecera en un script")
+        << "<head><script>var s='</head>';</script><meta charset=latin1>" << "latin1"
+        << "<head><script>var s='</head>';</script><meta charset=utf-8>";
+    const QString closed = QStringLiteral(
+        "<html xmlns=\"http://www.w3.org/1999/xhtml\"><head><title/><style/><script src=\"a.js\"/>"
+        "<meta charset=\"%1\"/><script>var s='<meta charset=\"big5\">';</script></head></html>");
+    QTest::newRow("xhtml con un script autocerrado")
+        << closed.arg(QStringLiteral("windows-1251")) << "windows-1251"
+        << closed.arg(QStringLiteral("utf-8"));
+    QTest::newRow("html con un script autocerrado")
+        << "<head><script src=\"a.js\"/><meta charset=latin1></head>" << "latin1"
+        << "<head><script src=\"a.js\"/><meta charset=utf-8></head>";
+    QTest::newRow("html con un script que solo parece autocerrado")
+        << "<head><script src=\"a.js\"/><meta charset=big5></script><meta charset=latin1></head>"
+        << "latin1"
+        << "<head><script src=\"a.js\"/><meta charset=big5></script><meta charset=utf-8></head>";
+    // Fuera de la raíz, un XML deja de serlo; y sin declaración ya es UTF-8.
+    for (const char *fragment :
+         {"<?xml version=\"1.0\"?>\n<div xmlns=\"http://www.w3.org/1999/xhtml\"><p>a</p></div>",
+          "<?xml version=\"1.0\"?>\n<div><p>a</p></div>",
+          "<div xmlns=\"http://www.w3.org/1999/xhtml\"><p>a</p></div>"})
+        QTest::newRow(fragment) << fragment << "" << fragment;
+    QTest::newRow("xml con cabecera")
+        << "<?xml version=\"1.0\"?><html><head></head></html>" << ""
+        << "<?xml version=\"1.0\"?><html><head><meta charset=\"utf-8\"/></head></html>";
+    // Lo que solo habla de codificaciones no es la declaración.
+    const QString talk = QStringLiteral(
+        "<head><title><meta charset=latin1></title><!-- <meta charset=\"latin1\"> -->"
+        "<meta name=\"description\" content=\"usa > charset=iso-8859-1\">"
+        "<script>var p='<meta charset=\"windows-1252\">';</script>"
+        "<style>/* <meta charset=latin1> */</style><meta charset=\"%1\">");
+    QTest::newRow("texto del usuario") << talk.arg(QStringLiteral("utf-8")) << "utf-8"
+                                       << talk.arg(QStringLiteral("utf-8"));
+    QTest::newRow("texto del usuario y declaración antigua")
+        << talk.arg(QStringLiteral("cp1252")) << "cp1252" << talk.arg(QStringLiteral("utf-8"));
+    QTest::newRow("content antes que http-equiv")
+        << "<meta content=\"text/html;charset=big5\" http-equiv=\"content-type\">" << "big5"
+        << "<meta content=\"text/html;charset=utf-8\" http-equiv=\"content-type\">";
 }
 
 void TestLegacyText::htmlCharset()
@@ -139,6 +198,71 @@ void TestLegacyText::htmlCharset()
     QFETCH(QString, converted);
     QCOMPARE(mdlegacy::declaredCharset(html.toLatin1()), charset);
     QCOMPARE(mdlegacy::withUtf8Charset(html), converted);
+    // Lo mismo, con la extensión como único indicio de que es XML.
+    const QString bare = QStringLiteral("<div><p>a</p></div>");
+    QCOMPARE(mdlegacy::withUtf8Charset(bare, mdformat::Charset::Html, true), bare);
+}
+
+void TestLegacyText::declaredEncodingOutsideTheList_data()
+{
+    QTest::addColumn<QString>("declared");
+    QTest::addColumn<QString>("name");
+    QTest::addColumn<QString>("text");
+    QTest::newRow("griego") << "windows-1253" << "windows-1253" << "Καλημέρα κόσμε";
+    QTest::newRow("turco") << "windows-1254" << "windows-1254" << "ağaç şişe";
+    QTest::newRow("ruso") << "koi8-r" << "koi8-r" << "Привет, мир";
+    QTest::newRow("japonés") << "euc-jp" << "euc-jp" << "日本語のページ";
+    QTest::newRow("otro nombre de una de la lista") << "x-sjis" << "Shift_JIS" << "日本語のページ";
+}
+
+void TestLegacyText::declaredEncodingOutsideTheList()
+{
+    QFETCH(QString, declared);
+    QFETCH(QString, name);
+    QFETCH(QString, text);
+    QStringEncoder encoder(name.toLatin1().constData());
+    if (!encoder.isValid())
+        QSKIP("Qt sin ICU");
+    const QByteArray bytes = encoder.encode(text);
+    const auto found = mdlegacy::candidates(bytes, QStringLiteral("es"), declared);
+    QCOMPARE(found.first().name, name);
+    QCOMPARE(mdlegacy::decode(bytes, found.first().name), text);
+    // Una declaración que no puede ser cierta no se propone.
+    for (const char *wrong : {"utf-16", "IBM037", "utf-8", "inventada"})
+        QCOMPARE(mdlegacy::candidates("espa\xF1" "a!", QStringLiteral("es"),
+                                      QString::fromLatin1(wrong)).first().name,
+                 QStringLiteral("windows-1252"));
+}
+
+void TestLegacyText::sourceCharset_data()
+{
+    QTest::addColumn<QString>("text");
+    QTest::addColumn<QString>("charset");
+    QTest::addColumn<QString>("converted");
+    QTest::newRow("latex") << "\\documentclass{article}\n\\usepackage[latin1]{inputenc}\n" << "latin1"
+                           << "\\documentclass{article}\n\\usepackage[utf8]{inputenc}\n";
+    QTest::newRow("latex, comentado") << "a\nb\n% \\usepackage[latin1]{inputenc}\n" << ""
+                                      << "a\nb\n% \\usepackage[latin1]{inputenc}\n";
+    QTest::newRow("latex, ya en utf-8") << "\\usepackage[utf8x]{inputenc}\n" << "utf8x"
+                                        << "\\usepackage[utf8x]{inputenc}\n";
+    QTest::newRow("python") << "#!/usr/bin/python\n# -*- coding: latin-1 -*-\nx = 1\n" << "latin-1"
+                            << "#!/usr/bin/python\n# -*- coding: utf-8 -*-\nx = 1\n";
+    QTest::newRow("vim") << "# vim: set fileencoding=iso-8859-15 :\n" << "iso-8859-15"
+                         << "# vim: set fileencoding=utf-8 :\n";
+    QTest::newRow("emacs") << ";; -*- coding: latin-1-unix -*-\n" << "latin-1"
+                           << ";; -*- coding: utf-8-unix -*-\n";
+    QTest::newRow("de otra cosa") << "# About coding: rules\n" << "" << "# About coding: rules\n";
+    QTest::newRow("en la tercera línea") << "a\nb\n# coding: latin-1\n" << ""
+                                         << "a\nb\n# coding: latin-1\n";
+}
+
+void TestLegacyText::sourceCharset()
+{
+    QFETCH(QString, text);
+    QFETCH(QString, charset);
+    QFETCH(QString, converted);
+    QCOMPARE(mdlegacy::declaredCharset(text.toLatin1(), mdformat::Charset::Source), charset);
+    QCOMPARE(mdlegacy::withUtf8Charset(text, mdformat::Charset::Source), converted);
 }
 
 void TestLegacyText::alphabets()

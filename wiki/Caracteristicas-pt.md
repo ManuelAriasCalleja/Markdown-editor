@@ -58,9 +58,9 @@ dependências externas:
 
 ## Corretor ortográfico (opcional)
 
-Sublinha as palavras mal escritas consoante o idioma do documento (Exibir → Correção
+Sublinha as palavras mal escritas consoante o idioma do documento (Exibir → Verificação
 ortográfica). O idioma escolhe-se sozinho (front matter, ajuste ou sistema) ou à mão
-(Exibir → Idioma de correção). Clique direito oferece sugestões e adicionar ao
+(Exibir → Idioma da verificação). Clique direito oferece sugestões e adicionar ao
 dicionário pessoal. Requer Hunspell; sem ele, o resto funciona na mesma.
 
 ## Diagramas (opcional)

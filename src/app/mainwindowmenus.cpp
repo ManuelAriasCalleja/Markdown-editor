@@ -25,8 +25,11 @@
 #include "formulacontroller.h"
 #include "insertcontroller.h"
 #include "tablecontroller.h"
+#include "commands.h"
 #include "findreplacebar.h"
 #include "focuseditor.h"
+#include "selectiontext.h"
+#include "settingsmerge.h"
 #include "texttransform.h"
 #include "richpaste.h"
 #include "csvtable.h"
@@ -58,6 +61,7 @@
 #include <QToolButton>
 #include <QMenu>
 #include <QMimeData>
+#include <QShortcut>
 #include <QTextDocumentFragment>
 #include <QStringList>
 #include <QTextCharFormat>
@@ -81,6 +85,17 @@ void setShortcutTooltip(QAction *action)
 {
     action->setToolTip(withShortcut(action->text(), action->shortcut()));
 }
+
+// Los atajos del escritorio para `key` y, detrás, los que promete el manual: según el escritorio,
+// Qt no da ninguno para algunas órdenes, o da otro.
+QList<QKeySequence> shortcutsFor(QKeySequence::StandardKey key, const QList<QKeySequence> &documented)
+{
+    QList<QKeySequence> all = QKeySequence::keyBindings(key);
+    for (const QKeySequence &sequence : documented)
+        if (!all.contains(sequence))
+            all << sequence;
+    return all;
+}
 } // namespace
 
 void MainWindow::createMenusAndActions()
@@ -92,8 +107,22 @@ void MainWindow::createMenusAndActions()
     createTableMenu();
     createViewMenu();
     createHelpMenu();
+
+    // En cada idioma se eligen las letras de acceso por separado, y algunas coincidían.
+    mdcommands::makeMnemonicsUnique(menuBar()->actions());
+    for (const QAction *top : menuBar()->actions())
+        if (const QMenu *menu = top->menu())
+            mdcommands::makeMnemonicsUnique(menu->actions());
+
     // Las acciones recién creadas se entregan a CADA documento (pestaña) en
     // configureStack(); aquí solo se construyen una vez, compartidas por todos.
+
+    // F10 abre el primer menú, como en el resto del escritorio: Qt solo lo hace con Alt.
+    auto *menuKey = new QShortcut(QKeySequence(Qt::Key_F10), this);
+    connect(menuKey, &QShortcut::activated, this, [this] {
+        if (menuBar()->isVisible() && !menuBar()->isNativeMenuBar())
+            menuBar()->setActiveAction(menuBar()->actions().constFirst());
+    });
 }
 
 // Entrega a los colaboradores de un documento las acciones compartidas de la
@@ -113,8 +142,14 @@ void MainWindow::configureStack(EditorStack *stack)
     stack->table()->setActions(m_tableActions);
     stack->table()->updateActions();  // estado inicial (sin tabla bajo el cursor)
     stack->setTypewriterMode(m_typewriterAction && m_typewriterAction->isChecked());
-    stack->setCurrentLineHighlight(AppSettings::currentLineHighlight());
-    stack->setLineSpacing(AppSettings::lineSpacing());
+    // Lo que marca el menú, y no los ajustes guardados: otra ventana ha podido cambiarlos, y esta
+    // pestaña saldría distinta de las demás.
+    stack->setCurrentLineHighlight(m_currentLineAction->isChecked());
+    if (const QAction *spacing = m_lineSpacingGroup->checkedAction())
+        stack->setLineSpacing(spacing->data().toInt());
+    stack->diagrams()->setEnabled(m_diagramAction->isChecked(), false);
+    if (stack->spell()->isEnabled() != m_spellAction->isChecked())
+        stack->spell()->setEnabled(m_spellAction->isChecked(), false);
 }
 
 void MainWindow::createFileMenu()
@@ -131,6 +166,7 @@ void MainWindow::createFileMenu()
 
     m_templateMenu = fileMenu->addMenu(tr("Nuevo desde &plantilla"));
     rebuildTemplateMenu();
+    connect(m_templateMenu, &QMenu::aboutToShow, this, &MainWindow::refreshUserMenus);
 
     QAction *openAction = fileMenu->addAction(tr("&Abrir..."));
     openAction->setShortcut(QKeySequence::Open);
@@ -169,16 +205,12 @@ void MainWindow::createFileMenu()
     connect(saveTemplateAction, &QAction::triggered, this, &MainWindow::saveAsTemplate);
     m_markdownActions << saveTemplateAction;  // las plantillas son Markdown
 
-    QAction *revertAction = fileMenu->addAction(tr("&Revertir a lo guardado"));
-    revertAction->setToolTip(tr("Descarta los cambios y recarga el archivo del disco"));
-    connect(revertAction, &QAction::triggered, this, &MainWindow::revertToSaved);
+    m_revertAction = fileMenu->addAction(tr("&Revertir a lo guardado"));
+    m_revertAction->setToolTip(tr("Descarta los cambios y recarga el archivo del disco"));
+    connect(m_revertAction, &QAction::triggered, this, &MainWindow::revertToSaved);
     // Habilitada solo si el documento activo tiene archivo y cambios sin guardar; se
-    // recalcula al abrir el menú (sin cablear señales por acción).
-    connect(fileMenu, &QMenu::aboutToShow, this, [this, revertAction] {
-        revertAction->setEnabled(
-            m_stack && !m_stack->documentIo()->currentFile().isEmpty()
-            && (m_stack->documentIo()->isModified() || m_stack->split()->isSourceDirty()));
-    });
+    // recalcula al abrir el menú o la paleta (sin cablear señales por acción).
+    connect(fileMenu, &QMenu::aboutToShow, this, &MainWindow::updateRevertAction);
 
     QAction *openFolderAction = fileMenu->addAction(tr("Abrir &carpeta contenedora"));
     connect(openFolderAction, &QAction::triggered, this, [this] { m_stack->file()->openContainingFolder(); });
@@ -237,8 +269,26 @@ void MainWindow::createFileMenu()
     fileMenu->addSeparator();
 
     QAction *quitAction = fileMenu->addAction(tr("&Salir"));
-    quitAction->setShortcut(QKeySequence::Quit);
+    quitAction->setShortcuts(shortcutsFor(QKeySequence::Quit, {QKeySequence(Qt::CTRL | Qt::Key_Q)}));
     connect(quitAction, &QAction::triggered, this, &QWidget::close);
+}
+
+void MainWindow::updateRevertAction()
+{
+    m_revertAction->setEnabled(!m_stack->documentIo()->currentFile().isEmpty()
+                               && m_stack->hasChanges());
+}
+
+void MainWindow::refreshUserMenus()
+{
+    const bool templates = AppSettings::userTemplates() != m_menuTemplates;
+    const bool snippets = AppSettings::snippets() != m_menuSnippets;
+    if (templates)
+        rebuildTemplateMenu();
+    if (snippets)
+        rebuildSnippetsMenu();
+    if (templates || snippets)
+        forceMenuWidths();
 }
 
 void MainWindow::rebuildTemplateMenu()
@@ -246,9 +296,13 @@ void MainWindow::rebuildTemplateMenu()
     if (!m_templateMenu)
         return;
     m_templateMenu->clear();
+    // clear() no borra los submenús.
+    for (QMenu *old : m_templateMenu->findChildren<QMenu *>(Qt::FindDirectChildrenOnly))
+        old->deleteLater();
 
     const QList<mdtemplate::DocTemplate> factory = mdtemplate::all();
     const QList<mdusertemplate::UserTemplate> user = AppSettings::userTemplates();
+    m_menuTemplates = user;
 
     // Un submenú por categoría no vacía, en orden; en cada uno, primero las de
     // fábrica y luego las del usuario. La creación es perezosa: una categoría sin
@@ -257,8 +311,9 @@ void MainWindow::rebuildTemplateMenu()
         QMenu *catMenu = nullptr;
         const auto addItem = [&](const QString &name, const QString &body) {
             if (!catMenu)
-                catMenu = m_templateMenu->addMenu(mdtemplate::categoryName(cat));
-            connect(catMenu->addAction(name), &QAction::triggered, this,
+                catMenu = m_templateMenu->addMenu(
+                    mdtext::escapeMnemonic(mdtemplate::categoryName(cat)));
+            connect(catMenu->addAction(mdtext::escapeMnemonic(name)), &QAction::triggered, this,
                     [this, body] { addTab(); m_stack->file()->newFromTemplate(body); });
         };
         for (const mdtemplate::DocTemplate &tpl : factory)
@@ -274,17 +329,30 @@ void MainWindow::rebuildTemplateMenu()
             this, &MainWindow::manageTemplates);
 }
 
+void MainWindow::stepHistory(bool redo)
+{
+    QTextEdit *editor = m_stack->activeEditor();
+    if (editor == m_stack->editor())
+        m_stack->diagrams()->stepHistory(redo);
+    else if (redo)
+        editor->redo();
+    else
+        editor->undo();
+}
+
 void MainWindow::createEditMenu()
 {
     QMenu *editMenu = menuBar()->addMenu(tr("&Editar"));
 
     QAction *undoAction = editMenu->addAction(tr("Deshacer"));
     undoAction->setShortcut(QKeySequence::Undo);
-    connect(undoAction, &QAction::triggered, this, [this] { m_stack->activeEditor()->undo(); });
+    connect(undoAction, &QAction::triggered, this, [this] { stepHistory(false); });
 
     QAction *redoAction = editMenu->addAction(tr("Rehacer"));
-    redoAction->setShortcut(QKeySequence::Redo);
-    connect(redoAction, &QAction::triggered, this, [this] { m_stack->activeEditor()->redo(); });
+    redoAction->setShortcuts(shortcutsFor(QKeySequence::Redo,
+                                          {QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_Z),
+                                           QKeySequence(Qt::CTRL | Qt::Key_Y)}));
+    connect(redoAction, &QAction::triggered, this, [this] { stepHistory(true); });
 
     editMenu->addSeparator();
 
@@ -294,7 +362,7 @@ void MainWindow::createEditMenu()
     connect(pastePlainAction, &QAction::triggered, this, [this] {
         const QString text = QApplication::clipboard()->text();
         if (!text.isEmpty())
-            m_stack->activeEditor()->insertPlainText(text);  // ignora formato/HTML del portapapeles
+            m_stack->insertPlainText(text);  // ignora formato/HTML del portapapeles
     });
 
     QAction *pasteMdAction = editMenu->addAction(tr("Pegar como Markdown"));
@@ -310,15 +378,11 @@ void MainWindow::createEditMenu()
             const QString md = mdrichpaste::htmlToMarkdown(mime->html());
             if (md.isEmpty())
                 return;
-            QTextEdit *ed = m_stack->activeEditor();
-            if (ed == m_stack->editor())
-                ed->textCursor().insertFragment(QTextDocumentFragment::fromMarkdown(md));
-            else
-                ed->insertPlainText(md);  // la vista de fuente ya es Markdown literal
+            m_stack->insertMarkdown(md);
         } else {
             const QString text = mime->text();
             if (!text.isEmpty())
-                m_stack->activeEditor()->insertPlainText(text);
+                m_stack->insertPlainText(text);
         }
     });
 
@@ -334,13 +398,25 @@ void MainWindow::createEditMenu()
     // Transformaciones de texto sobre la selección (o la palabra bajo el cursor,
     // para las de mayúsculas/minúsculas). La lógica vive en mdtext (puro).
     QMenu *transformMenu = editMenu->addMenu(tr("Transformar texto"));
-    const auto applyToSelection = [this](QString (*fn)(const QString &)) {
+    const auto applyToSelection = [this](QString (*fn)(const QString &),
+                                         mdselection::Code code = mdselection::Code::Change) {
         QTextEdit *ed = m_stack->activeEditor();
-        QTextCursor c = ed->textCursor();
-        if (!c.hasSelection())
-            c.select(QTextCursor::WordUnderCursor);
-        if (c.hasSelection())
-            c.insertText(fn(c.selectedText()));  // U+2029 sobrevive: preserva párrafos
+        QTextCursor step(ed->document());
+        step.beginEditBlock();  // un solo paso con las previews que quite prepareRewrite
+        if (ed != m_stack->editor() || m_stack->diagrams()->prepareRewrite()) {
+            QTextCursor c = ed->textCursor();
+            const int caret = c.hasSelection() ? -1 : c.position();
+            if (caret >= 0)
+                c.select(QTextCursor::WordUnderCursor);
+            const bool keepSyntax = code == mdselection::Code::Keep && ed != m_stack->editor();
+            mdselection::transform(c, fn, code,
+                                   keepSyntax ? m_stack->split()->sourceSyntax()
+                                              : QList<mdsource::Syntax>());
+            if (caret >= 0)
+                c.setPosition(qMin(caret, c.selectionEnd()));
+            ed->setTextCursor(c);
+        }
+        step.endEditBlock();
     };
     QAction *upperAction = transformMenu->addAction(tr("MAYÚSCULAS"));
     connect(upperAction, &QAction::triggered, this,
@@ -355,21 +431,37 @@ void MainWindow::createEditMenu()
     QAction *typographyAction = transformMenu->addAction(tr("Tipografía inteligente"));
     typographyAction->setToolTip(tr("Convierte -- — ... y comillas rectas en sus formas tipográficas"));
     connect(typographyAction, &QAction::triggered, this,
-            [applyToSelection] { applyToSelection(mdtext::smartTypography); });
+            [applyToSelection] {
+        applyToSelection(mdtext::smartTypography, mdselection::Code::Keep);
+    });
 
     QAction *sortAction = editMenu->addAction(tr("Ordenar líneas"));
     connect(sortAction, &QAction::triggered, this, [this] {
         QTextEdit *ed = m_stack->activeEditor();
-        QTextCursor c = ed->textCursor();
-        if (!c.hasSelection())
+        if (!ed->textCursor().hasSelection())
             return;  // ordenar exige un rango explícito de líneas
+        QTextCursor step(ed->document());
+        step.beginEditBlock();  // un solo paso con las previews que quite prepareRewrite
+        if (ed == m_stack->editor())
+            m_stack->diagrams()->prepareRewrite();
+        QTextCursor c = ed->textCursor();
+        if (ed == m_stack->editor()) {
+            if (c.hasSelection() && (c.hasComplexSelection() || !mdselection::sortLines(c)))
+                showStatusMessage(tr("No se pueden ordenar las líneas de una tabla. Para ordenar "
+                                     "sus filas, usa Tabla → Ordenar filas por columna."));
+            ed->setTextCursor(c);
+            step.endEditBlock();
+            return;
+        }
         QString sel = c.selectedText();
         // selectedText() usa U+2029 entre párrafos; lo paso a '\n' para mdtext y lo
         // restauro antes de reinsertar (insertText vuelve a partir por U+2029).
         sel.replace(QChar(QChar::ParagraphSeparator), QLatin1Char('\n'));
         QString out = mdtext::sortLines(sel, true);
         out.replace(QLatin1Char('\n'), QChar(QChar::ParagraphSeparator));
-        c.insertText(out);
+        if (c.hasSelection())
+            c.insertText(out);
+        step.endEditBlock();
     });
 
     QAction *cleanAction = editMenu->addAction(tr("Limpiar Markdown"));
@@ -417,7 +509,8 @@ void MainWindow::createEditMenu()
             [this] { m_findBar->findAgain(true); });
 
     QAction *replaceAction = editMenu->addAction(tr("Reemplazar..."));
-    replaceAction->setShortcut(QKeySequence::Replace);                 // Ctrl+H
+    replaceAction->setShortcuts(
+        shortcutsFor(QKeySequence::Replace, {QKeySequence(Qt::CTRL | Qt::Key_H)}));
     connect(replaceAction, &QAction::triggered, m_findBar, &FindReplaceBar::showReplace);
 
     editMenu->addSeparator();
@@ -555,7 +648,9 @@ void MainWindow::createFormatActions()
     m_wysiwygActions.append(highlightAction);
 
     QAction *superAction = formatMenu->addAction(tr("Superíndice"));
-    superAction->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_Equal));
+    // Una letra: el «=» y el «+» están en la misma tecla que el zoom, o en una que cambia con el
+    // teclado, y Qt no dispara ninguna de dos acciones que coinciden.
+    superAction->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_E));
     superAction->setToolTip(withShortcut(
         tr("Superíndice del texto seleccionado (^x^)"), superAction->shortcut()));
     connect(superAction, &QAction::triggered, this,
@@ -625,7 +720,8 @@ void MainWindow::createFormatActions()
         m_boldAction, m_italicAction, m_underlineAction, m_strikeAction, m_codeAction,
         m_linkAction, m_quoteAction, m_codeBlockAction, m_langAction,
         m_h1Action, m_h2Action, m_h3Action, m_h4Action, m_h5Action, m_h6Action,
-        m_bulletAction, m_numberedAction, m_taskAction, m_indentAction, m_outdentAction};
+        m_bulletAction, m_numberedAction, m_taskAction, m_indentAction, m_outdentAction,
+        {highlightAction, superAction, subAction}};
 }
 
 void MainWindow::createInsertMenu()
@@ -634,6 +730,7 @@ void MainWindow::createInsertMenu()
 
     QAction *insLink = insertMenu->addAction(tr("Enlace..."));
     connect(insLink, &QAction::triggered, this, [this] { m_stack->insert()->insertLink(); });
+    m_formatActions.inlineOnly << insLink;
 
     QAction *insImage = insertMenu->addAction(tr("Imagen..."));
     connect(insImage, &QAction::triggered, this, [this] { m_stack->insert()->insertImage(); });
@@ -654,6 +751,8 @@ void MainWindow::createInsertMenu()
             showStatusMessage(tr("El portapapeles no contiene datos de tabla (TSV/CSV)."));
             return;
         }
+        if (m_stack->activeEditor() == m_stack->editor() && m_stack->insert()->refusesTable())
+            return;
         m_stack->insertMarkdown(mdcsvtable::toMarkdownTable(data.rows));
     });
 
@@ -713,6 +812,7 @@ void MainWindow::createInsertMenu()
     // (inserta el Markdown crudo), y «Gestionar» debe estar siempre disponible.
     m_snippetsMenu = insertMenu->addMenu(tr("Snippet"));
     rebuildSnippetsMenu();
+    connect(m_snippetsMenu, &QMenu::aboutToShow, this, &MainWindow::refreshUserMenus);
 
     // Insertar tampoco aplica en la vista de fuente.
     m_wysiwygActions << insLink << insImage << insPasteImage << insTable << insRule
@@ -727,8 +827,9 @@ void MainWindow::rebuildSnippetsMenu()
         return;
     m_snippetsMenu->clear();
     const QList<mdsnippet::Snippet> snippets = AppSettings::snippets();
+    m_menuSnippets = snippets;
     for (const mdsnippet::Snippet &s : snippets) {
-        QAction *act = m_snippetsMenu->addAction(s.name);
+        QAction *act = m_snippetsMenu->addAction(mdtext::escapeMnemonic(s.name));
         const QString body = s.body;
         connect(act, &QAction::triggered, this, [this, body] { m_stack->insertSnippet(body); });
     }
@@ -739,9 +840,12 @@ void MainWindow::rebuildSnippetsMenu()
     m_snippetsMenu->addSeparator();
     QAction *manage = m_snippetsMenu->addAction(tr("Gestionar snippets..."));
     connect(manage, &QAction::triggered, this, [this] {
-        SnippetsDialog dlg(AppSettings::snippets(), this);
+        const QList<mdsnippet::Snippet> before = AppSettings::snippets();
+        SnippetsDialog dlg(before, this);
         if (dlg.exec() == QDialog::Accepted) {
-            AppSettings::setSnippets(dlg.snippets());
+            // Otra ventana ha podido guardar los suyos con el diálogo abierto.
+            AppSettings::setSnippets(
+                mdsettings::merged(before, dlg.snippets(), AppSettings::snippets()));
             rebuildSnippetsMenu();
         }
     });
@@ -828,7 +932,7 @@ void MainWindow::createViewMenu()
     m_typewriterAction->setCheckable(true);
     m_typewriterAction->setChecked(AppSettings::typewriterMode());
     // F12: junto a F11 (sin distracciones), agrupa los dos modos inmersivos. F10
-    // no se usa: la reserva Qt para abrir la barra de menús.
+    // no se usa: abre la barra de menús (ver createMenusAndActions).
     m_typewriterAction->setShortcut(QKeySequence(Qt::Key_F12));
     m_typewriterAction->setToolTip(withShortcut(
         tr("Centra la línea del cursor y atenúa todo salvo el párrafo actual"),
@@ -889,6 +993,7 @@ void MainWindow::createViewMenu()
         action->setChecked(opt.percent == currentSpacing);
         m_lineSpacingGroup->addAction(action);
         const int percent = opt.percent;
+        action->setData(percent);
         connect(action, &QAction::triggered, this, [this, percent] {
             AppSettings::setLineSpacing(percent);
             for (int i = 0; i < m_tabs->count(); ++i)
@@ -980,12 +1085,12 @@ void MainWindow::createViewMenu()
             updateLineColumn();  // rellena el texto al activarlo (antes estaba vacío y oculto)
     });
 
-    QAction *diagramAction = viewMenu->addAction(tr("Previsualizar diagramas"));
-    diagramAction->setCheckable(true);
-    diagramAction->setChecked(AppSettings::diagramPreview());
-    diagramAction->setToolTip(
+    m_diagramAction = viewMenu->addAction(tr("Previsualizar diagramas"));
+    m_diagramAction->setCheckable(true);
+    m_diagramAction->setChecked(AppSettings::diagramPreview());
+    m_diagramAction->setToolTip(
         tr("Renderiza los bloques mermaid/plantuml como imagen bajo el bloque"));
-    connect(diagramAction, &QAction::toggled, this, [this](bool on) {
+    connect(m_diagramAction, &QAction::toggled, this, [this](bool on) {
         // Aplica a TODAS las pestañas (cada una tiene su DiagramController): así las
         // de segundo plano no se quedan con previews cuando se apaga la opción.
         for (int i = 0; i < m_tabs->count(); ++i)
@@ -993,11 +1098,11 @@ void MainWindow::createViewMenu()
                 s->diagrams()->setEnabled(on);  // persiste, retira/rehace las previews
     });
 
-    QAction *spellAction = viewMenu->addAction(tr("Corrección ortográfica"));
-    spellAction->setCheckable(true);
-    spellAction->setChecked(AppSettings::spellCheck());
-    spellAction->setToolTip(tr("Subraya las palabras mal escritas según el idioma del documento"));
-    connect(spellAction, &QAction::toggled, this, [this](bool on) {
+    m_spellAction = viewMenu->addAction(tr("Corrección ortográfica"));
+    m_spellAction->setCheckable(true);
+    m_spellAction->setChecked(AppSettings::spellCheck());
+    m_spellAction->setToolTip(tr("Subraya las palabras mal escritas según el idioma del documento"));
+    connect(m_spellAction, &QAction::toggled, this, [this](bool on) {
         // Aplica a TODAS las pestañas (cada una tiene su SpellController): si no, las
         // de segundo plano seguirían subrayando con el ajuste desincronizado.
         for (int i = 0; i < m_tabs->count(); ++i)

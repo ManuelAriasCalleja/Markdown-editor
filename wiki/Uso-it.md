@@ -72,8 +72,8 @@ immagine sotto il blocco. Se manca, vedrai il comando per installarlo.
 
 ## Correzione ortografica
 
-Attivala in Visualizza → Correzione ortografica (richiede Hunspell). La lingua viene scelta in base a
-quella del documento o a mano in Visualizza → Lingua di correzione. Il clic destro su una
+Attivala in Visualizza → Controllo ortografico (richiede Hunspell). La lingua viene scelta in base a
+quella del documento o a mano in Visualizza → Lingua del controllo ortografico. Il clic destro su una
 parola sottolineata offre suggerimenti e l'aggiunta al dizionario personale.
 
 ## Modalità di visualizzazione

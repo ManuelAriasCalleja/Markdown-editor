@@ -19,6 +19,8 @@ private slots:
     void checkedTaskContinuesUnchecked();
     void emptyTaskCloses();
     void indentationPreserved();
+    void rulesAreNotItems();
+    void contentStart();
 };
 
 void TestListContinuation::notAListLine()
@@ -93,6 +95,22 @@ void TestListContinuation::indentationPreserved()
     QCOMPARE(c.nextPrefix, QStringLiteral("    - "));
     const mdlist::Continuation t = mdlist::analyze(QStringLiteral("\t1. x"));
     QCOMPARE(t.nextPrefix, QStringLiteral("\t2. "));
+}
+
+void TestListContinuation::rulesAreNotItems()
+{
+    for (const char *rule : {"- - -", "* * *", "  -  -  - -  "})
+        QVERIFY2(!mdlist::analyze(QLatin1String(rule)).isItem, rule);
+    for (const char *item : {"- -", "- - a", "* - *"})
+        QVERIFY2(mdlist::analyze(QLatin1String(item)).isItem, item);
+}
+
+void TestListContinuation::contentStart()
+{
+    QCOMPARE(mdlist::analyze(QStringLiteral("- uno")).contentStart, 2);
+    QCOMPARE(mdlist::analyze(QStringLiteral("  10. uno")).contentStart, 6);
+    QCOMPARE(mdlist::analyze(QStringLiteral("- [x] uno")).contentStart, 6);
+    QCOMPARE(mdlist::analyze(QStringLiteral("- ")).contentStart, 2);
 }
 
 QTEST_MAIN(TestListContinuation)

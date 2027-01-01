@@ -16,6 +16,15 @@ struct LangSpec
     bool slash = false;  // comentarios //
     bool hash = false;   // comentarios #
     bool block = false;  // comentarios /* */
+    bool hashAnywhere = false;  // # abre comentario también pegado a lo anterior
+    bool quoteIsChar = false;   // '…' es un carácter, no un texto
+    // Las comillas que abren una cadena. Entre acentos graves puede ocupar varias líneas.
+    QString quotes = QStringLiteral("\"'");
+    QString triple = {};  // las que, de tres en tres, abren un texto de varias líneas
+    bool regex = false;   // hay expresiones regulares entre barras (`/"/g`)
+    bool rawTicks = false;    // entre acentos graves nada es un escape
+    bool longQuotes = false;  // un texto entre comillas normales puede ocupar varias líneas
+    bool perlQuotes = false;  // `s{"}{}`, `m!"!`, `qq(")`
 };
 
 /// \brief Registro de lenguajes: resuelve un alias (de la valla ```cpp, ```py, ...) a

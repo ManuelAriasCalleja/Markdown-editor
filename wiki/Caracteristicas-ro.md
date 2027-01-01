@@ -59,8 +59,8 @@ externe:
 ## Corector ortografic (opțional)
 
 Subliniază cuvintele scrise greșit în funcție de limba documentului (Vizualizare →
-Corector ortografic). Limba se alege singură (front matter, setare sau sistem) sau
-manual (Vizualizare → Limba corectorului). Clic dreapta oferă sugestii și adăugarea la
+Corectare ortografică). Limba se alege singură (front matter, setare sau sistem) sau
+manual (Vizualizare → Limba de corectare). Clic dreapta oferă sugestii și adăugarea la
 dicționarul personal. Necesită Hunspell; fără el, restul funcționează la fel.
 
 ## Diagrame (opțional)

@@ -20,7 +20,7 @@ namespace mdlegacy {
 
 struct Encoding {
     QString name;       ///< nombre para decode()
-    const char *label;  ///< para mostrar; QT_TRANSLATE_NOOP("MainWindow", …)
+    const char *label;  ///< para mostrar; QT_TRANSLATE_NOOP("MainWindow", …). %1 = name
 };
 
 /// \brief Codificaciones con las que `bytes` se lee entero y sin caracteres imposibles,
@@ -29,6 +29,9 @@ struct Encoding {
 /// \param declared codificación que declara el propio archivo (declaredCharset), o "".
 QList<Encoding> candidates(const QByteArray &bytes, const QString &language,
                            const QString &declared = QString());
+
+/// \brief ¿Se lee `bytes` entero con la codificación que declara el propio archivo?
+bool readsAs(const QByteArray &bytes, const QString &declared);
 
 /// \brief Texto de `bytes` leído como `encoding`; *ok=false si algo no se entiende.
 QString decode(const QByteArray &bytes, const QString &encoding, bool *ok = nullptr);
@@ -39,17 +42,19 @@ QString decode(const QByteArray &bytes, const QString &encoding, bool *ok = null
 QString alphabet(const QString &encoding);
 
 /// \brief Unas líneas de `text` con caracteres no ASCII, que son las que delatan una
-/// codificación equivocada.
+/// codificación equivocada; si no hay ninguna, las primeras.
 QString sample(const QString &text);
 
 /// \brief Codificación que declara el propio archivo en el sitio que dice `where`
-/// (`<meta charset>`, `<?xml encoding>`, `@charset`), o "".
+/// (`<meta charset>`, `<?xml encoding>`, `@charset`, `coding:`), o "".
 QString declaredCharset(const QByteArray &bytes,
                         mdformat::Charset where = mdformat::Charset::Html);
 /// \brief El texto con esa declaración cambiada a UTF-8: si se dejara la antigua, el
-/// navegador (o cualquier lector de XML) leería mal el archivo ya convertido.
+/// navegador (o cualquier lector de XML) leería mal el archivo ya convertido. A una página que
+/// no declara ninguna se le añade, por lo mismo.
+/// \param xml el archivo se lee como XML aunque su texto no lo diga (por su extensión).
 QString withUtf8Charset(const QString &text,
-                        mdformat::Charset where = mdformat::Charset::Html);
+                        mdformat::Charset where = mdformat::Charset::Html, bool xml = false);
 
 /// \brief Dónde declara el texto una codificación que no es UTF-8 (posición y longitud
 /// del nombre), de atrás adelante para poder sustituirlas en ese orden.

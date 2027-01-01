@@ -37,7 +37,7 @@ beginnen.
 ```
 
 Tot zes niveaus (`######`). In md-editor kun je ze ook toepassen via
-**Opmaak → Kop** of met Ctrl+1 … Ctrl+6.
+**Opmaak → H1** … **H6** of met Ctrl+1 … Ctrl+6.
 
 ## Nadruk
 

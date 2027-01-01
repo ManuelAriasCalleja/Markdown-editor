@@ -3,13 +3,18 @@
 
 #include "savepath.h"
 
+#include "docformat.h"
+
 #include <QCoreApplication>
 #include <QFileInfo>
 #include <QMessageBox>
 
 QString mdsavepath::withExtension(QWidget *parent, const QString &path, const QString &ext)
 {
-    if (path.isEmpty() || !QFileInfo(path).suffix().isEmpty())
+    const QString suffix = QFileInfo(path).suffix();
+    if (path.isEmpty()
+        || (!suffix.isEmpty()
+            && (suffix.compare(ext, Qt::CaseInsensitive) == 0 || mdformat::isKnown(path))))
         return path;
     QString full = path + QLatin1Char('.') + ext;
     if (!QFileInfo::exists(full))

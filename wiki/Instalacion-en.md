@@ -35,7 +35,7 @@ and/or `plantuml` (PlantUML) installed.
 ### Build
 
 ```bash
-cmake -S . -B build && cmake --build build
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build
 ./build/md-editor [file.md]
 ```
 
@@ -43,11 +43,12 @@ On Windows you can use the *Visual Studio 17 2022* generator.
 
 ### Install on Linux
 
-The `install.sh` script builds a minimum-size build and installs the binary, the
+The `install.sh` script builds the program and installs the binary, the
 `.desktop` launcher and the desktop icons:
 
 ```bash
 sudo ./install.sh                    # to /usr/local
+sudo ./install.sh -m                 # minimum-size build
 PREFIX="$HOME/.local" ./install.sh   # user install, no sudo
 ```
 

@@ -46,7 +46,8 @@ public:
 
 protected:
     // Recalcula el ancho del índice cuando cambia la fuente (el zoom de la
-    // interfaz se la fija desde MainWindow tras crear el diálogo).
+    // interfaz se la fija desde MainWindow tras crear el diálogo), y el color de los
+    // enlaces cuando cambia el tema.
     void changeEvent(QEvent *event) override;
 
 private:
@@ -62,8 +63,11 @@ private:
     // menos texto y las líneas se parten de forma poco natural.
     void updateWindowSize();
 
-    QListWidget *m_index;
-    QTextBrowser *m_viewer;
+    // Pone a los enlaces el color del tema actual: Qt lo fija al leer el Markdown.
+    void updateLinkColor();
+
+    QListWidget *m_index = nullptr;
+    QTextBrowser *m_viewer = nullptr;
 };
 
 #endif // HELPDIALOG_H

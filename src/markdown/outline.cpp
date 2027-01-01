@@ -6,14 +6,66 @@
 #include <algorithm>
 #include <memory>
 
+#include <QFileInfo>
 #include <QStringList>
 #include <QTextBlock>
 #include <QTextCursor>
 #include <QTextDocument>
+#include <QTextDocumentFragment>
+#include <QTextFragment>
 #include <QVector>
 
+#include "blockseparators.h"
+#include "literalescapes.h"
+#include "mathblocks.h"
 #include "sentinels.h"
 #include "tableedit.h"
+#include "texttransform.h"
+
+namespace {
+
+// Lo que se lee en un encabezado: una fórmula en dos dimensiones y una imagen son en el
+// documento un solo carácter, que no dice nada.
+QString titleOf(const QTextBlock &block)
+{
+    QString text = block.text();
+    if (!text.contains(QChar::ObjectReplacementCharacter))
+        return text.trimmed();
+    text.clear();
+    for (auto it = block.begin(); !it.atEnd(); ++it) {
+        const QTextFragment fragment = it.fragment();
+        const QTextCharFormat format = fragment.charFormat();
+        if (!fragment.text().startsWith(QChar::ObjectReplacementCharacter)) {
+            text += fragment.text();
+        } else if (format.objectType() == mdmath::MathObjectType) {
+            text += mdmath::texToUnicode(format.stringProperty(mdmath::MathTexProperty));
+        } else if (format.isImageFormat()) {
+            const QString alt = format.stringProperty(QTextFormat::ImageAltText);
+            const QString name = format.toImageFormat().name();
+            if (!alt.trimmed().isEmpty())
+                text += alt;
+            else if (!name.startsWith(QLatin1String("data:")))
+                text += QFileInfo(name).fileName();
+        }
+    }
+    return text.remove(QChar::ObjectReplacementCharacter).trimmed();
+}
+
+// Que ningún signo del título sea Markdown: `1. Introducción` abriría otra lista y
+// `vector<T>`, una etiqueta. Lo tecleado como texto ya se escapa al guardar, si hace falta.
+QString escaped(const QString &title)
+{
+    QString out;
+    for (const QChar c : title) {
+        const char16_t u = c.unicode();
+        if (u > 0x20 && u < 0x7F && !c.isLetterOrNumber())
+            out += QLatin1Char('\\');
+        out += c == QChar::LineSeparator ? QChar(QLatin1Char(' ')) : c;
+    }
+    return out;
+}
+
+}  // namespace
 
 QList<OutlineHeading> mdoutline::headingsOf(const QTextDocument *doc)
 {
@@ -24,9 +76,7 @@ QList<OutlineHeading> mdoutline::headingsOf(const QTextDocument *doc)
     for (QTextBlock block = doc->begin(); block != doc->end(); block = block.next()) {
         const int level = block.blockFormat().headingLevel();
         if (level > 0)
-            headings.append({level,
-                             block.text().remove(QChar::ObjectReplacementCharacter).trimmed(),
-                             block.blockNumber()});
+            headings.append({level, titleOf(block), block.blockNumber()});
     }
     return headings;
 }
@@ -42,14 +92,14 @@ QSet<int> mdoutline::visibleOrdinals(const QList<OutlineHeading> &headings,
                                      const QString &filter)
 {
     QSet<int> visible;
-    const QString f = filter.trimmed();
+    const QString f = mdtext::folded(filter.trimmed());
     if (f.isEmpty()) {
         for (int i = 0; i < headings.size(); ++i)
             visible.insert(i);
         return visible;
     }
     for (int j = 0; j < headings.size(); ++j) {
-        if (!headings.at(j).text.contains(f, Qt::CaseInsensitive))
+        if (!mdtext::folded(headings.at(j).text).contains(f))
             continue;
         visible.insert(j);
         // Ancestros: hacia atrás, cada nivel estrictamente menor cuelga a este.
@@ -73,10 +123,37 @@ QString mdoutline::tableOfContentsMarkdown(const QList<OutlineHeading> &headings
             stack.removeLast();
         const int depth = stack.size();  // 0 = raíz
         md += QString(qsizetype(depth) * 2, QLatin1Char(' '));
-        md += QStringLiteral("- ") + h.text + QLatin1Char('\n');
+        md += QStringLiteral("- ") + escaped(h.text) + QLatin1Char('\n');
         stack.append(h.level);
     }
     return md;
+}
+
+QTextDocumentFragment mdoutline::tableOfContents(const QList<OutlineHeading> &headings)
+{
+    QTextDocument doc;
+    doc.setMarkdown(tableOfContentsMarkdown(headings));
+    QTextCharFormat literal;
+    literal.setProperty(mdescape::LiteralMarkerProperty, true);
+    for (QTextBlock b = doc.begin(); b.isValid(); b = b.next()) {
+        const QString text = b.text();
+        // Una barra del texto se guarda doble, y deja de proteger el signo que lleva detrás.
+        const bool math =
+            !mdmath::findMath(QString(text).replace(QLatin1Char('\\'), QLatin1Char('.'))).isEmpty();
+        const bool script = text.count(QLatin1Char('^')) > 1;
+        for (int i = 0; i < text.size(); ++i) {
+            const QChar ch = text.at(i);
+            if (ch != QLatin1Char('<') && !(math && ch == QLatin1Char('$'))
+                && !(script && ch == QLatin1Char('^')
+                     && (i == 0 || text.at(i - 1) != QLatin1Char('['))))  // una nota al pie
+                continue;
+            QTextCursor c(&doc);
+            c.setPosition(b.position() + i);
+            c.setPosition(b.position() + i + 1, QTextCursor::KeepAnchor);
+            c.mergeCharFormat(literal);
+        }
+    }
+    return QTextDocumentFragment(&doc);
 }
 
 QList<int> mdoutline::headingLines(const QTextDocument *doc)
@@ -87,6 +164,7 @@ QList<int> mdoutline::headingLines(const QTextDocument *doc)
     // Se busca cada encabezado por una marca puesta en él, y no por su aspecto en el
     // Markdown: los que van en una lista o en una cita (`- # Título`) no empiezan la línea.
     std::unique_ptr<QTextDocument> clone(doc->clone());
+    mdseparator::restoreFirstItem(doc, clone.get());
     int headings = 0;
     for (QTextBlock b = clone->begin(); b.isValid(); b = b.next()) {
         if (b.blockFormat().headingLevel() < 1)

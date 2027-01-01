@@ -51,6 +51,8 @@ void TestDataCheck::json_data()
     row("[^\"abc\n]", "comillas de cierre");
     row("[\"a^\\x\"]", "barra invertida");
     row("[\"a^\tb\"]", "tabulador");
+    row("[\"a^\x1b[0m\"]", "\\u001b");
+    row("[\"a^\x01\"]", "U+0001");
     row("{ ^// nota\n}", "comentarios");
 }
 
@@ -106,6 +108,10 @@ void TestDataCheck::xml_data()
     QTest::newRow("entidad") << "<a>\n&nbsp;</a>" << 2 << "nbsp";
     QTest::newRow("entidad de una DTD externa")
         << "<!DOCTYPE html PUBLIC 'x' 'y'>\n<a>&nbsp;</a>" << 0 << "";
+    QTest::newRow("xml 1.1") << "<?xml version=\"1.1\"?>\n<a><b c='&#1;&#x1F;'/>&#31;</a>" << 0 << "";
+    QTest::newRow("xml 1.1 con un error") << "<?xml version='1.1'?>\n<a>\n&#1;</b></a>" << 3 << "<a>, línea 2";
+    QTest::newRow("carácter cero") << "<?xml version='1.1'?>\n<a>&#0;</a>" << 2 << "";
+    QTest::newRow("control en la 1.0") << "<?xml version='1.0'?>\n<a>&#1;</a>" << 2 << "";
     QTest::newRow("dos raíces") << "<a/>\n<b/>" << 2 << "";
     QTest::newRow("planos astrales") << QString::fromUtf8("<a>𠮷𠮷\n𠮷<b x=1/></a>") << 2 << "<a>";
 }

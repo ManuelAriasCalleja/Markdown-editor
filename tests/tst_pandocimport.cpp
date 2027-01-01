@@ -1,6 +1,8 @@
 #include <QtTest>
 
 #include <QDir>
+#include <QProcess>
+#include <QTemporaryDir>
 
 #include "pandocimport.h"
 
@@ -25,6 +27,20 @@ private slots:
     void filePatternListsCommonFormats();
     void installCommandMentionsPandoc();
     void availabilityDoesNotCrash();
+    void runsInASandbox();
+    void includesAndRemoteFilesStayOut();
+    void mediaDirIsNotShared();
+    void repairsPathsPandocDoesNotWrap();
+    void repairsUnpairedParentheses();
+    void missingImagesAreReallyMissing();
+    void findsImagesAsLatexDoes();
+    void tellsWhichFileIsNeeded();
+    void codeIsNotConverted();
+    void inlineTagsBecomeMarkdown_data();
+    void inlineTagsBecomeMarkdown();
+    void htmlTableTextIsLiteral_data();
+    void htmlTableTextIsLiteral();
+    void htmlTableRowspanKeepsTheColumns();
 };
 
 void TestPandocImport::argumentsConvertToGfmFromStdin()
@@ -225,6 +241,223 @@ void TestPandocImport::availabilityDoesNotCrash()
     // la consulta devuelve un booleano sin reventar.
     const bool available = mdimport::pandocAvailable();
     QVERIFY(available == true || available == false);
+}
+
+void TestPandocImport::runsInASandbox()
+{
+    QVERIFY(mdimport::pandocArguments(QStringLiteral("/a.tex")).contains(QStringLiteral("--sandbox")));
+    QVERIFY(!mdimport::pandocArguments(QStringLiteral("/a.tex"), QString(), false)
+                 .contains(QStringLiteral("--sandbox")));
+    QVERIFY(mdimport::lacksSandbox(QStringLiteral("Unknown option --sandbox.\nTry pandoc --help")));
+    QVERIFY(!mdimport::lacksSandbox(QStringLiteral("couldn't parse docx file")));
+    QCOMPARE(mdimport::skippedIncludes(QStringLiteral(
+                 "[WARNING] Could not load include file a/b c.txt at doc.tex line 2 column 23\n"
+                 "[WARNING] The term Abstract has no translation defined.\n"
+                 "[WARNING] Could not load include file d.tex\n")),
+             (QStringList{QStringLiteral("a/b c.txt"), QStringLiteral("d.tex")}));
+}
+
+void TestPandocImport::includesAndRemoteFilesStayOut()
+{
+    if (!mdimport::pandocAvailable())
+        QSKIP("Pandoc no está instalado");
+    QTemporaryDir dir;
+    const auto write = [&dir](const QString &name, const QByteArray &bytes) {
+        QFile f(dir.filePath(name));
+        return f.open(QIODevice::WriteOnly) && f.write(bytes) == bytes.size();
+    };
+    QVERIFY(write(QStringLiteral("clave.txt"), "SECRETO"));
+    QVERIFY(write(QStringLiteral("doc.tex"), "Hola \\input{clave.txt} fin"));
+    QProcess pandoc;
+    pandoc.setWorkingDirectory(dir.path());
+    pandoc.start(QStringLiteral("pandoc"), mdimport::pandocArguments(dir.filePath(QStringLiteral("doc.tex"))));
+    QVERIFY(pandoc.waitForFinished());
+    const QString errors = QString::fromUtf8(pandoc.readAllStandardError());
+    if (mdimport::lacksSandbox(errors))
+        QSKIP("Pandoc anterior a la 2.15");
+    const QByteArray out = pandoc.readAllStandardOutput();
+    QVERIFY2(out.contains("Hola") && !out.contains("SECRETO"), out.constData());
+    QCOMPARE(mdimport::skippedIncludes(errors), QStringList{QStringLiteral("clave.txt")});
+}
+
+void TestPandocImport::mediaDirIsNotShared()
+{
+    QTemporaryDir tmp;
+    const QString doc = tmp.filePath(QStringLiteral("informe.docx"));
+    const QString first = mdimport::freeMediaDirFor(doc);
+    QCOMPARE(first, mdimport::mediaDirFor(doc));
+    QVERIFY(QDir().mkpath(first));
+    QCOMPARE(mdimport::freeMediaDirFor(doc), first);  // vacía: se puede usar
+    QFile image(first + QStringLiteral("/a.png"));
+    QVERIFY(image.open(QIODevice::WriteOnly));
+    QCOMPARE(mdimport::freeMediaDirFor(doc), first + QStringLiteral("-2"));
+}
+
+void TestPandocImport::repairsPathsPandocDoesNotWrap()
+{
+    const QString media = QStringLiteral("/casa/Mis documentos/100% a-media");
+    QCOMPARE(mdimport::repairImages(
+                 QStringLiteral("![gato](/casa/Mis documentos/100% a-media/im (1).png \"Pie\") y ![](%1/b.png)").arg(media), media),
+             QStringLiteral("![gato](</casa/Mis documentos/100%25 a-media/im (1).png> \"Pie\") y "
+                            "![b](</casa/Mis documentos/100%25 a-media/b.png>)"));
+    // Un paréntesis sin pareja en la carpeta, que se conoce.
+    const QString odd = QStringLiteral("/casa/1) Tema [a]/e-media");
+    QCOMPARE(mdimport::repairImages(QStringLiteral("![g](%1/media/f.png) y (más)").arg(odd), odd),
+             QStringLiteral("![g](<%1/media/f.png>) y (más)").arg(odd));
+    // Las relativas son de la carpeta del original.
+    QCOMPARE(mdimport::repairImages(QStringLiteral("![a](im%20x.png) ![b](http://x.es/b.png)"), QString(),
+                                    QStringLiteral("/casa/a b")),
+             QStringLiteral("![a](</casa/a b/im%20x.png>) ![b](http://x.es/b.png)"));
+}
+
+// Pandoc no los codifica ni envuelve el destino, y así no es una imagen ni un enlace.
+void TestPandocImport::repairsUnpairedParentheses()
+{
+    QTemporaryDir dir;
+    for (const char *name : {"im(1.png", "im)2.png", "a b(3.png"}) {
+        QFile f(dir.filePath(QLatin1String(name)));
+        QVERIFY(f.open(QIODevice::WriteOnly));
+    }
+    const QString base = QDir::cleanPath(dir.path());
+    QStringList missing;
+    const auto repaired = [&](const char *md) {
+        return mdimport::repairImages(QString::fromUtf8(md), QString(), base, {}, &missing)
+            .replace(base, QStringLiteral("B"));
+    };
+    QCOMPARE(repaired("![g](im(1.png) y (c), ![g](im)2.png) y (d)"),
+             QStringLiteral("![g](<B/im(1.png>) y (c), ![g](<B/im)2.png>) y (d)"));
+    QCOMPARE(repaired("![g](a%20b(3.png \"t (x\") y"), QStringLiteral("![g](<B/a%20b(3.png> \"t (x\") y"));
+    QCOMPARE(missing, QStringList());
+    QCOMPARE(repaired("[![g](im(1.png)](inf(1.pdf) y (d)"),
+             QStringLiteral("[![g](<B/im(1.png>)](<inf(1.pdf>) y (d)"));
+    QCOMPARE(repaired("[m](im)2.png)"), QStringLiteral("[m](<im)2.png>)"));
+    // Lo que ya se lee bien se queda como está.
+    for (const char *fine : {"[m](inf(1).pdf) y (d)", "[m](<inf(1.pdf>)", "[m](a.pdf \"(t\")",
+                             "\\[m\\](a(b)", "`[m](a(b)`", "[m](b", "[m](https://e.es/a_(b)#c)(x)",
+                             "$f[a](b + c)$", "$f[a](b + (c)$", "$f[a](b(c)$"})
+        QCOMPARE(repaired(fine), QString::fromUtf8(fine));
+    QCOMPARE(missing, QStringList());
+    QCOMPARE(repaired("![g](no(1.png) y ![h](http://e.es/x.png) y <img src=\"falta.png\"> y ![](no(1.png)"),
+             QStringLiteral("![g](<B/no(1.png>) y ![h](http://e.es/x.png) y ![falta](B/falta.png) y "
+                            "![no(1](<B/no(1.png>)"));
+    QCOMPARE(missing, QStringList({QStringLiteral("no(1.png"), QStringLiteral("falta.png")}));
+}
+
+// Solo falta la que no se vería en el editor, y se dice con el nombre de su archivo.
+void TestPandocImport::missingImagesAreReallyMissing()
+{
+    QTemporaryDir dir;
+    for (const char *name : {"im.png", "100%.png", "c#d.png"}) {
+        QFile f(dir.filePath(QLatin1String(name)));
+        QVERIFY(f.open(QIODevice::WriteOnly));
+    }
+    const QString base = QDir::cleanPath(dir.path());
+    QStringList missing;
+    const auto repaired = [&](const char *md) {
+        return mdimport::repairImages(QString::fromUtf8(md), QString(), base, {}, &missing)
+            .replace(base, QStringLiteral("B"));
+    };
+    QCOMPARE(repaired("![a](im.png?v=2) ![a](100%.png) ![a](100%25.png) <img src=\"im.png#x\">"),
+             QStringLiteral("![a](B/im.png?v=2) ![a](B/100%.png) ![a](B/100%25.png) ![im](B/im.png#x)"));
+    QCOMPARE(repaired("![a](c#d.png)"), QStringLiteral("![a](B/c%23d.png)"));
+    QCOMPARE(missing, QStringList());
+    repaired("![a](no.png?v=2) ![a](50%.png) ![a](no.png?v=3)");
+    QCOMPARE(missing, QStringList({QStringLiteral("no.png"), QStringLiteral("50%.png")}));
+}
+
+void TestPandocImport::findsImagesAsLatexDoes()
+{
+    QCOMPARE(mdimport::graphicsFolders(QStringLiteral("% \\graphicspath{{no/}}\n\\graphicspath{{./img/} {fig}}")),
+             (QStringList{QStringLiteral("./img/"), QStringLiteral("fig")}));
+    QVERIFY(mdimport::graphicsFolders(QStringLiteral("nada")).isEmpty());
+
+    QTemporaryDir dir;
+    QVERIFY(QDir(dir.path()).mkpath(QStringLiteral("fig")));
+    for (const char *name : {"im.png", "a b.v2.jpg", "fig/otra.pdf"}) {
+        QFile f(dir.filePath(QLatin1String(name)));
+        QVERIFY(f.open(QIODevice::WriteOnly));
+    }
+    const QString base = QDir::cleanPath(dir.path());
+    const auto repaired = [&base](const char *md) {
+        return mdimport::repairImages(QLatin1String(md), QString(), base, {QStringLiteral("fig")});
+    };
+    QCOMPARE(repaired("![x](im)"), QStringLiteral("![x](%1/im.png)").arg(base));
+    QCOMPARE(repaired("![x](a%20b.v2)"), QStringLiteral("![x](<%1/a b.v2.jpg>)").arg(base));
+    QCOMPARE(repaired("![x](otra)"), QStringLiteral("![x](%1/fig/otra.pdf)").arg(base));
+    QCOMPARE(repaired("![x](falta)"), QStringLiteral("![x](%1/falta)").arg(base));
+    QCOMPARE(repaired("![x](http://x.es/im)"), QStringLiteral("![x](http://x.es/im)"));
+}
+
+void TestPandocImport::tellsWhichFileIsNeeded()
+{
+    QCOMPARE(mdimport::neededFile(QStringLiteral("[WARNING] algo\nFile mis datos.csv not found in resource path")),
+             QStringLiteral("mis datos.csv"));
+    QVERIFY(mdimport::neededFile(QStringLiteral("couldn't unpack docx container")).isEmpty());
+}
+
+void TestPandocImport::codeIsNotConverted()
+{
+    const QString code = QStringLiteral(
+        "a\n\n    <img src=\"logo.png\" width=\"3\">\n    <table>\n    <tr><td>x</td></tr>\n    </table>\n\n"
+        "`<img src=\"a.png\">` y \\<img src=\"b.png\">\n\n```\n![](b.png)\n<table>\n<tr><td>x</td></tr>\n</table>\n```\n");
+    QCOMPARE(mdimport::repairImages(mdimport::htmlTablesToMarkdown(code)), code);
+}
+
+void TestPandocImport::inlineTagsBecomeMarkdown_data()
+{
+    QTest::addColumn<QString>("pandoc");
+    QTest::addColumn<QString>("expected");
+    QTest::newRow("sub y super") << "H<sub>2</sub>O, x<sup>2</sup>" << "H~2~O, x^2^";
+    QTest::newRow("con formato") << "*a*<sub>*i*</sub><sup>*2*</sup>" << "*a*~*i*~^*2*^";
+    QTest::newRow("varias palabras") << "a<sup>de la b</sup>" << "a^de^ ^la^ ^b^";
+    QTest::newRow("lo que no cabe") << "a<sup>*b c*</sup> d<sub>x\\~y</sub>" << "a*b c* dx\\~y";
+    QTest::newRow("uno dentro de otro") << "e<sup>x<sub>1</sub></sup>" << "e^x1^";
+    QTest::newRow("subrayado") << "un <u>texto</u> sub<u>ray</u>ado" << "un _texto_ subrayado";
+    QTest::newRow("nota al pie") << "nota<sup>\\[^1\\]</sup>.\n\n\\[^1\\]: La nota."
+                                 << "nota[^1].\n\n[^1]: La nota.";
+    QTest::newRow("sin su nota") << "nota<sup>\\[^1\\]</sup>." << "nota\\[^1\\].";
+    QTest::newRow("ancla") << "[a](#x)\n\n## <span id=\"x\"></span>**A** <span id=\"y\"></span>B"
+                           << "[a](#x)\n\n## <a id=\"x\"></a>**A** B";
+    QTest::newRow("texto y código") << "`<sub>k</sub>` \\<sub\\>k\\</sub\\>\n\n```\n<sup>2</sup>\n```"
+                                    << "`<sub>k</sub>` \\<sub\\>k\\</sub\\>\n\n```\n<sup>2</sup>\n```";
+}
+
+void TestPandocImport::inlineTagsBecomeMarkdown()
+{
+    QFETCH(QString, pandoc);
+    QTEST(mdimport::inlineTagsToMarkdown(pandoc), "expected");
+}
+
+void TestPandocImport::htmlTableTextIsLiteral_data()
+{
+    QTest::addColumn<QString>("cell");
+    QTest::addColumn<QString>("expected");
+    QTest::newRow("signos") << "&lt;b&gt; [x](y) 2*x*3" << "\\<b> \\[x\\](y) 2\\*x\\*3";
+    QTest::newRow("código") << "<code>p`q|*r*</code>" << "``p`q\\|*r*``";
+    QTest::newRow("super, sub y tachado") << "10<sup>6</sup> H<sub>2</sub> <del>t</del>" << "10^6^ H~2~ ~~t~~";
+    QTest::newRow("enlace con espacios") << "<a href=\"a b\">e]</a>" << "[e\\]](<a b>)";
+    QTest::newRow("espacio dentro de la marca") << "<strong>uno </strong>dos" << "**uno** dos";
+    QTest::newRow("imagen") << "<p>a</p><p><img src=\"/Mis cosas/i.png\" alt=\"a|b\" /></p>"
+                            << "a ![a\\|b](</Mis cosas/i.png>)";
+}
+
+void TestPandocImport::htmlTableTextIsLiteral()
+{
+    QFETCH(QString, cell);
+    QFETCH(QString, expected);
+    QCOMPARE(mdimport::repairImages(mdimport::htmlTablesToMarkdown(
+                 QStringLiteral("<table>\n<thead><tr><th>h</th></tr></thead>\n<tr><td>%1</td></tr>\n</table>\n").arg(cell))),
+             QStringLiteral("| h |\n|---|\n| %1 |\n").arg(expected));
+}
+
+void TestPandocImport::htmlTableRowspanKeepsTheColumns()
+{
+    QCOMPARE(mdimport::htmlTablesToMarkdown(QStringLiteral(
+                 "<table><thead><tr><th>d</th><th>h</th><th>n</th></tr></thead>"
+                 "<tr><td rowspan=\"2\" colspan=\"2\">Lunes</td><td>8h</td></tr><tr><td>9h</td></tr>"
+                 "<tr><td>Martes</td><td rowspan=\"2\">x</td><td>1</td></tr><tr><td>y</td><td>2</td></tr></table>\n")),
+             QStringLiteral("| d | h | n |\n|---|---|---|\n| Lunes |  | 8h |\n|  |  | 9h |\n"
+                            "| Martes | x | 1 |\n| y |  | 2 |\n"));
 }
 
 QTEST_MAIN(TestPandocImport)

@@ -1,0 +1,130 @@
+#!/usr/bin/env bash
+#
+# Prueba de los guiones de compilar, instalar y empaquetar (CTest: 'tst_scripts').
+# Los ejecuta sobre una copia, con cmake, curl y lupdate de pega: ni compila, ni usa la
+# red, ni escribe fuera de su carpeta temporal.
+#
+# Uso: check-scripts.sh <raíz-del-repositorio>
+set -eu
+
+ROOT="$1"
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+
+fail=0
+bad() { echo "FALLO: $1"; fail=1; }
+
+mkdir -p "$tmp/repo/src" "$tmp/bin"
+cp "$ROOT/build.sh" "$ROOT/install.sh" "$ROOT/md-editor.desktop" "$tmp/repo/"
+cp -r "$ROOT/src/icons" "$tmp/repo/src/icons"
+export CALLS="$tmp/calls"
+
+# cmake de pega: anota cómo se le llama y, al compilar, deja un ejecutable.
+cat > "$tmp/bin/cmake" <<'EOF'
+#!/usr/bin/env bash
+echo "$*" >> "$CALLS"
+if [ "$1" = "--build" ]; then
+    printf '#!/bin/sh\n' > "$2/md-editor"
+    chmod +x "$2/md-editor"
+else
+    while [ "$1" != "-B" ]; do shift; done
+    mkdir -p "$2"
+fi
+EOF
+# curl de pega: la API contesta (o no, con NO_API) y lo demás se «descarga».
+cat > "$tmp/bin/curl" <<'EOF'
+#!/usr/bin/env bash
+out=""; url=""
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -o) out="$2"; shift ;;
+        http*) url="$1" ;;
+    esac
+    shift
+done
+case "$url" in
+    https://api.*) [ -z "${NO_API:-}" ] || exit 22
+                   echo '{ "name": "README_x.txt" }' ;;
+    *) echo x > "$out" ;;
+esac
+EOF
+chmod +x "$tmp/bin/cmake" "$tmp/bin/curl"
+PATH="$tmp/bin:$PATH"
+
+# --- build.sh sin argumentos ---
+if ! "$BASH" "$tmp/repo/build.sh" > "$tmp/out" 2>&1; then
+    bad "build.sh sin argumentos no termina bien"; cat "$tmp/out"
+fi
+grep -q 'CMAKE_BUILD_TYPE=Release' "$CALLS" || bad "build.sh compila sin optimizar"
+
+# Un array que puede estar vacío da error con «set -u» en el bash 3.2 de macOS. Aquí el
+# bash suele ser más nuevo y no se vería al ejecutar, así que se mira en el texto.
+for f in "$ROOT"/*.sh "$ROOT"/scripts/*.sh; do
+    for name in $(sed -n 's/^ *\([a-zA-Z_]*\)=() *$/\1/p' "$f"); do
+        if sed "s/\${$name\[@\]+\"\${$name\[@\]}\"}//g" "$f" | grep -qF "\"\${$name[@]}\""; then
+            bad "$(basename "$f"): \"\${$name[@]}\" falla en macOS si está vacío"
+        fi
+    done
+done
+
+# --- install.sh en una carpeta con signos raros ---
+# (Solo Linux: usa «install -D», que en macOS no existe.)
+if [ "$(uname -s)" = "Linux" ]; then
+    : > "$CALLS"
+    prefix="$tmp/Mis programas & 100% \$x|y\\z"
+    if ! PREFIX="$prefix" "$BASH" "$tmp/repo/install.sh" > "$tmp/out" 2>&1; then
+        bad "install.sh no termina bien"; cat "$tmp/out"
+    fi
+    grep -q 'CMAKE_BUILD_TYPE=Release' "$CALLS" || bad "install.sh instala un programa sin optimizar"
+    [ -x "$prefix/bin/md-editor" ] || bad "install.sh no ha copiado el programa"
+    expected="Exec=\"$tmp/Mis programas & 100%% \\\\\$x|y\\\\\\\\z/bin/md-editor\" %F"
+    got="$(grep '^Exec=' "$prefix/share/applications/md-editor.desktop")"
+    [ "$got" = "$expected" ] || bad "lanzador no válido: $got (se esperaba $expected)"
+fi
+
+# --- fetch-dictionaries.sh: sin ninguna licencia no hay paquete ---
+unset GITHUB_TOKEN
+if ! "$BASH" "$ROOT/scripts/fetch-dictionaries.sh" "$tmp/dicts" > "$tmp/out" 2>&1; then
+    bad "fetch-dictionaries.sh no termina bien"; cat "$tmp/out"
+fi
+[ -s "$tmp/dicts/licenses/es_ES/README_x.txt" ] || bad "fetch-dictionaries.sh no trae las licencias"
+if NO_API=1 "$BASH" "$ROOT/scripts/fetch-dictionaries.sh" "$tmp/dicts2" > /dev/null 2>&1; then
+    bad "fetch-dictionaries.sh acepta quedarse sin ninguna licencia"
+fi
+
+# --- check-qt-plugins.sh ---
+plugins="$tmp/plugins"
+mkdir -p "$plugins/platforms" "$plugins/imageformats" "$plugins/iconengines"
+touch "$plugins/platforms/libqxcb.so" "$plugins/imageformats/libqsvg.so" \
+      "$plugins/imageformats/libqjpeg.so" "$plugins/iconengines/libqsvgicon.so"
+"$BASH" "$ROOT/scripts/check-qt-plugins.sh" "$plugins" xcb > /dev/null \
+    || bad "check-qt-plugins.sh rechaza un paquete completo"
+rm "$plugins/imageformats/libqsvg.so"
+if "$BASH" "$ROOT/scripts/check-qt-plugins.sh" "$plugins" xcb > /dev/null 2>&1; then
+    bad "check-qt-plugins.sh no ve que falta el plugin de SVG"
+fi
+
+# Las herramientas de despliegue solo copian el plugin de SVG si el módulo Svg está entre lo
+# que se enlaza (macOS) o se les pide aparte (Linux).
+awk '/^if\(APPLE\)/ { mac = 1 } /^endif/ { mac = 0 }
+     mac && /target_link_libraries\(md-editor PRIVATE Qt6::Svg\)/ { ok = 1 } END { exit !ok }' \
+    "$ROOT/CMakeLists.txt" || bad "en macOS no se enlaza QtSvg: el DMG saldría sin su plugin"
+grep -q 'EXTRA_QT_MODULES="svg"' "$ROOT/.github/workflows/release.yml" \
+    || bad "release.yml no pide el módulo svg a linuxdeploy"
+
+# --- check-translations.sh: un lupdate que no comprueba nada no puede darse por bueno ---
+mkdir "$tmp/ts"
+echo '<TS/>' > "$tmp/ts/md-editor_en.ts"
+printf '#!/bin/sh\necho otra cosa\n' > "$tmp/bin/mudo"
+printf '#!/bin/sh\necho "    Found 3 source text(s) (0 new and 3 already existing)"\n' > "$tmp/bin/bueno"
+chmod +x "$tmp/bin/mudo" "$tmp/bin/bueno"
+for lupdate in "$tmp/no-existe" "$tmp/bin/mudo"; do
+    if "$BASH" "$ROOT/tests/check-translations.sh" "$lupdate" "$ROOT/src" "$tmp/ts" > /dev/null 2>&1; then
+        bad "check-translations.sh da por bueno $(basename "$lupdate")"
+    fi
+done
+"$BASH" "$ROOT/tests/check-translations.sh" "$tmp/bin/bueno" "$ROOT/src" "$tmp/ts" > /dev/null \
+    || bad "check-translations.sh rechaza unas traducciones al día"
+
+[ "$fail" -eq 0 ] && echo "Guiones OK."
+exit "$fail"

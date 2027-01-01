@@ -58,9 +58,9 @@ dipendenze esterne:
 
 ## Correzione ortografica (opzionale)
 
-Sottolinea le parole scritte male a seconda della lingua del documento (Visualizza → Correzione
-ortografica). La lingua viene scelta automaticamente (front matter, impostazione o sistema) o a mano (Visualizza
-→ Lingua di correzione). Il clic destro offre suggerimenti e l'aggiunta al dizionario
+Sottolinea le parole scritte male a seconda della lingua del documento (Visualizza → Controllo
+ortografico). La lingua viene scelta automaticamente (front matter, impostazione o sistema) o a mano (Visualizza
+→ Lingua del controllo ortografico). Il clic destro offre suggerimenti e l'aggiunta al dizionario
 personale. Richiede Hunspell; senza di esso, il resto funziona ugualmente.
 
 ## Diagrammi (opzionale)

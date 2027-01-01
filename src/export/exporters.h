@@ -7,6 +7,7 @@
 #include <QByteArray>
 #include <QList>
 #include <QString>
+#include <QTextCursor>
 
 class QPainter;
 class QRectF;
@@ -72,7 +73,8 @@ CjkScripts cjkScriptsIn(const QTextDocument *doc);
 CjkScripts cjkScriptsIn(const QString &text);
 
 /// \brief Valor de una clave del front matter (`clave: valor` o `clave = valor`), sin
-/// comillas envolventes; "" si no está. Sirve para leer `lang`/`language`/`title`.
+/// comillas, escapes ni comentario, y en una sola línea; "" si no está. Solo las claves del
+/// primer nivel. Sirve para leer `lang`/`language`/`title`.
 /// Función pura.
 QString frontMatterValue(const QString &frontMatter, const QString &key);
 
@@ -90,13 +92,15 @@ PdfInfo pdfDocumentInfo(const QString &frontMatter);
 /// \brief Lo que `toLatex` no ha podido trasladar tal cual, para poder avisar al
 /// usuario en vez de perderlo en silencio (que es lo que se hacía antes).
 struct LatexIssues {
-    /// El documento trae ideogramas chinos, kana japonés o hangul coreano: se
-    /// emiten (y el preámbulo se prepara para ellos), pero el .tex ya SOLO compila
-    /// con xelatex/lualatex, nunca con pdflatex.
+    /// El documento trae letras que pdflatex no compone (chino, cirílico, griego…): se
+    /// emiten (y el preámbulo se prepara para ellas), pero el .tex ya SOLO compila
+    /// con xelatex/lualatex.
     bool needsUnicodeEngine = false;
     /// Símbolos y emoji sin equivalente en LaTeX que se han descartado para no
     /// romper la compilación. Se descartaban ya; lo nuevo es contarlos.
     int droppedSymbols = 0;
+    /// Imágenes que no se han podido traer junto al .tex; en su sitio va su descripción.
+    int missingImages = 0;
 };
 
 /// \brief Serializa el documento a un .tex completo (preámbulo + cuerpo), con babel del
@@ -110,6 +114,11 @@ struct LatexIssues {
 /// solo informa de lo que ha pasado.
 QString toLatex(const QTextDocument *doc, const Language &language, const QString &title,
                 const QString &outputTexPath = QString(), LatexIssues *issues = nullptr);
+
+/// \brief Escribe en \p path el .tex y, a su lado, sus imágenes. Si falla, lo que hubiera de una
+/// exportación anterior se queda como estaba.
+bool writeLatex(const QTextDocument *doc, const QString &path, const Language &language,
+                const QString &title, QString *error, LatexIssues *issues = nullptr);
 
 /// \brief Devuelve el XML `styles.xml` que fija el idioma del ODF. Pura y testeable.
 QByteArray odfStylesXml(const Language &language);
@@ -144,20 +153,29 @@ struct DocxHyperlink {
     QString target;          ///< URL de destino
 };
 
+/// \brief La numeración de una lista: su nivel (desde 0) y el número en el que empieza. La primera
+/// que se recoge es el `w:num` 3 de numbering.xml, y las demás van seguidas.
+struct DocxNumbering {
+    int level = 0;
+    int start = 1;
+};
+
 /// \brief Serializa el documento a `word/document.xml` (OOXML completo). Si `images` no es
 /// nulo, las imágenes se reencodean a PNG y se registran ahí con su relación rId;
 /// si es nulo, se omiten. Igual con `hyperlinks`: si es nulo, el texto del enlace
 /// se emite con su estilo pero sin destino (no hay dónde declarar la relación).
+/// `numberings` recibe la numeración de cada lista numerada, para `docxNumberingXml`.
 /// `title`, si no está vacío, se emite como párrafo «Título».
 QString toDocxDocumentXml(const QTextDocument *doc, const QString &title,
                           QList<DocxImage> *images = nullptr,
-                          QList<DocxHyperlink> *hyperlinks = nullptr);
+                          QList<DocxHyperlink> *hyperlinks = nullptr,
+                          QList<DocxNumbering> *numberings = nullptr);
 
 /// \brief XML de estilos (encabezados, código, cita, título) con el idioma del documento.
 /// Puro y testeable aparte.
 QByteArray docxStylesXml(const Language &language);
 /// \brief XML de numeración (listas con viñetas y numeradas). Puro y testeable aparte.
-QByteArray docxNumberingXml();
+QByteArray docxNumberingXml(const QList<DocxNumbering> &numberings = {});
 
 /// \brief Escribe el documento como .docx en `path`, con el idioma y el título
 /// incrustados. Devuelve false y rellena *error si falla. `title` puede ir vacío.
@@ -210,9 +228,10 @@ struct EpubTocEntry {
 };
 
 /// \brief Pone un `id` a cada `<h1>`…`<h6>` del cuerpo (en orden de documento) para
-/// que el índice pueda enlazarlos, y devuelve el cuerpo modificado. Sin anclas, un
+/// que el índice pueda enlazarlos (`prefix` más su número), y devuelve el cuerpo modificado. Sin anclas, un
 /// índice con capítulos no puede saltar a ninguna parte. Función pura.
-QString epubAnchorHeadings(const QString &bodyInner);
+QString epubAnchorHeadings(const QString &bodyInner,
+                           const QString &prefix = QStringLiteral("sec"));
 
 /// \brief XML de navegación `nav.xhtml` del EPUB, con el índice anidado por niveles.
 /// Con `entries` vacío cae a una única entrada al documento. Pura.
@@ -239,7 +258,16 @@ bool writeEpub(const QTextDocument *doc, const QString &path, const Language &la
 ///
 /// `keepFontSizes`: conserva los tamaños en puntos. En un Markdown solo los tiene el
 /// código, y son los de pantalla; en una página web los ha puesto su autor.
-QTextDocument *cloneForExport(const QTextDocument *src, bool keepFontSizes = false);
+///
+/// `selection`: si es un cursor de `src` con algo seleccionado, el clon lleva solo eso, con el
+/// formato, los colores y los números de lista que tiene en el documento.
+QTextDocument *cloneForExport(const QTextDocument *src, bool keepFontSizes = false,
+                              const QTextCursor &selection = QTextCursor());
+
+/// \brief El documento como texto plano: cada párrafo en una línea, con la viñeta, el número o la
+/// casilla de los elementos de lista, el texto alternativo de las imágenes entre corchetes y cada
+/// fila de una tabla en una línea, separada por tabuladores. Espera un clon de `cloneForExport`.
+QString toPlainText(const QTextDocument *doc);
 
 /// \brief Encoge (nunca agranda) las imágenes de `doc` que sobresalen de `maxWidth`
 /// (en unidades del documento), conservando la proporción. Sin esto, una imagen más
@@ -248,15 +276,16 @@ QTextDocument *cloneForExport(const QTextDocument *src, bool keepFontSizes = fal
 /// de HTML/DOCX/LaTeX, que ya escalan). `dpiScale` es el factor con el que la
 /// maqueta agranda una imagen SIN tamaño explícito al pintar en el dispositivo
 /// (dpi del dispositivo / dpi lógico de pantalla); con tamaño explícito no aplica.
+/// El ancho es el del hueco de cada una (ver `mdimagefit`), no siempre el de la página. Con
+/// `maxHeight`, tampoco son más altas que eso: Qt trocearía entre hojas la que no quepa en una.
 /// Solo fija la anchura: la altura sin fijar sigue en automático y conserva la
 /// proporción sola. MUTA `doc` (pásale un clon, como hacen las rutas de impresión).
-void clampImagesToWidth(QTextDocument *doc, qreal maxWidth, qreal dpiScale = 1.0);
+void clampImagesToWidth(QTextDocument *doc, qreal maxWidth, qreal dpiScale = 1.0,
+                        qreal maxHeight = 0);
 
 /// \brief Fija en el mapa de recursos PERSISTENTE de `doc` las imágenes que ahora
-/// mismo solo se resuelven vía baseUrl (caché). `QTextDocument::print()` clona el
-/// documento por dentro, y ese clon copia los recursos pero NO la baseUrl ni la
-/// caché: sin esto, las imágenes de ruta relativa desaparecen de la impresión y
-/// del PDF cuando los números de página están desactivados (la rama `doc->print`).
+/// mismo solo se resuelven vía baseUrl (caché), que un clon pierde, y les da el icono de
+/// imagen rota a las que faltan: Qt las buscaría en el directorio de trabajo.
 /// MUTA `doc` (pásale un clon, como hacen las rutas de impresión).
 void bakeImageResources(QTextDocument *doc);
 
@@ -272,11 +301,15 @@ void bakeImageResources(QTextDocument *doc);
 /// carácter y no los toca esto.
 void paintDocumentPage(QPainter *painter, QTextDocument *doc, const QRectF &pageBody);
 
+/// \brief A qué altura del documento, ya maquetado en hojas de `pageHeight`, empieza cada una, y al
+/// final, dónde acaba la última. Casi siempre son múltiplos de `pageHeight`.
+QList<qreal> pageTops(const QTextDocument *doc, qreal pageHeight, int pages);
+
 /// \brief Vuelca `doc` en `printer` paginando A MANO con QPainter/newPage(), para
-/// poder añadir un pie con el número de página (`footerPageNumbers`). Reserva la
-/// franja del pie sobre el área imprimible y pinta el contenido de cada página
-/// recortado. Alternativa a `QTextDocument::print`, que no admite pies. MUTA el
-/// pageSize de `doc` (pásale un clon, como hacen las rutas de exportación).
+/// poder añadir un pie con el número de página (`footerPageNumbers`), que va en el margen
+/// y no cambia el reparto en hojas. Solo las páginas que pida `printer`. No sirve
+/// `QTextDocument::print`: numera siempre, y ni parte el código ni escala los márgenes. MUTA
+/// `doc` para ajustarlo al papel (pásale un clon, y uno nuevo cada vez).
 void paintPaginated(QPrinter *printer, QTextDocument *doc, bool footerPageNumbers);
 
 /// \brief ¿Está entero el PDF de `path`? Es lo único que se puede comprobar: QPrinter da por

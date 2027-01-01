@@ -1,5 +1,6 @@
 #include <QtTest>
 
+#include <QElapsedTimer>
 #include <QTextBlock>
 #include <QTextCursor>
 #include <QTextDocument>
@@ -27,6 +28,12 @@ private slots:
     void findIgnoresInsideFencedCode();
     void findIgnoresEscapedDollars();
     void findIgnoresPricesWithLeadingSpace();
+    void findFormulas_data();
+    void findFormulas();
+    void findIsFastWithManyDollars();
+    void emptyFormulasAreVisible();
+    void typedFormulasAreNormalized();
+    void argumentsWithoutBraces();
     void protectWrapsAllMath();
     void unprotectIsInverseOfProtect();
     void unprotectLeavesPlainInlineCodeAlone();
@@ -106,6 +113,144 @@ void TestMathBlocks::findIgnoresPricesWithLeadingSpace()
     // tras el `$` es un espacio.
     const QString s = QStringLiteral("Cuesta $ 5 y $ 10.");
     QCOMPARE(mdmath::findMath(s).size(), 0);
+}
+
+void TestMathBlocks::findFormulas_data()
+{
+    QTest::addColumn<QString>("md");
+    QTest::addColumn<QStringList>("formulas");
+    const auto row = [](const char *name, const char *md, const QStringList &formulas) {
+        QTest::newRow(name) << QString::fromUtf8(md) << formulas;
+    };
+    row("precio y bloque", "Precio $5 y $$x$$\n$$y$$", {"x", "y"});
+    row("precio y fórmula", "Cuesta $5 y sea $x$ la variable", {"x"});
+    row("precios y fórmulas", "Entre $5 y $10, con $a_1$ y $b_1$.", {"a_1", "b_1"});
+    row("precios pegados", "De $5-$10, US$5 y US$10, $5/$10 y $x$2", {"x"});
+    row("partida en varias líneas", "$a +\n  b$ y $x$\n$c\n= d$", {"a + b", "x", "c = d"});
+    row("partida en una cita", "> $a <\n> b$ y > $c", {"a < b"});
+    row("partida sin signos", "$f(x,\ny)$", {"f(x, y)"});
+    row("intervalo partido", "$x = (0,\n1]$ y $[0,\n1)$ y $a \\left[ b,\nc \\right)$ y $]0,\n1[$",
+        {"x = (0, 1]", "[0, 1)", "a \\left[ b, c \\right)", "]0, 1["});
+    row("partida y pegada a una letra", "the $(n -\n1)$th y $k\n+1$ésimo", {"(n - 1)", "k +1"});
+    row("partida con paréntesis de fuera", "(vale $a\nb) y c$ y (x $5 a\nb] o$ y $uno\n= b$c", {});
+    row("no pasa de un párrafo", "$a +\n\nb$ y\n\n- $c +\n- d$", {});
+    row("no pasa de un título ni de una tabla", "# $a +\nb$\n\n|$c|\n|-|\n|d$|", {});
+    row("no pasa de un salto forzado", "$a +  \nb$ y\n\n$c +\\\nd$", {});
+    row("precios en varias líneas", "Cuesta $5 y b\n10$ fin\n\nUS$5 y\nUS$10\n\n$5 más IVA,\no 20$", {});
+    row("precio y fórmula en la línea siguiente", "US$5 = a\n($x$) y $5 o\n$y$", {"x", "y"});
+    row("variables en varias líneas", "$HOME y\n$PATH, $HOME o\notro$", {});
+    row("órdenes de shell en varias líneas", "echo \"${A}\" =\n\"${B}\"\n\n[$a])\\s*(\n[$b]", {});
+    row("orden y espacio", "$\\alpha $ y $\\beta$", {"\\alpha $ y $\\beta"});
+    row("comilla escapada", "\\` $x$ `c`", {"x"});
+    row("código de dos líneas", "`b\n$c` y `$d` $x$", {"x"});
+    row("tras el cierre", "$$\na\n$$ y $x$ y $$\nb\n$$", {"\na\n", "x", "\nb\n"});
+    row("en una cita", "> $$\n> x\n>\n> + 1\n> $$", {"\nx\n\n+ 1\n"});
+    row("dos párrafos", "uno $$ a\n\ndos $$ b", {});
+    row("dos citas", "> uno $$ a\n\n> dos $$ b", {});
+    row("hasta una valla", "$$ a\n```\n$$\n```", {});
+    row("dos elementos", "- $$ a\n- $$ b", {});
+    row("bloque vacío", "$$\n\n$$", {"\n\n"});
+    row("línea en blanco tras un texto", "Sea $$\na\n\nb\n$$ fin", {"\na\n\nb\n"});
+    row("línea en blanco y órdenes", "Sea $$ \\sum\n\nx $$ fin", {" \\sum\n\nx "});
+    row("texto dentro de una con línea en blanco",
+        "$$\na = \\text{si \\textbf{todo el mundo} va}\n\nb\n$$",
+        {"\na = \\text{si \\textbf{todo el mundo} va}\n\nb\n"});
+    row("suelto al empezar el párrafo", "$$ es el PID.\n\nOtro.\n\n$$\n\\frac{a}{b}\n$$", {"\n\\frac{a}{b}\n"});
+    row("suelto al acabar el párrafo", "El PID es $$\n\n$$\n\\frac{a}{b}\n$$", {"\n\\frac{a}{b}\n"});
+    row("suelto delante de una lista", "$$ es el PID.\n\n- uno\n- dos\n\nUsa kill $$", {});
+    row("suelto con precios", "$$ y\n\n$x$ y $z$ $$", {"x", "z"});
+    row("signo al empezar línea en una lista", "- a\n- $$F = m a\n+ \\alpha v$$\n- b", {"F = m a\n+ \\alpha v"});
+    row("resta en una lista", "- $$x\n- y\n= z$$", {"x\n- y\n= z"});
+    // Dos `$$` en una misma frase. Con signos de fórmula, pegados o solos en la línea, sí lo son.
+    row("dos en una frase", "Usa kill $$ para el proceso y echo $$ para verlo", {});
+    row("dos en una frase y una fórmula", "Usa kill $$ para el proceso y $$x^2$$ fin", {"x^2"});
+    row("dos en las líneas de una cita", "> Usa $$ para\n> el proceso y $$ otro", {});
+    row("una palabra suelta", "Precio $$ luego $$ fin", {});
+    row("palabras con signos", "v es $$ velocidad = espacio / tiempo $$ aquí", {" velocidad = espacio / tiempo "});
+    row("resta en una frase", "es $$ ingresos - gastos $$ cada mes", {" ingresos - gastos "});
+    row("función en una frase", "es $$ sin(alfa) $$ siempre", {" sin(alfa) "});
+    row("función de dos variables", "Se usa $$ beta(x, y) $$ aquí", {" beta(x, y) "});
+    row("prima y cifra", "y $$ alfa' $$ o $$ 2 alfa $$ así", {" alfa' ", " 2 alfa "});
+    row("una frase con paréntesis", "Usa $$ para el proceso - el padre (o el hijo) - y $$ fin", {});
+    row("palabras pegadas", "la $$velocidad media$$ aquí", {"velocidad media"});
+    row("palabras solas en su línea", "$$ area total $$", {" area total "});
+    row("palabras solas en su celda", "|$$ area total $$|\n|---|", {" area total "});
+    row("párrafos sin signos", "Un $$ a\n\nb $$ cosa", {});
+    row("línea en blanco y palabras", "$$\na + b\n\nsi no hay nada que ver\n$$", {"\na + b\n\nsi no hay nada que ver\n"});
+    row("suelto solo en su línea", "El PID:\n\n$$\n\ntexto largo de verdad\n\n$$\n\\frac{a}{b}\n$$", {"\n\\frac{a}{b}\n"});
+    row("elemento numerado", "1. cd $$\n2. $x$\n\n   $$\n   a\n   $$", {"x", "\n   a\n   "});
+}
+
+void TestMathBlocks::findFormulas()
+{
+    QFETCH(QString, md);
+    QFETCH(QStringList, formulas);
+    QStringList found;
+    const QList<mdmath::Span> spans = mdmath::findMath(md);
+    for (const mdmath::Span &span : spans)
+        found << span.content;
+    QCOMPARE(found, formulas);
+}
+
+// Era cúbico: 14 000 caracteres en una línea, diez segundos.
+void TestMathBlocks::findIsFastWithManyDollars()
+{
+    QElapsedTimer timer;
+    timer.start();
+    QCOMPARE(mdmath::findMath(QStringLiteral("`b` $a ").repeated(4000)).size(), 0);
+    QVERIFY2(timer.elapsed() < 3000, qPrintable(QString::number(timer.elapsed())));
+}
+
+void TestMathBlocks::emptyFormulasAreVisible()
+{
+    for (const char *tex : {"{}", "\\!", "\\text{}", "\n\n", " "}) {
+        const QList<mdmath::MathRun> runs = mdmath::renderFormulaRuns(QString::fromLatin1(tex), true);
+        QCOMPARE(runs.size(), 1);
+        QVERIFY2(!runs.first().text.trimmed().isEmpty(), tex);
+        QVERIFY(runs.first().fmt.boolProperty(mdmath::IsMathProperty));
+    }
+}
+
+void TestMathBlocks::typedFormulasAreNormalized()
+{
+    const auto check = [](const char *typed, bool block, const char *tex, bool isBlock, bool ok) {
+        QString text = QString::fromUtf8(typed);
+        const bool readable = mdmath::normalizeInput(text, block);
+        QVERIFY2(readable == ok, typed);
+        if (!ok)
+            return;
+        QCOMPARE(text, QString::fromUtf8(tex));
+        QCOMPARE(block, isBlock);
+    };
+    check(" x^2 ", false, "x^2", false, true);
+    check("\\frac{a}{b} +\nb", false, "\\frac{a}{b} + b", false, true);
+    check("a +\nb", true, "a +\nb", true, true);
+    check("$x^2$", true, "x^2", true, true);
+    check("$$x^2$$", true, "x^2", true, true);
+    check("$$x^2$$", false, "x^2", true, true);
+    check("x\\", false, "", false, false);
+    check("a $ b", false, "", false, false);
+    check("a \\$ b", false, "a \\$ b", false, true);
+    check("", false, "", false, false);
+}
+
+void TestMathBlocks::argumentsWithoutBraces()
+{
+    const QList<QPair<const char *, const char *>> cases = {
+        {"\\hat x", "x\u0302"}, {"\\mathcal L", "ℒ"}, {"\\mathbf x", "x"}, {"\\mathbb R", "ℝ"},
+        {"\\mathbb{E}[X]", "𝔼[X]"}, {"\\mathbb{F}_2", "𝔽₂"}, {"\\frac12", "1⁄2"},
+        {"\\frac 1 2", "1⁄2"}, {"x_\\text{max}", "xₘₐₓ"}, {"x^ 2", "x²"}, {"\\binom nk", "C(n, k)"},
+        {"\\sqrt2", "√2"}, {"\\hat\\alpha b", "α\u0302 b"}, {"\\hat", "\\hat"},
+        {"\\|x\\|", "‖x‖"}, {"\\left\\|x\\right\\|", "‖x‖"}, {"a \\\\[4pt] b", "a   b"},
+        {"|x| = \\begin{cases}x & y\\\\[2pt] -x & z \\\\ \\end{cases}!", "|x| = {x, y; -x, z!"},
+        {"\\begin{Vmatrix}a_1&\\begin{matrix}1&2\\end{matrix}\\end{Vmatrix}", "‖a₁, 1, 2‖"},
+        {"\\begin{array}{c|c}1&2\\end{array}", "1, 2"},
+        {"\\begin{aligned}a&=b\\\\c&=d\\end{aligned}", "a =b; c =d"},
+    };
+    for (const auto &[tex, text] : cases)
+        QCOMPARE(mdmath::texToUnicode(QString::fromUtf8(tex)), QString::fromUtf8(text));
+    // Sin límite de órdenes seguidas.
+    QVERIFY(!mdmath::texToUnicode(QStringLiteral("\\hat").repeated(20000)).isEmpty());
 }
 
 void TestMathBlocks::protectWrapsAllMath()

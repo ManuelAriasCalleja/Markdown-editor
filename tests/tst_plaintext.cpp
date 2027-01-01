@@ -400,6 +400,9 @@ void TestPlainText::newPlainTextDocument()
 
 void TestPlainText::untitledTextDraftKeepsItsFormat()
 {
+    // Los que hayan dejado las pruebas anteriores: lo recuperado se vuelve a guardar al momento.
+    for (const auto &draft : RecoveryManager::leftoverDrafts())
+        RecoveryManager::removeDraft(draft);
     RecoveryManager r;
     r.saveDraft(QString(), QStringLiteral("a\nb\n\n\n"), true);
     const auto drafts = RecoveryManager::leftoverDrafts();

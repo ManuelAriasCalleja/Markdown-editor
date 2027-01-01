@@ -3,10 +3,31 @@
 #include <QAction>
 #include <QApplication>
 #include <QKeySequence>
+#include <QMenu>
 #include <QMenuBar>
+#include <QScopedValueRollback>
 #include <QSet>
 
+#include <private/qguiapplication_p.h>
+#include <qpa/qplatformtheme.h>
+
 #include "mainwindow.h"
+
+namespace {
+// Un escritorio con los atajos estándar de otro: en offscreen Qt usa los de Windows.
+class DesktopTheme : public QPlatformTheme
+{
+public:
+    explicit DesktopTheme(KeyboardSchemes scheme) : m_scheme(scheme) {}
+    QVariant themeHint(ThemeHint hint) const override
+    {
+        return hint == KeyboardScheme ? QVariant(int(m_scheme)) : QPlatformTheme::themeHint(hint);
+    }
+
+private:
+    KeyboardSchemes m_scheme;
+};
+} // namespace
 
 // Atajos de teclado de la ventana principal. Nacen de tres fallos reales, los tres
 // invisibles desde el código: un atajo puede estar «puesto» y no funcionar.
@@ -34,6 +55,9 @@ private slots:
     void findNextAndPreviousAreBound();
     void preferencesHasAShortcut();
     void noTwoActionsShareAShortcut();
+    void f10OpensTheMenuBar();
+    void documentedShortcutsOnEveryDesktop_data();
+    void documentedShortcutsOnEveryDesktop();
 
 private:
     // Busca una acción por su texto visible en todos los menús de la ventana.
@@ -122,6 +146,81 @@ void TestShortcuts::noTwoActionsShareAShortcut()
             owner.insert(key, a->text());
         }
     }
+}
+
+// El manual lo promete, y Qt por sí solo no lo hace en Linux.
+void TestShortcuts::f10OpensTheMenuBar()
+{
+    MainWindow w;
+    if (w.menuBar()->isNativeMenuBar())
+        QSKIP("En macOS la barra de menús es del sistema");
+    w.show();
+    QVERIFY(QTest::qWaitForWindowActive(&w));
+    QTest::keyClick(&w, Qt::Key_F10);
+    QAction *first = w.menuBar()->actions().constFirst();
+    QCOMPARE(w.menuBar()->activeAction(), first);
+    QVERIFY(first->menu()->isVisible());
+    first->menu()->close();
+
+    // Oculta (modo sin distracciones), no se abre un menú suelto.
+    w.menuBar()->hide();
+    QTest::keyClick(&w, Qt::Key_F10);
+    QVERIFY(!first->menu()->isVisible());
+}
+
+void TestShortcuts::documentedShortcutsOnEveryDesktop_data()
+{
+    QTest::addColumn<int>("scheme");
+    QTest::newRow("Windows") << int(QPlatformTheme::WindowsKeyboardScheme);
+    QTest::newRow("X11") << int(QPlatformTheme::X11KeyboardScheme);
+    QTest::newRow("KDE") << int(QPlatformTheme::KdeKeyboardScheme);
+    QTest::newRow("GNOME") << int(QPlatformTheme::GnomeKeyboardScheme);
+}
+
+// Lo que promete la tabla del manual. Con las constantes de Qt a secas, Ctrl+H no hacía nada en
+// algunos escritorios, y Ctrl+Y en ninguno de Linux.
+void TestShortcuts::documentedShortcutsOnEveryDesktop()
+{
+    QFETCH(int, scheme);
+    DesktopTheme theme{QPlatformTheme::KeyboardSchemes(scheme)};
+    const QScopedValueRollback<QPlatformTheme *> restore(QGuiApplicationPrivate::platform_theme,
+                                                         &theme);
+    MainWindow w;
+    const QList<QPair<QString, QString>> documented{
+        {QStringLiteral("Nuevo"), QStringLiteral("Ctrl+N")},
+        {QStringLiteral("Abrir..."), QStringLiteral("Ctrl+O")},
+        {QStringLiteral("Guardar"), QStringLiteral("Ctrl+S")},
+        {QStringLiteral("Guardar como..."), QStringLiteral("Ctrl+Shift+S")},
+        {QStringLiteral("Imprimir..."), QStringLiteral("Ctrl+P")},
+        {QStringLiteral("Salir"), QStringLiteral("Ctrl+Q")},
+        {QStringLiteral("Cerrar pestaña"), QStringLiteral("Ctrl+W")},
+        {QStringLiteral("Deshacer"), QStringLiteral("Ctrl+Z")},
+        {QStringLiteral("Rehacer"), QStringLiteral("Ctrl+Y")},
+        {QStringLiteral("Rehacer"), QStringLiteral("Ctrl+Shift+Z")},
+        {QStringLiteral("Buscar..."), QStringLiteral("Ctrl+F")},
+        {QStringLiteral("Reemplazar..."), QStringLiteral("Ctrl+H")},
+        {QStringLiteral("Negrita"), QStringLiteral("Ctrl+B")},
+        {QStringLiteral("Cursiva"), QStringLiteral("Ctrl+I")},
+        {QStringLiteral("Subrayado"), QStringLiteral("Ctrl+U")},
+        {QStringLiteral("Superíndice"), QStringLiteral("Ctrl+Shift+E")},
+        {QStringLiteral("Aumentar letra"), QStringLiteral("Ctrl++")},
+        {QStringLiteral("Reducir letra"), QStringLiteral("Ctrl+-")},
+        {QStringLiteral("Manual"), QStringLiteral("F1")},
+    };
+    for (const auto &[name, keys] : documented) {
+        const QAction *action = actionNamed(w, name);
+        QVERIFY2(action, qPrintable(name));
+        QVERIFY2(action->shortcuts().contains(QKeySequence(keys)),
+                 qPrintable(name + QStringLiteral(": ")
+                            + QKeySequence::listToString(action->shortcuts())));
+    }
+    // El «+» del zoom está en la tecla del «=», con Mayús o sin ella: nadie más puede usarla.
+    for (const QAction *a : allActions(w))
+        for (const QKeySequence &seq : a->shortcuts())
+            QVERIFY2(seq != QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_Equal)
+                         && seq != QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_Plus),
+                     qPrintable(a->text()));
+    noTwoActionsShareAShortcut();
 }
 
 QTEST_MAIN(TestShortcuts)

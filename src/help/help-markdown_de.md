@@ -37,7 +37,7 @@ beginnen.
 ```
 
 Bis zu sechs Ebenen (`######`). In md-editor können Sie sie auch über
-**Format → Überschrift** oder mit Ctrl+1 … Ctrl+6 anwenden.
+**Format → H1** … **H6** oder mit Ctrl+1 … Ctrl+6 anwenden.
 
 ## Hervorhebung
 

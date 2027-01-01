@@ -24,6 +24,15 @@ struct Range {
 /// \brief Los trozos de `markdown` que son código en línea, comillas incluidas y en orden.
 QList<Range> inlineCode(const QString &markdown);
 
+/// \brief Antes de `setMarkdown`: si el código empieza por un espacio o un salto de línea y su cierre va al
+/// principio de otra, Qt lo cierra pero deja además las comillas en el texto. Y unas rayas dentro de él
+/// (`|-|-|`) le parecen las de una tabla. En los dos casos, las dos líneas en una.
+QString joinLines(const QString &markdown);
+
+/// Al guardar, en la copia y antes que nada: las letras de un bloque de código que se ha unido a un
+/// párrafo solo llevan la familia. Qt las escribe como código, y lo han de ser también para las demás.
+void markCode(QTextDocument *clone);
+
 /// \brief Los trozos de `markdown` en los que hay texto: ni bloques de código ni código en línea.
 QList<Range> outsideCode(const QString &markdown);
 
@@ -36,11 +45,11 @@ void unescapeCellPipes(QTextDocument *doc);
 QString spanMarkdown(const QString &code);
 
 /// \brief En `clone`, la copia que se va a serializar, sustituye por centinelas los code spans.
-/// \return El Markdown de cada uno, en orden.
+/// \return El código de cada uno, en orden.
 QStringList replaceWithSentinels(QTextDocument *clone);
 
-/// \brief Vuelve a poner en el Markdown ya escrito los code spans de `spans`.
-QString restoreFromSentinels(const QString &markdown, const QStringList &spans);
+/// \brief Vuelve a poner en el Markdown ya escrito los code spans de `codes`. Los seguidos, en uno solo.
+QString restoreFromSentinels(const QString &markdown, const QStringList &codes);
 
 }  // namespace mdcodespan
 

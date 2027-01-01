@@ -35,7 +35,7 @@ Pentru randarea **diagramelor** (opțional, în timpul execuției) trebuie să a
 ### Compilare
 
 ```bash
-cmake -S . -B build && cmake --build build
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build
 ./build/md-editor [archivo.md]
 ```
 
@@ -43,11 +43,12 @@ Pe Windows poți folosi generatorul *Visual Studio 17 2022*.
 
 ### Instalare pe Linux
 
-Scriptul `install.sh` compilează o versiune de dimensiune minimă și instalează binarul,
+Scriptul `install.sh` compilează programul și instalează binarul,
 lansatorul `.desktop` și pictogramele de desktop:
 
 ```bash
 sudo ./install.sh                    # în /usr/local
+sudo ./install.sh -m                 # versiune de dimensiune minimă
 PREFIX="$HOME/.local" ./install.sh   # instalare la nivel de utilizator, fără sudo
 ```
 

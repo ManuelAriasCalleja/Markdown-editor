@@ -35,7 +35,7 @@ Voor het renderen van **diagrammen** (optioneel, tijdens uitvoering) moet `mmdc`
 ### Compileren
 
 ```bash
-cmake -S . -B build && cmake --build build
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build
 ./build/md-editor [archivo.md]
 ```
 
@@ -43,11 +43,12 @@ Op Windows kun je de generator *Visual Studio 17 2022* gebruiken.
 
 ### Installeren op Linux
 
-Het script `install.sh` compileert een build met minimale grootte en installeert het
+Het script `install.sh` compileert het programma en installeert het
 binaire bestand, de `.desktop`-starter en de bureaubladpictogrammen:
 
 ```bash
 sudo ./install.sh                    # in /usr/local
+sudo ./install.sh -m                 # build met minimale grootte
 PREFIX="$HOME/.local" ./install.sh   # gebruikersinstallatie, zonder sudo
 ```
 

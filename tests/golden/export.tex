@@ -6,17 +6,25 @@
 \else
   \usepackage{fontspec}
 \fi
+\PassOptionsToPackage{shorthands=:;!?}{babel}
 \usepackage[spanish]{babel}
+\spanishdecimal{.}
 \usepackage{amsmath}
 \usepackage{amssymb}
 \usepackage[normalem]{ulem}
-\usepackage{alltt}
+\usepackage{textcomp}
+\usepackage{pmboxdraw}
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{fvextra}
+\fvset{commandchars=\\\{\},breaklines,breakanywhere,breakanywheresymbolpre={}}
 \usepackage{graphicx}
 \usepackage[export]{adjustbox}
 \usepackage{hyperref}
 \title{Documento de prueba}
 \author{}
 \date{}
+\sloppy
 \begin{document}
 \maketitle
 \section{Título principal}
@@ -36,20 +44,21 @@ Párrafo con \textbf{negrita}, \textit{cursiva}, \texttt{código} y un \href{htt
 una cita a dos líneas
 
 \end{quote}
-\begin{tabular}{lr}
+\begin{longtable}{lr}
 \hline
 Col A & \textbf{Col B} \\
 \hline
+\endhead
 1 & 2 \\
 \hline
 3 & 4 \\
 \hline
-\end{tabular}
+\end{longtable}
 
-\begin{alltt}
+\begin{Verbatim}
 int x = 0;
 return x;
-\end{alltt}
+\end{Verbatim}
 Caracteres especiales: 100\% de a \& b, \#1, \$5 y \uline{guion}.
 
 \end{document}

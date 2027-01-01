@@ -41,7 +41,8 @@ for a in "$@"; do
         *)                     args+=("$a") ;;
     esac
 done
-set -- "${args[@]}"
+# Sin el rodeo, el bash 3.2 de macOS da un array vacío por «unbound variable» (set -u).
+set -- ${args[@]+"${args[@]}"}
 
 MINIMIZE=0
 RUN=0
@@ -77,13 +78,17 @@ if [ "$MINIMIZE" -eq 1 ]; then
 else
     BUILD_DIR="build"
     echo "==> Configurando en $BUILD_DIR/"
-    cmake -S . -B "$BUILD_DIR"
+    # Release: sin tipo de build, CMake compila sin optimizar.
+    cmake -S . -B "$BUILD_DIR" -DCMAKE_BUILD_TYPE=Release
 fi
 
 echo "==> Compilando..."
-cmake --build "$BUILD_DIR" -j "$(nproc)"
+# macOS no tiene nproc.
+cmake --build "$BUILD_DIR" -j "$(nproc 2>/dev/null || sysctl -n hw.ncpu)"
 
 BIN="$BUILD_DIR/md-editor"
+# En macOS el ejecutable va dentro de un .app.
+[ -d "$BIN.app" ] && BIN="$BIN.app/Contents/MacOS/md-editor"
 echo "==> Compilación correcta: $BIN ($(du -h "$BIN" | cut -f1))"
 
 # --- Ejecutar si se pidió y la compilación fue bien (llegamos hasta aquí) ---

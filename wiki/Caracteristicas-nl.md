@@ -62,7 +62,7 @@ externe afhankelijkheden:
 
 Onderstreept verkeerd gespelde woorden naargelang de taal van het document (Beeld →
 Spellingcontrole). De taal wordt vanzelf gekozen (front matter, instelling of systeem)
-of handmatig (Beeld → Controletaal). Rechtsklik biedt suggesties en toevoegen aan het
+of handmatig (Beeld → Taal van spellingcontrole). Rechtsklik biedt suggesties en toevoegen aan het
 persoonlijke woordenboek. Vereist Hunspell; zonder dit werkt de rest gewoon door.
 
 ## Diagrammen (optioneel)
@@ -110,7 +110,7 @@ Ctrl+F / Ctrl+H, met vorige/volgende, alles vervangen en hoofdlettergevoeligheid
 
 - **Recente bestanden**, openen door slepen en bevestiging van niet-opgeslagen
   wijzigingen.
-- **Documentsjablonen** (Bestand → Nieuw vanuit sjabloon).
+- **Documentsjablonen** (Bestand → Nieuw van sjabloon).
 - **Front matter** YAML/TOML letterlijk behouden.
 - **Bewaking van het bestand op schijf**: detecteert externe wijzigingen en biedt aan
   om opnieuw te laden.

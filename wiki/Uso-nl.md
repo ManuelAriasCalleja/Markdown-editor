@@ -7,7 +7,7 @@
 - **Tabbladen**: elk geopend document neemt zijn eigen tabblad in; sluit er een met
   Ctrl+W. Bij het opnieuw opstarten worden de tabbladen van de laatste sessie
   heropend.
-- **Nieuw vanuit sjabloon** (Bestand → Nieuw vanuit sjabloon) vertrekt van een reeds
+- **Nieuw van sjabloon** (Bestand → Nieuw van sjabloon) vertrekt van een reeds
   voorbereid Markdown-geraamte.
 - **Recente openen** toont je laatste documenten.
 - Je kunt ook een bestand naar het venster slepen en neerzetten om het te openen.
@@ -76,7 +76,7 @@ afbeelding onder het blok. Ontbreekt het, dan zie je de opdracht om het te insta
 ## Spellingcontrole
 
 Schakel deze in via Beeld → Spellingcontrole (vereist Hunspell). De taal wordt gekozen
-op basis van die van het document of handmatig via Beeld → Controletaal. Rechtsklik op
+op basis van die van het document of handmatig via Beeld → Taal van spellingcontrole. Rechtsklik op
 een onderstreept woord biedt suggesties en toevoegen aan het persoonlijke woordenboek.
 
 ## Weergavemodi

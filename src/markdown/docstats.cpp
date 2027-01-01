@@ -8,6 +8,10 @@
 #include <QStringList>
 #include <QStringView>
 
+#include "sentinels.h"
+
+#include <algorithm>
+
 namespace {
 
 // ¿Es un carácter de una escritura que no separa las palabras con espacios y en la
@@ -65,6 +69,9 @@ mdstats::DocStats mdstats::analyze(const QString &input, int wordsPerMinute)
     // normalizamos a '\n' para contar líneas y caracteres igual que el editor.
     QString text = input;
     text.replace(QChar(QChar::ParagraphSeparator), QLatin1Char('\n'));
+    text.replace(QChar(QChar::LineSeparator), QLatin1Char('\n'));
+    // Y entre las celdas de una tabla, dos que no son espacio: contaban como una palabra.
+    std::replace_if(text.begin(), text.end(), mdsentinel::isFrameMark, QLatin1Char('\n'));
 
     DocStats st;
 

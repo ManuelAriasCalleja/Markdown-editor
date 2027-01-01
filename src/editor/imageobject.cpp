@@ -3,6 +3,8 @@
 
 #include "imageobject.h"
 
+#include "imagefit.h"
+
 #include <QAbstractTextDocumentLayout>
 #include <QColor>
 #include <QImage>
@@ -10,6 +12,7 @@
 #include <QPainter>
 #include <QPen>
 #include <QPixmap>
+#include <QTextBlock>
 #include <QTextCharFormat>
 #include <QTextDocument>
 #include <QUrl>
@@ -48,7 +51,7 @@ QImage imageForFormat(QTextDocument *doc, const QString &name)
 
 }  // namespace
 
-QSizeF ImageObject::intrinsicSize(QTextDocument *doc, int /*posInDocument*/,
+QSizeF ImageObject::intrinsicSize(QTextDocument *doc, int posInDocument,
                                   const QTextFormat &format)
 {
     const QImage image = imageForFormat(doc, format.toImageFormat().name());
@@ -57,8 +60,21 @@ QSizeF ImageObject::intrinsicSize(QTextDocument *doc, int /*posInDocument*/,
 
     qreal w = image.width() * m_scale;
     qreal h = image.height() * m_scale;
-    // Nunca más ancha que la vista (textWidth = ancho de maquetado del editor).
-    const qreal maxW = doc->textWidth() - kClampMargin;
+    // Nunca más ancha que la vista (textWidth = ancho de maquetado del editor), ni que el hueco
+    // que le dejen su lista, su cita o su celda.
+    qreal maxW = doc->textWidth() - kClampMargin;
+    if (maxW > 0) {
+        if (doc->revision() != m_columnsRevision || doc->defaultFont() != m_columnsFont) {
+            m_columns.clear();
+            m_columnsRevision = doc->revision();
+            m_columnsFont = doc->defaultFont();
+        }
+        maxW = mdimagefit::availableWidth(
+            doc->findBlock(posInDocument), maxW, w, [this, doc](const QTextImageFormat &other) {
+                const QImage neighbour = imageForFormat(doc, other.name());
+                return (neighbour.isNull() ? kMissingSize : neighbour.width()) * m_scale;
+            }, &m_columns);
+    }
     if (maxW > 0 && w > maxW) {
         h *= maxW / w;
         w = maxW;

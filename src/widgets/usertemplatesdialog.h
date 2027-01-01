@@ -35,6 +35,10 @@ public:
     /// selecciona y enfoca el nombre. Para el flujo «Guardar como plantilla…».
     void startNewFromBody(const QString &body);
 
+public slots:
+    /// \brief No se cierra si alguna entrada con texto se ha quedado sin nombre: lo pide.
+    void accept() override;
+
 private:
     void loadSelectionIntoEditors();
     void addTemplate();

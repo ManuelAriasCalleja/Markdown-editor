@@ -9,11 +9,14 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
+#include <QMessageBox>
 #include <QPlainTextEdit>
 #include <QPushButton>
+#include <QSignalBlocker>
 #include <QVBoxLayout>
 
 #include "doctemplates.h"
+#include "literaltext.h"
 
 UserTemplatesDialog::UserTemplatesDialog(const QList<mdusertemplate::UserTemplate> &initial,
                                          QWidget *parent)
@@ -56,7 +59,7 @@ UserTemplatesDialog::UserTemplatesDialog(const QList<mdusertemplate::UserTemplat
     columns->addLayout(editColumn, 2);
 
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
-    connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
+    connect(buttons, &QDialogButtonBox::accepted, this, &UserTemplatesDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
 
     auto *root = new QVBoxLayout(this);
@@ -90,7 +93,7 @@ UserTemplatesDialog::UserTemplatesDialog(const QList<mdusertemplate::UserTemplat
         const int i = currentIndex();
         if (m_loading || i < 0)
             return;
-        m_templates[i].body = m_bodyEdit->toPlainText();
+        m_templates[i].body = mdliteral::textOf(m_bodyEdit->document());
     });
 
     rebuildList();
@@ -158,7 +161,27 @@ void UserTemplatesDialog::removeSelected()
     const int i = currentIndex();
     if (i < 0 || i >= m_templates.size())
         return;
-    m_templates.removeAt(i);
-    delete m_list->takeItem(i);
-    // currentRowChanged recoloca la selección y refresca los editores.
+    {
+        // takeItem() cambia de fila antes de quitar la suya: los campos enseñarían la entrada
+        // de al lado, y lo que se escribiera iría a parar a la seleccionada.
+        const QSignalBlocker blocker(m_list);
+        m_templates.removeAt(i);
+        delete m_list->takeItem(i);
+    }
+    loadSelectionIntoEditors();
+}
+
+void UserTemplatesDialog::accept()
+{
+    // Sin nombre no se guardaría, y el texto se perdería sin decir nada.
+    for (int i = 0; i < m_templates.size(); ++i) {
+        if (!m_templates[i].name.trimmed().isEmpty() || m_templates[i].body.isEmpty())
+            continue;
+        m_list->setCurrentRow(i);
+        QMessageBox::warning(this, windowTitle(),
+                             tr("Esta plantilla no tiene nombre. Ponle uno para guardarla, o elimínala."));
+        m_nameEdit->setFocus();
+        return;
+    }
+    QDialog::accept();
 }

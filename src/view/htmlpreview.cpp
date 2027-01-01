@@ -4,6 +4,7 @@
 #include "htmlpreview.h"
 
 #include "htmlpage.h"
+#include "localresource.h"
 #include "svgimage.h"
 
 #include <QHBoxLayout>
@@ -25,11 +26,12 @@ public:
 
     QVariant loadResource(int type, const QUrl &name) override
     {
+        QVariant resource = mdresource::load(type, name, document()->baseUrl());
         // Vacío pero no nulo: con un nulo, QTextDocument lo intentaría cargar por su cuenta.
-        if (name.scheme() != QLatin1String("data") && !mdhtmlpage::isRegularLocalFile(name))
-            return type == QTextDocument::ImageResource ? QVariant(mdhtmlpage::blockedImage())
-                                                        : QVariant(QByteArray(""));
-        return QTextBrowser::loadResource(type, name);
+        if (!resource.isNull() && resource != QVariant(QByteArray("")))
+            return resource;
+        return type == QTextDocument::ImageResource ? QVariant(mdhtmlpage::blockedImage())
+                                                    : QVariant(QByteArray(""));
     }
 };
 
@@ -44,17 +46,14 @@ public:
         // Al arrastrar el divisor se estira la imagen que hay y se redibuja al parar.
         m_redraw.setSingleShot(true);
         m_redraw.setInterval(150);
-        QObject::connect(&m_redraw, &QTimer::timeout, this, [this] { draw(); });
+        QObject::connect(&m_redraw, &QTimer::timeout, this, [this] { draw(m_source, m_image.size()); });
     }
 
     bool show(const QString &svg)
     {
-        const QImage image = render(svg);
-        if (image.isNull())
+        if (!draw(svg, QSize()))
             return false;
         m_source = svg;
-        m_image = image;
-        update();
         return true;
     }
 
@@ -94,14 +93,21 @@ protected:
 
 private:
     QSize room() const { return (size() - QSize(16, 16)).expandedTo(QSize(1, 1)); }
-    QImage render(const QString &svg) const
+
+    // Si al tamaño del panel costaría demasiado, se estira un dibujo más pequeño: el que ya hay, de
+    // tamaño `current`, si no sale uno mayor.
+    bool draw(const QString &svg, const QSize &current)
     {
-        return mdsvg::render(svg, room() * devicePixelRatioF());
-    }
-    void draw()
-    {
-        m_image = render(m_source);
-        update();
+        for (int part = 1; part <= 4; part *= 2) {
+            const QImage image = mdsvg::render(svg, room() * devicePixelRatioF() / part);
+            if (image.isNull())
+                continue;
+            if (part == 1 || image.width() > current.width())
+                m_image = image;
+            update();
+            return true;
+        }
+        return false;
     }
 
     QTimer m_redraw;
@@ -161,7 +167,7 @@ void HtmlPreview::setContent(const QString &html, const QUrl &baseUrl)
     const int scroll = m_view->verticalScrollBar()->value();
     m_baseUrl = baseUrl;
     m_view->document()->setBaseUrl(baseUrl);
-    m_view->setHtml(mdhtmlpage::withoutDeepTables(html));
+    m_view->setHtml(mdhtmlpage::prepared(html));
     m_view->verticalScrollBar()->setValue(scroll);
 }
 

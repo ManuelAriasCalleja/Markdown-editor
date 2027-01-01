@@ -19,6 +19,9 @@ namespace mdhtmlpage {
 /// dispositivos (`/dev/zero` no se acaba nunca).
 bool isRegularLocalFile(const QUrl &url);
 
+/// \brief ¿Es una ruta que Windows manda a la red (`\\servidor\x`, `\??\UNC\servidor\x`)?
+bool isNetworkPath(QString path);
+
 /// \brief Lo que se enseña en el sitio de una imagen que no se debe leer. Tiene que ser una imagen
 /// de verdad: si el recurso no lo es, Qt abre por su cuenta el archivo que nombra la página.
 QImage blockedImage();
@@ -30,6 +33,18 @@ QImage blockedImage();
 QString withoutDeepTables(const QString &html);
 
 inline constexpr int kMaxTableDepth = 10;
+
+/// \brief `html` sin las etiquetas anidadas a más de `kMaxDepth` niveles, o de `kMaxUnclosed` las que no se
+/// cierran: queda su contenido.
+///
+/// Lo que tarda Qt crece con el cuadrado de la profundidad, y basta con no cerrar las etiquetas.
+QString withoutDeepTags(const QString &html);
+
+inline constexpr int kMaxDepth = 500;
+inline constexpr int kMaxUnclosed = 1000;
+
+/// \brief La página lista para dársela a Qt: las dos cosas anteriores.
+QString prepared(const QString &html);
 
 /// \brief Documento con la página ya cargada, para exportarla o imprimirla. Las imágenes
 /// que no se deben leer quedan sin ruta, también en sus clones.

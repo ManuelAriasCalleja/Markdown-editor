@@ -3,7 +3,8 @@
 
 #include "diskwatcher.h"
 
-#include <QFile>
+#include "diskfile.h"
+
 #include <QFileInfo>
 #include <QFileSystemWatcher>
 #include <QTimer>
@@ -25,14 +26,14 @@ DiskWatcher::DiskWatcher(QObject *parent)
     m_missing = new QTimer(this);
     m_missing->setInterval(1000);
     connect(m_missing, &QTimer::timeout, this, [this] {
-        if (!QFileInfo::exists(m_path))
+        if (m_gone && !QFileInfo::exists(m_path))
             return;
         m_missing->stop();
         m_debounce->start();  // quien lo recrea puede estar escribiéndolo todavía
     });
 }
 
-void DiskWatcher::watch(const QString &path)
+void DiskWatcher::watch(const QString &path, const QByteArray &bytes)
 {
     // Deja de vigilar lo anterior y vigila el archivo actual (si lo hay en disco).
     const QStringList watched = m_watcher->files();
@@ -40,27 +41,24 @@ void DiskWatcher::watch(const QString &path)
         m_watcher->removePaths(watched);
     m_path = path;
     m_missing->stop();
-    if (!path.isEmpty() && QFileInfo::exists(path))
+    m_gone = false;
+    m_snapshot = bytes;
+    if (path.isEmpty()) {
+        m_debounce->stop();
+        return;
+    }
+    if (QFileInfo::exists(path))
         m_watcher->addPath(path);
-    // La instantánea se pone al día con lo que acabamos de cargar/guardar, de modo
-    // que nuestro propio guardado no se confunda luego con un cambio externo.
-    updateSnapshot();
-}
-
-void DiskWatcher::updateSnapshot()
-{
-    m_snapshot = readDisk();
-}
-
-QByteArray DiskWatcher::readDisk() const
-{
-    QFile file(m_path);
-    return !m_path.isEmpty() && file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    // Entre leer el archivo y empezar a vigilarlo (interpretar uno grande tarda) otro
+    // programa puede haber escrito, y de eso no llega ningún aviso.
+    m_debounce->start();
 }
 
 bool DiskWatcher::differsFromDisk() const
 {
-    return !m_path.isEmpty() && QFileInfo::exists(m_path) && readDisk() != m_snapshot;
+    QByteArray disk;
+    return !m_path.isEmpty() && QFileInfo::exists(m_path) && mdfile::read(m_path, &disk)
+           && disk != m_snapshot;
 }
 
 void DiskWatcher::onWatchedFileChanged(const QString &path)
@@ -97,14 +95,24 @@ void DiskWatcher::checkChange()
     }
 
     if (!QFileInfo::exists(m_path)) {
-        if (!m_missing->isActive()) {
-            m_missing->start();
+        m_missing->start();
+        if (!m_gone) {
+            m_gone = true;
             emit vanished();
         }
         return;
     }
+    if (m_gone) {
+        m_gone = false;
+        emit returned();
+    }
 
-    const QByteArray disk = readDisk();
+    QByteArray disk;
+    if (!mdfile::read(m_path, &disk)) {
+        // Sin permiso, o un disco de red que falla: no se sabe si ha cambiado.
+        m_missing->start();
+        return;
+    }
     if (disk == m_snapshot)
         return;  // sin cambios reales (o fue nuestro propio guardado)
 

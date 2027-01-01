@@ -58,14 +58,22 @@ inline QTextCursor find(const QTextDocument *doc, const QString &signal,
 inline const QString kRawBlock = signal(1);     ///< empieza un bloque de HTML (mdhtml)
 inline const QString kLinkedImage = signal(2);  ///< delante de una imagen que está en un enlace
 inline const QString kNoAltText = signal(3);    ///< una imagen sin texto, que Qt no insertaría
-inline const QString kUnderlined = signal(4);   ///< delante de un enlace pegado a un `_`
+inline const QString kUnderlined = QChar(0xB7) + signal(4);  ///< delante de un enlace que está entre `_`
 inline const QString kNothing = signal(7);          ///< solo separa
+inline const QString kLikeLetter = signal(20);      ///< también, y para unas marcas de énfasis es una letra
+inline const QString kImageStyle = QChar(0xB7) + signal(21);  ///< delante de una imagen: lleva el énfasis en el que está
+inline const QString kNextLink = signal(22) + QChar(0xB7);     ///< empieza el texto de un enlace pegado a otro
 inline const QString kUnderlineStart = signal(8);   ///< un `_…_` dentro del texto de un enlace
 inline const QString kUnderlineEnd = signal(11);
 inline const QString kBreakSpaces = signal(12);     ///< un salto de línea (mdhardbreak)
 inline const QString kBreakBackslash = signal(14);
+inline const QString kBreakTitle = signal(23);      ///< el que separa el título de un aviso de Obsidian de su texto
+inline const QString kEmptyLink = signal(15);       ///< el texto de un enlace que no lo tiene
+inline const QString kStrongStart = signal(16) + QChar(0xB7);  ///< una negrita escrita con `__`, o de una cabecera de tabla
+inline const QString kStrongEnd = QChar(0xB7) + signal(17);
+inline const QString kStrongBefore = QChar(0xB7) + signal(18);  ///< entre un `_` y la negrita que lo sigue, o entre unas marcas y un signo disfrazado
+inline const QString kStrongAfter = signal(19) + QChar(0xB7);   ///< y entre la negrita (o el signo) y las marcas de detrás
 inline const QString kLooseItem = signal(5) + QChar(0xB7);   ///< elemento tras una línea en blanco
-inline const QString kBoldHeader = signal(6) + QChar(0xB7);  ///< celda de cabecera entre `**`
 
 }  // namespace mdsigns
 

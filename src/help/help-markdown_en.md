@@ -37,7 +37,7 @@ paragraph.
 ```
 
 Up to six levels (`######`). In md-editor you can also apply them from
-**Format → Heading** or with Ctrl+1 … Ctrl+6.
+**Format → H1** … **H6** or with Ctrl+1 … Ctrl+6.
 
 ## Emphasis
 

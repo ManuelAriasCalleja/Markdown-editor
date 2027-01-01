@@ -121,6 +121,8 @@ void TestMarkdownRender::imageMarkdownNeverLeavesAltEmpty()
     QCOMPARE(mdrender::imageMarkdown(QStringLiteral("fotos/gato.png"), QString()),
              QStringLiteral("![gato](fotos/gato.png)"));
     // El rótulo del usuario manda, y sus corchetes se escapan (cerrarían el enlace).
+    QCOMPARE(mdrender::imageMarkdown(QStringLiteral("x.png"), QStringLiteral("C:\\")),
+             QStringLiteral("![C:\\\\](x.png)"));
     QCOMPARE(mdrender::imageMarkdown(QStringLiteral("x.png"), QStringLiteral("Mi [gato]")),
              QStringLiteral("![Mi \\[gato\\]](x.png)"));
     // Sin nombre de fichero aprovechable, una palabra cualquiera antes que nada.

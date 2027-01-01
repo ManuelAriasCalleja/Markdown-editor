@@ -28,6 +28,13 @@ private slots:
     void quoteButton();
     void emptyCellsStayInPlace_data();
     void emptyCellsStayInPlace();
+    void ticksStayInTheirCell_data();
+    void ticksStayInTheirCell();
+    void rowWithoutBars();
+    void lineAfterNestedTable_data();
+    void lineAfterNestedTable();
+    void separatorTooShort_data();
+    void separatorTooShort();
     void formulasStayInTheirCell_data();
     void formulasStayInTheirCell();
 };
@@ -40,8 +47,14 @@ void TestTableScan::columnsOfEachLine_data()
     QTest::newRow("sin barras en los bordes") << "a|b\n-|-\n1|2" << QList<int>{2, 2, 2};
     QTest::newRow("en una cita") << "> |a|b|\n> |-|-|\n> |1|2|" << QList<int>{2, 2, 2};
     QTest::newRow("en un bloque de código") << "```\n|a|b|\n|-|-|\n```" << QList<int>{0, 0, 0, 0};
+    QTest::newRow("en código sangrado") << "x\n\n    |a|b|\n    |-|-|\n    | |1|" << QList<int>{0, 0, 0, 0, 0};
+    QTest::newRow("en código sangrado de una cita")
+        << ">     a | b\n>     --|--\n>     1 | 2" << QList<int>{0, 0, 0};
     QTest::newRow("columnas que no cuadran") << "|a|b|c|\n|-|-|" << QList<int>{0, 0};
     QTest::newRow("encabezado subrayado") << "a|b\n---" << QList<int>{0, 0};
+    QTest::newRow("fuera de la cita") << "> a|b\n> -|-\n> c\nd" << QList<int>{2, 2, 2, 0};
+    QTest::newRow("fuera de la lista") << "- a\n\n  a|b\n  -|-\n  c\nd" << QList<int>{0, 0, 2, 2, 2, 0};
+    QTest::newRow("título debajo") << "a|b\n-|-\n# c\nd" << QList<int>{2, 2, 0, 0};
     QTest::newRow("solo barras") << "a | b\nc | d" << QList<int>{0, 0};
 }
 
@@ -201,6 +214,104 @@ void TestTableScan::emptyCellsStayInPlace()
         if (pass > 0)
             QCOMPARE(saved, md);
         md = saved;
+    }
+}
+
+// Una comilla invertida suelta se cerraba con la de otra celda, y las dos quedaban en una.
+void TestTableScan::ticksStayInTheirCell_data()
+{
+    QTest::addColumn<QString>("row");
+    QTest::addColumn<QStringList>("cells");
+    QTest::newRow("una en cada celda") << "|tecla `|otra `|z|" << QStringList{"tecla `", "otra `", "z"};
+    QTest::newRow("dos") << "|``|dos|``|" << QStringList{"``", "dos", "``"};
+    QTest::newRow("con un código en medio") << "|`|`x`|`|" << QStringList{"`", "x", "`"};
+    QTest::newRow("barra escapada") << "|`a\\|b`|`|c|" << QStringList{"a|b", "`", "c"};
+    QTest::newRow("escapadas") << "|\\`|a|\\`|" << QStringList{"`", "a", "`"};
+    // Una fila con más barras que celdas: alguna es de un código, y partirlo perdería lo último.
+    QTest::newRow("barra sin escapar") << "|`a|b`|c|d|" << QStringList{"a|b", "c", "d"};
+}
+
+void TestTableScan::ticksStayInTheirCell()
+{
+    QFETCH(QString, row);
+    QFETCH(QStringList, cells);
+    QString md = QStringLiteral("|a|b|c|\n|-|-|-|\n") + row;
+    for (int pass = 0; pass < 2; ++pass) {
+        QTextEdit edit;
+        mdrender::setMarkdownWithExtensions(&edit, md);
+        const QTextTable *table = QTextCursor(edit.document()->find(QStringLiteral("a"))).currentTable();
+        QVERIFY(table);
+        for (int c = 0; c < 3; ++c)
+            QCOMPARE(table->cellAt(1, c).firstCursorPosition().block().text(), cells.at(c));
+        md = mdtable::documentMarkdown(edit.document());
+    }
+}
+
+// Sus celdas de más se combinaban, y toda la tabla tomaba la alineación de la primera columna.
+void TestTableScan::rowWithoutBars()
+{
+    QTextEdit edit;
+    mdrender::setMarkdownWithExtensions(&edit, QStringLiteral("|a|b|c|\n|:-:|--:|---|\nx\n|1|2|3|\n- d"));
+    QCOMPARE(mdtable::documentMarkdown(edit.document()).trimmed(),
+             QStringLiteral("|a|b|c|\n|:-:|--:|---|\n|x| | |\n|1|2|3|\n\n- d"));
+}
+
+// La línea sin barras solo es una fila si está en la misma cita y en el mismo elemento que la tabla.
+void TestTableScan::lineAfterNestedTable_data()
+{
+    QTest::addColumn<QString>("md");
+    QTest::addColumn<QString>("saved");
+    QTest::newRow("fuera de la cita") << "> |a|b|\n> |---|---|\n> |1|2|\nAna vino ayer.\nY se fue."
+                                      << "> |a|b|\n> |---|---|\n> |1|2|\n\nAna vino ayer. Y se fue.";
+    QTest::newRow("con una barra") << "> |a|b|c|\n> |:-:|--:|---|\nAna | vino"
+                                   << "> |a|b|c|\n> |:-:|--:|---|\n\nAna | vino";
+    QTest::newRow("en la cita de fuera") << "> > |a|b|\n> > |---|---|\n> x"
+                                         << "> > |a|b|\n> > |---|---|\n>\n> x";
+    QTest::newRow("en la cita") << "> |a|b|\n> |---|---|\n> x" << "> |a|b|\n> |---|---|\n> |x| |";
+    QTest::newRow("en la lista") << "- a\n\n  |a|b|\n  |---|---|\n  x"
+                                 << "- a\n\n  |a|b|\n  |---|---|\n  |x| |";
+    QTest::newRow("en una numerada") << "1. a\n\n   |a|b|\n   |---|---|\n   |1|2|\n   `x`"
+                                     << "1.  a\n\n    |a|b|\n    |---|---|\n    |1|2|\n    |`x`| |";
+    QTest::newRow("fuera de la lista") << "- a\n\n  |a|b|\n  |---|---|\nx y\nz"
+                                       << "- a\n\n  |a|b|\n  |---|---|\n\nx y z";
+}
+
+void TestTableScan::lineAfterNestedTable()
+{
+    QFETCH(QString, md);
+    QFETCH(QString, saved);
+    for (int pass = 0; pass < 2; ++pass) {
+        QTextEdit edit;
+        mdrender::setMarkdownWithExtensions(&edit, md);
+        md = mdtable::documentMarkdown(edit.document()).trimmed();
+        QCOMPARE(md, saved);
+    }
+}
+
+// Con menos columnas que la cabecera no es una tabla. Qt la leía igual, y perdía las que sobraban.
+void TestTableScan::separatorTooShort_data()
+{
+    QTest::addColumn<QString>("md");
+    QTest::addColumn<QString>("saved");
+    QTest::newRow("sin barra") << "| Opción | Qué hace\n|-----------\n| -v | Más"
+                               << "| Opción | Qué hace |----------- | -v | Más";
+    QTest::newRow("una menos") << "|a|b|c|\n|---|---|\n|1|2|3|" << "|a|b|c| |---|---| |1|2|3|";
+    QTest::newRow("sin barra delante") << "a | b\n---|\n1 | 2" << "a | b ---| 1 | 2";
+    QTest::newRow("en una cita") << "> |a|b|c|\n> |:--|---|" << "> |a|b|c| |:--|---|";
+    QTest::newRow("en una lista") << "- |a|b|c|\n  |---|---|" << "- |a|b|c| |---|---|";
+    QTest::newRow("la barra es de un código") << "|`a|b`|c|\n|---|---|\n|1|2|"
+                                              << "|`a\\|b`|c|\n|---|---|\n|1  |2|";
+}
+
+void TestTableScan::separatorTooShort()
+{
+    QFETCH(QString, md);
+    QFETCH(QString, saved);
+    for (int pass = 0; pass < 2; ++pass) {
+        QTextEdit edit;
+        mdrender::setMarkdownWithExtensions(&edit, md);
+        md = mdtable::documentMarkdown(edit.document()).trimmed();
+        QCOMPARE(md, saved);
     }
 }
 

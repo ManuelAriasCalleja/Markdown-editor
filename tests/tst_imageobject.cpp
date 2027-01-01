@@ -1,8 +1,13 @@
 #include <QtTest>
 
+#include <QAbstractTextDocumentLayout>
 #include <QImage>
+#include <QTextBlock>
 #include <QTextDocument>
+#include <QTextFrame>
 #include <QTextImageFormat>
+#include <QTextLayout>
+#include <QTextTable>
 #include <QUrl>
 #include <QVariant>
 
@@ -22,6 +27,10 @@ private slots:
     void nativeSizeAtScaleOne();
     void scalesWithZoomFactor();
     void clampsToDocumentWidth();
+    void clampsToItsPlace();
+    void leavesRoomForTheRealText_data();
+    void leavesRoomForTheRealText();
+    void tableIsMeasuredOncePerLayout();
     void missingResourceGetsPlaceholder();
 
 private:
@@ -85,6 +94,87 @@ void TestImageObject::clampsToDocumentWidth()
     QVERIFY(s.width() <= 150);
     QVERIFY(s.width() > 100);  // sigue siendo mayor que el nativo (crecía a 200)
     QCOMPARE(s.width() / s.height(), 100.0 / 80.0);
+}
+
+void TestImageObject::clampsToItsPlace()
+{
+    QTextDocument doc;
+    doc.setMarkdown(QStringLiteral("- ![x](a.png)\n\n| ![x](a.png) | texto |\n|---|---|\n| c | d |\n"));
+    addImage(doc, QStringLiteral("a.png"), 1600, 200);  // después: setMarkdown se lleva los recursos
+    doc.setTextWidth(600);
+    ImageObject obj;
+    const auto widthIn = [&](const QTextBlock &block) {
+        return obj.intrinsicSize(&doc, block.position(),
+                                 block.begin().fragment().charFormat()).width();
+    };
+    QVERIFY(widthIn(doc.firstBlock()) <= 600 - doc.indentWidth());
+    QTextBlock cell = doc.firstBlock().next();
+    while (!cell.begin().fragment().charFormat().isImageFormat())
+        cell = cell.next();
+    QVERIFY(widthIn(cell) < 580);  // le deja sitio a la columna de al lado
+    QVERIFY(widthIn(cell) > 300);
+}
+
+void TestImageObject::leavesRoomForTheRealText_data()
+{
+    QTest::addColumn<QString>("text");
+    QTest::newRow("latino") << "Pulsar el botón Guardar";
+    QTest::newRow("chino") << "点击保存按钮即可保存文件";
+    QTest::newRow("mayusculas") << "RESPONSABILIDAD MMMMMMMMMMMM";
+    QTest::newRow("negrita y codigo") << "**RESPONSABILIDAD MMMM** `mmmmm iii`";
+}
+
+// La imagen no se mete en la columna de al lado, medida sobre la maqueta de Qt.
+void TestImageObject::leavesRoomForTheRealText()
+{
+    QFETCH(QString, text);
+    QTextDocument doc;
+    ImageObject obj;
+    ImageObject::registerOn(&doc, &obj);
+    doc.setMarkdown(QStringLiteral("| C | T |\n|---|---|\n| ![x](a.png) | %1 |\n").arg(text));
+    addImage(doc, QStringLiteral("a.png"), 1600, 200);
+    doc.setTextWidth(700);
+    doc.markContentsDirty(0, doc.characterCount());
+    const auto *table = qobject_cast<QTextTable *>(doc.rootFrame()->childFrames().value(0));
+    QVERIFY(table);
+    const auto blockAt = [table](int column) {
+        return table->cellAt(1, column).firstCursorPosition().block();
+    };
+    const auto leftOf = [&](int column) {
+        return doc.documentLayout()->blockBoundingRect(blockAt(column)).left();
+    };
+    const qreal width = blockAt(0).layout()->lineAt(0).naturalTextWidth();
+    QVERIFY(width > 100);
+    QVERIFY2(leftOf(0) + width <= leftOf(1),
+             qPrintable(QStringLiteral("%1 > %2").arg(leftOf(0) + width).arg(leftOf(1))));
+}
+
+// Medir la tabla entera por cada imagen hacía cuadrático abrir una larga.
+void TestImageObject::tableIsMeasuredOncePerLayout()
+{
+    struct CountingDocument : QTextDocument {
+        int loads = 0;
+        QVariant loadResource(int type, const QUrl &) override
+        {
+            // Qt solo guarda lo que carga él: así se cuentan todas las veces.
+            if (type != QTextDocument::ImageResource)
+                return {};
+            ++loads;
+            QImage image(300, 20, QImage::Format_RGB32);
+            image.fill(Qt::red);
+            return image;
+        }
+    } doc;
+    const int rows = 60;
+    doc.setMarkdown(QStringLiteral("| a | b |\n|---|---|\n")
+                    + QStringLiteral("| ![x](a.png) | ![y](b.png) |\n").repeated(rows));
+    doc.setTextWidth(400);  // ninguna cabe en su columna
+    ImageObject obj;
+    ImageObject::registerOn(&doc, &obj);
+    doc.loads = 0;
+    doc.markContentsDirty(0, doc.characterCount());
+    QVERIFY(doc.documentLayout()->documentSize().height() > 0);
+    QVERIFY2(doc.loads < rows * 40, qPrintable(QString::number(doc.loads)));
 }
 
 void TestImageObject::missingResourceGetsPlaceholder()

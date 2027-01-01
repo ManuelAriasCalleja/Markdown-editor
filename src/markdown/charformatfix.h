@@ -45,7 +45,11 @@ void repairHeadingRuns(QTextDocument *doc);
 /// `fontFixedPitch`, pero los bloques solo con la familia y `BlockCodeLanguage`).
 void unpinCodeFontSize(QTextDocument *doc);
 
-/// Conveniencia: ambos arreglos, en orden.
+/// Pone en negrita toda la cabecera de cada tabla. Qt se deja la primera celda si la tabla va detrás
+/// de un bloque de código, y lo que siga a un código o a una fórmula.
+void repairHeaderRows(QTextDocument *doc);
+
+/// Conveniencia: todos los arreglos, en orden.
 void apply(QTextDocument *doc);
 
 }  // namespace mdcharfix

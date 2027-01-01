@@ -8,6 +8,25 @@
 
 using namespace mdtheme;
 
+namespace {
+
+// Un tinte translúcido sobre un fondo.
+QColor over(const QColor &tint, const QColor &base)
+{
+    const double a = tint.alphaF();
+    return QColor(qRound(tint.red() * a + base.red() * (1 - a)),
+                  qRound(tint.green() * a + base.green() * (1 - a)),
+                  qRound(tint.blue() * a + base.blue() * (1 - a)));
+}
+
+// La página con la luz cálida al máximo.
+QColor warmed(const QColor &base)
+{
+    return QColor(base.red(), qRound(base.green() * 0.95), qRound(base.blue() * 0.84));
+}
+
+}  // namespace
+
 // Pruebas del catálogo de temas. La prueba estrella es la de contraste: cada
 // tema debe garantizar legibilidad fondo/texto. Si alguien añade un tema con
 // una combinación de bajo contraste (un gris medio sobre fondo oscuro, p. ej.),
@@ -17,6 +36,7 @@ class TestThemeSpec : public QObject
     Q_OBJECT
 
 private slots:
+    void admonitionTitlesAreReadable();
     void contrastRatioIsSymmetricAndBounded();
     void everyThemeHasReadableText();
     void everyThemeHasReadableUiElements();
@@ -71,20 +91,24 @@ void TestThemeSpec::everyThemeHasReadableUiElements()
 
 void TestThemeSpec::everyThemeHasReadableSyntax()
 {
-    // El resaltado de código y las fórmulas son tinta que se dibuja sobre la
-    // página (rol Base): exigimos AA (>= 4.5:1) para cada color en cada tema. Es
-    // la garantía, verificada en compilación, de que ningún color de tinta queda
-    // de bajo contraste sobre el fondo (independiente del sistema operativo).
+    // Exigimos AA (>= 4.5:1) sobre lo que hay debajo de verdad, también con la luz cálida al
+    // máximo: el código, en la página (archivos de código) y en su panel; las fórmulas y los
+    // enlaces, en la página.
     for (const ThemeSpec &t : allThemes()) {
-        const QByteArray name = t.key.toUtf8();
-        const struct { const char *label; QColor color; } inks[] = {
-            {"keyword", t.syntax.keyword}, {"string", t.syntax.string},
-            {"comment", t.syntax.comment}, {"number", t.syntax.number},
-            {"math", t.syntax.math},
+        const struct { const char *label; QColor color; bool code; } inks[] = {
+            {"keyword", t.syntax.keyword, true}, {"string", t.syntax.string, true},
+            {"comment", t.syntax.comment, true}, {"number", t.syntax.number, true},
+            {"math", t.syntax.math, false}, {"link", t.link, false},
         };
-        for (const auto &ink : inks)
-            QVERIFY2(contrastRatio(ink.color, t.base) >= 4.5,
-                     name + " syntax." + ink.label + "/base");
+        for (const QColor &page : {t.base, warmed(t.base)}) {
+            for (const auto &ink : inks) {
+                const QByteArray what = t.key.toUtf8() + " " + ink.label + " " + page.name().toUtf8();
+                QVERIFY2(contrastRatio(ink.color, page) >= 4.5, what);
+                if (ink.code)
+                    QVERIFY2(contrastRatio(ink.color, over(mdtypography::codeBackground(), page)) >= 4.5,
+                             what + " código");
+            }
+        }
     }
 }
 
@@ -93,16 +117,9 @@ void TestThemeSpec::everyThemeHasContrastingSearchColors()
     // Lo encontrado al buscar tiene que verse sobre cualquier fondo que pueda tener
     // debajo, no solo sobre la página limpia: también con la luz cálida al máximo
     // (azul −16 %, verde −5 %) y en código, citas y admoniciones (tintes translúcidos).
-    const auto over = [](const QColor &tint, const QColor &base) {
-        const double a = tint.alphaF();
-        return QColor(qRound(tint.red() * a + base.red() * (1 - a)),
-                      qRound(tint.green() * a + base.green() * (1 - a)),
-                      qRound(tint.blue() * a + base.blue() * (1 - a)));
-    };
     for (const ThemeSpec &t : allThemes()) {
         const SearchColors &s = t.search;
-        const QColor warm(t.base.red(), qRound(t.base.green() * 0.95),
-                          qRound(t.base.blue() * 0.84));
+        const QColor warm = warmed(t.base);
         QList<QPair<QByteArray, QColor>> grounds;
         for (const QColor &page : {t.base, warm}) {
             grounds.append({"página", page});
@@ -177,6 +194,28 @@ void TestThemeSpec::legacyDarkKeyMapsToDark()
     // La migración de AppSettings reutilizará estas claves: "dark"/"light".
     QCOMPARE(idFromKey(QStringLiteral("dark"), ThemeId::Light), ThemeId::Dark);
     QCOMPARE(idFromKey(QStringLiteral("light"), ThemeId::Dark), ThemeId::Light);
+}
+
+// El título de un aviso va sobre el fondo del aviso, que es su acento translúcido sobre la página.
+void TestThemeSpec::admonitionTitlesAreReadable()
+{
+    constexpr double kTint = 28 / 255.0;
+    for (const ThemeSpec &t : allThemes()) {
+        const QColor warm(t.base.red(), qRound(t.base.green() * 0.95), qRound(t.base.blue() * 0.84));
+        for (const char *keyword : {"NOTE", "TIP", "IMPORTANT", "WARNING", "CAUTION"}) {
+            const QString kind = QString::fromLatin1(keyword);
+            const QColor accent = mdadmonition::accentFor(kind);
+            const QColor title = mdadmonition::titleColor(kind, t.base);
+            for (const QColor &page : {t.base, warm}) {
+                const auto mix = [&](int a, int b) { return qRound(a * kTint + b * (1 - kTint)); };
+                const QColor ground(mix(accent.red(), page.red()), mix(accent.green(), page.green()),
+                                    mix(accent.blue(), page.blue()));
+                const double ratio = contrastRatio(title, ground);
+                QVERIFY2(ratio >= 4.5, qPrintable(QStringLiteral("%1 %2 sobre %3: %4")
+                                                      .arg(t.key, kind, page.name()).arg(ratio)));
+            }
+        }
+    }
 }
 
 QTEST_APPLESS_MAIN(TestThemeSpec)

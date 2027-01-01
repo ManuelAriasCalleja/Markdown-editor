@@ -21,6 +21,8 @@ private slots:
     void imageTextStaysInOnePiece();
     void textThatIsNotALinkIsLeftAlone_data();
     void textThatIsNotALinkIsLeftAlone();
+    void linkingSeveralMakesOne_data();
+    void linkingSeveralMakesOne();
     void linksStayInOnePiece_data();
     void linksStayInOnePiece();
     void targetInTheSource_data();
@@ -174,7 +176,30 @@ void TestLinkTargets::targetInTheSource_data()
     QTest::newRow("dirección suelta") << "ver https://a^.es/b y" << "https://a.es/b";
     QTest::newRow("entre ángulos") << "<https://a^.es>" << "https://a.es";
     QTest::newRow("texto vacío") << "^" << "";
+    QTest::newRow("por referencia") << "[u^no][r]\n\n[r]: b.md" << "b.md";
+    QTest::newRow("por su rótulo") << "[u^no][]\n\n[Uno]: <b c.md> \"t\"" << "b c.md";
+    QTest::newRow("rótulo a secas") << "[u^no]\n\n[uno]: b.md" << "b.md";
+    QTest::newRow("rótulo sin definición") << "[u^no][r]" << "";
+    QTest::newRow("título entre paréntesis") << "[u^no](b.md (t))" << "b.md";
+    QTest::newRow("título con comillas") << "[u^no](b.md \"a \\\"b\\\" c\")" << "b.md";
+    QTest::newRow("con corchetes dentro") << "[u [x] n^o](b.md)" << "b.md";
+    QTest::newRow("www") << "ver www.ejemp^lo.com y" << "http://www.ejemplo.com";
+    QTest::newRow("correo") << "a ana@e^.com." << "mailto:ana@e.com";
+    QTest::newRow("con el punto de la frase") << "ver https://a^.b/c." << "https://a.b/c";
+    QTest::newRow("con una coma") << "ver https://a^.b/c, y" << "https://a.b/c";
+    QTest::newRow("con paréntesis en la suelta") << "(https://a^.b/c_(d))" << "https://a.b/c_(d)";
+    QTest::newRow("en un código") << "`[uno](b^.md)` [a](c)" << "";
+    QTest::newRow("dirección en un código") << "`https://a^.b/c`" << "";
+    QTest::newRow("imagen con enlace") << "[![a^](i.png)](u)" << "u";
+    QTest::newRow("destino escapado") << "[a^](b\\_c)" << "b_c";
     QTest::newRow("otro párrafo") << "[a](#x)\n\nb^" << "";
+    QTest::newRow("sin punto en el dominio") << "ver http://local^host:3000/x." << "http://localhost:3000/x";
+    QTest::newRow("en una definición") << "[r]: http://z^.com/a" << "http://z.com/a";
+    QTest::newRow("en una definición usada") << "[x][r]\n\n[r]: <b^ c.md> \"t\"" << "b c.md";
+    QTest::newRow("con un signo no ASCII") << "ver https://a^.b/c–d y" << "https://a.b/c–d";
+    QTest::newRow("suelta con una entidad") << "https://a^.b/?c=1&amp;d=2 y" << "https://a.b/?c=1&d=2";
+    QTest::newRow("rótulo partido en una cita") << "> [u^no][la\n> dos]\n\n[la dos]: b.md" << "b.md";
+    QTest::newRow("definición bajo un comentario") << "[u^no][r]\n\n<!-- c -->\n[r]: b.md" << "b.md";
 }
 
 void TestLinkTargets::targetInTheSource()
@@ -184,6 +209,38 @@ void TestLinkTargets::targetInTheSource()
     const qsizetype position = md.indexOf(QLatin1Char('^'));
     md.remove(position, 1);
     QCOMPARE(mdlink::targetAt(md, position), target);
+}
+
+void TestLinkTargets::linkingSeveralMakesOne_data()
+{
+    QTest::addColumn<QString>("md");
+    QTest::addColumn<int>("from");
+    QTest::addColumn<int>("to");
+    QTest::addColumn<QString>("target");
+    QTest::addColumn<QString>("expected");
+    QTest::newRow("dos a otro sitio") << "[uno](u)[dos](v) fin" << 0 << 10 << "z" << "[unodos fin](z)";
+    QTest::newRow("dos iguales") << "[uno](u)[dos](u) fin" << 0 << 10 << "z" << "[unodos fin](z)";
+    QTest::newRow("dos iguales, al suyo") << "[uno](u)[dos](u) fin" << 0 << 6 << "u" << "[unodos](u) fin";
+    QTest::newRow("parte de cada uno") << "[uno](u)[dos](u) fin" << 1 << 5 << "u" << "[unodos](u) fin";
+    QTest::newRow("lo de detrás") << "[uno](u)[dos](u) fin" << 6 << 10 << "u" << "[uno](u)[dos fin](u)";
+    QTest::newRow("lo de en medio") << "[uno](u) y [dos](u)" << 3 << 6 << "u" << "[uno y dos](u)";
+    QTest::newRow("uno solo, sin cambiarlo") << "[uno](u)[dos](u) fin" << 3 << 6 << "u" << "[uno](u)[dos](u) fin";
+}
+
+void TestLinkTargets::linkingSeveralMakesOne()
+{
+    QFETCH(QString, md);
+    QFETCH(int, from);
+    QFETCH(int, to);
+    QFETCH(QString, target);
+    QFETCH(QString, expected);
+    QTextDocument doc;
+    mdrender::load(&doc, md);
+    QTextCursor c(&doc);
+    c.setPosition(from);
+    c.setPosition(to, QTextCursor::KeepAnchor);
+    mdlink::setLink(c, target);
+    QCOMPARE(mdtable::documentMarkdown(&doc).trimmed(), expected);
 }
 
 QTEST_MAIN(TestLinkTargets)

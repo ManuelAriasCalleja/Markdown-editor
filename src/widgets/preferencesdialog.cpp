@@ -73,9 +73,15 @@ QComboBox *PreferencesDialog::makeExclusiveCombo(const QList<QAction *> &actions
     // Cambiar la opción dispara la acción correspondiente: se aplica y se persiste
     // por la misma vía que el menú.
     connect(combo, &QComboBox::currentIndexChanged, this, [actions](int index) {
-        if (index >= 0 && index < actions.size())
+        if (index >= 0 && index < actions.size() && !actions[index]->isChecked())
             actions[index]->trigger();
     });
+    // Y al revés: «Seguir el sistema» cambia de tema sin pasar por la lista.
+    for (int i = 0; i < actions.size(); ++i)
+        connect(actions[i], &QAction::toggled, combo, [combo, i](bool on) {
+            if (on)
+                combo->setCurrentIndex(i);
+        });
     return combo;
 }
 

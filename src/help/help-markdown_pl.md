@@ -36,7 +36,7 @@ wiersza wymuszają podział wiersza bez rozpoczynania nowego akapitu.
 ```
 
 Do sześciu poziomów (`######`). W md-editor możesz je też zastosować z menu
-**Format → Nagłówek** lub skrótami Ctrl+1 … Ctrl+6.
+**Format → H1** … **H6** lub skrótami Ctrl+1 … Ctrl+6.
 
 ## Wyróżnienia
 

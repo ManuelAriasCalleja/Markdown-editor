@@ -1,8 +1,8 @@
 # Errores detectados
 
-> **Estado a 2026-12-31.** Está corregido todo lo de las dos auditorías y lo que apareció
-> después, al arreglarlo. Queda abierto lo marcado así en la sección 00, que salió al probar con
-> documentos reales, y lo de «Lo que queda abierto», que son límites de Markdown o de Qt.
+> **Estado a 2027-01-01 (2.14.0).** Está corregido lo de las auditorías, también la del 2026-12-31
+> (`AUDITORIA-2026-12-31.md`, 405 errores, de los que 4 quedan en parte), y lo que salió en las ocho
+> revisiones siguientes. Lo que se sabe que sigue pasando está en «Lo que queda abierto».
 > Cada entrada lleva su estado al final del título:
 >
 > - **[CORREGIDO]** — ya no ocurre. La mayoría se arregló en el commit `6334a20`
@@ -88,11 +88,30 @@ Salieron al corregir lo anterior:
   texto y el bloque de código que lleva debajo en una lista, `__a__` como `**a**`, enlaces por referencia escritos en su sitio, `:--` como `---`,
   títulos subrayados con `#`, y párrafos cortados a 80 columnas.
 
+### Al exportar a LaTeX
+
+Los mismos 102 documentos, exportados y compilados, comparando el texto del PDF con el del editor.
+Quince no compilaban, faltaban 183 000 letras en los demás y 33 000 caían fuera de la página. Ahora
+compilan todos, no falta ninguna y ninguna queda fuera. Pruebas: las `latex…` de `tst_exporters`.
+
+- **Una tabla de más de una página se cortaba, y una ancha se salía por la derecha. (V)** **[CORREGIDO]**
+- **Una línea larga de código o una dirección se salía de la página. (V)** **[CORREGIDO]**
+- **La numeración volvía a empezar detrás de un bloque de código o de un segundo párrafo. (V)** **[CORREGIDO]**
+- **Dos listas abiertas sin un elemento entre ellas no compilan. (V)** **[CORREGIDO]**
+- **Cirílico, griego, hebreo, vietnamita o fonética no compilaban. (V)** **[CORREGIDO]**
+- **En español, `"a"` salía `.a"`, y `$3.14$`, 3,14. (V)** **[CORREGIDO]** Lo hacían los atajos de babel.
+- **`--opcion`, `<<` y las comillas del código salían cambiados. (V)** **[CORREGIDO]**
+- **Una imagen con enlace lo perdía, y los enlaces a `#sección` no llevaban a ella. (V)** **[CORREGIDO]**
+- **Los marcos (`├──`), las flechas y las letras griegas del código se perdían o no compilaban. (V)** **[CORREGIDO]**
+
+Sin comprobar: el chino con `ctex`, que no está instalado en este equipo (se probó con un sustituto
+vacío), y los idiomas distintos del español y el inglés, cuyos paquetes de babel tampoco están.
+
 ## Lo que queda abierto
 
-Salvo el primero, ninguno cambia el texto del documento.
+Ninguno cierra el programa ni borra texto en un uso corriente.
 
-- **Una cita que es lo primero de un elemento de lista (`- > a`) se guarda del revés (`> - a`). (V)** **[PENDIENTE]**
+- **Una cita que es lo primero de un elemento de lista (`- > a`) se guarda del revés (`> - a`). (V)** **[CORREGIDO]** en la 2.14.0.
   Qt no sabe representarla. El texto es el mismo, pero si la cita empieza por código, este deja
   de serlo, y con código sangrado (`- >     a`) el elemento siguiente se une a él. Poco habitual.
 - **La negrita puesta a mano en un encabezado, o en la primera fila de una tabla, no se guarda. (V)** **[PENDIENTE]**
@@ -100,10 +119,49 @@ Salvo el primero, ninguno cambia el texto del documento.
 - **Un formato que cambia a mitad de palabra puede perderse en alguna letra. (V)** **[PENDIENTE]**
   Con ciertas combinaciones (negrita y cursiva que se cruzan dentro de una palabra) Markdown no
   tiene cómo escribirlo. Se quita el formato de esas letras; antes aparecían asteriscos en el texto.
-- **Al pegar una lista copiada desde la primera línea del documento, se pierden sus viñetas. (V)** **[PENDIENTE]**
+- **Al pegar una lista copiada desde la primera línea del documento, se pierden sus viñetas. (V)** **[CORREGIDO]** en la 2.14.0.
   Lo hace Qt al copiar.
-- **Una tabla dentro de un elemento de lista sale fuera de la lista al abrir. (V)** **[PENDIENTE]**
+- **Una tabla dentro de un elemento de lista sale fuera de la lista al abrir. (V)** **[CORREGIDO]** en la 2.14.0.
   Qt no la anida en el documento.
+
+### Apuntado para la 2.14.1
+
+Vistos en las revisiones de la 2.14.0. Casi todos piden una mezcla poco corriente.
+
+Al editar:
+
+- **Escribir encima de una raya.** Al reabrir, el texto queda en un párrafo sobre ella. **[PENDIENTE]**
+- **Insertar una fórmula dentro de un bloque de código.** Se ve dibujada y se guarda como `$…$`. **[PENDIENTE]**
+- **`$x$` tecleado como texto y pegado a una fórmula.** Al reabrir, la fórmula es texto. **[PENDIENTE]**
+- **Mayús+Intro al principio de un párrafo o de una celda**, e Intro al principio de un código sangrado: la
+  línea vacía no se guarda. **[PENDIENTE]**
+- **Código sobre un texto con un salto forzado.** El salto pasa a ser un espacio o parte el párrafo. **[PENDIENTE]**
+- **Una sublista que se queda sin su elemento** sube de nivel al reabrir, y dos listas numeradas separadas por
+  un párrafo que se ha vaciado se unen. **[PENDIENTE]**
+- **Un elemento vacío con una raya o un título debajo** pasa a empezar por ellos al reabrir. **[PENDIENTE]**
+- **Una etiqueta `<div>` unida a una nota al pie con Retroceso**, o varias líneas pegadas dentro de un bloque de
+  HTML: el bloque se parte. **[PENDIENTE]**
+
+Al abrir y guardar:
+
+- **Una cita vacía (`>` sola)** desaparece. **[PENDIENTE]**
+- **Dos `$$` en una frase (`Usa $$ y $$ aquí`)** se toman por una fórmula. **[PENDIENTE]**
+- **`[[x]]` seguido de un paréntesis con formato o con una dirección** gana una barra, y `[[__i__]](a\. b)` pasa
+  a negrita. **[PENDIENTE]**
+- **Una lista o un párrafo con una fila de rayas `|-|` debajo**, y una cita con una nota y otra cita con código
+  dentro: cambian en el segundo guardado. **[PENDIENTE]**
+- **Una tabla o una lista pegada a la primera línea de una nota al pie** se ve en el editor como código, aunque se
+  guarda como estaba. **[PENDIENTE]**
+- **Un código que solo lleva un BOM (U+FEFF)** se pierde. **[PENDIENTE]**
+
+Tiempos y exportación:
+
+- **Una sola lista de miles de elementos** tarda un tiempo cuadrático, como en la 2.13.1: unas 6000 tareas, 1 s al
+  abrir y 2 s al guardar. Es de Qt. **[PENDIENTE]**
+- **Abrir y guardar cuesta entre un 10 y un 60 % más que en la 2.13.1** en documentos corrientes (con miles de notas
+  al pie, hasta 2,5 veces), y al dejar de teclear en uno grande hay una pausa de 55 a 370 ms. **[PENDIENTE]**
+- **En un PDF, la cabecera de una tabla que cruza de hoja** puede salir repetida en el texto copiado. Visto en hojas
+  de 90 mm. **[PENDIENTE]**
 
 ---
 

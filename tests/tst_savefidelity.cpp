@@ -31,12 +31,22 @@ private slots:
     void arrangements();
     void exactText_data();
     void exactText();
+    void changedText();
     void blankLinesInAListItem_data();
     void blankLinesInAListItem();
     void indentedCodeInsideOtherBlocks_data();
     void indentedCodeInsideOtherBlocks();
     void bodyStartingWithARuleIsNotMetadata();
     void insertedTableAfterCode();
+    void severalParagraphsInACell();
+    void severalParagraphsNextToANestedTable();
+    void pastedTables_data();
+    void pastedTables();
+    void shortLinesWithHardBreaks();
+    void loneSignsBetweenHardBreaks();
+    void emptyItemsAndUnderlines();
+    void signsThatStayInTheParagraph();
+    void quotedTableWithSpacesInTheHeader();
     void codeToggledNextToCode();
     void twoEqualFormulasInARow();
     void privateUseCharactersAreText();
@@ -257,6 +267,32 @@ void TestSaveFidelity::exactText_data()
     QTest::newRow("nota junto a un superíndice") << "a x^2^[^1] y b[^2]^3^\n\n[^1]: H~2~O y z^3^";
     QTest::newRow("asterisco en una dirección") << "a\\*b [x](http://e.com/a*b) y [y](a_b_ \"t\")";
     QTest::newRow("super dentro de sub") << "a ~x^2^~ b y ^a~b~^ c";
+    QTest::newRow("fórmula de bloque vacía") << "Antes\n\n$$\n\n$$\n\nDespués";
+    QTest::newRow("fórmulas que no dibujan nada") << "a ${}$ b $\\!$ c $\\text{}$";
+    QTest::newRow("precio delante de fórmulas de bloque") << "Precio $5 y $$x$$\n\nun párrafo\n\n$$y$$";
+    QTest::newRow("fórmulas en una tabla citada") << "> |A |B  |\n> |---|---|\n> |$5|$x$|";
+    QTest::newRow("precios en una tabla citada") << "> |A |B |\n> |---|---|\n> |$5|$6|";
+    QTest::newRow("comilla escapada delante de una fórmula") << "usa \\` y $\\frac{a}{b}$ con `c`";
+    QTest::newRow("comillas sueltas en dos elementos") << "- usa \\` y $x_1$\n- otro \\` y $y_1$";
+    QTest::newRow("dos dólares en la prosa y en el código") << "El PID es $$ en bash.\n\n```sh\nkill $$\n```";
+    QTest::newRow("dos dólares en dos párrafos") << "Uno $$ a.\n\nDos $$ b.";
+    QTest::newRow("dos dólares en dos elementos") << "- uno $$ a\n- $$ dos b";
+    QTest::newRow("dólares en un título") << "[a](u \"de $5-$10\") ![a](u \"$x$\") [b](<u v> \"t \\\"q\\\" $x$\")";
+    QTest::newRow("fórmulas en una cabecera") << "|a **$x$** z|$y$|**$z$**|\n|---|---|---|\n|1      |2  |3  |";
+    QTest::newRow("precios con guion") << "De $5-$10 euros, US$5 y US$10; $5/$10.";
+    QTest::newRow("fórmula de varias líneas en una cita") << "> $$\n> \\frac{x}{2}\n> + 1\n> $$";
+    QTest::newRow("fórmula de varias líneas en una cita de una lista") << "- a\n\n  > $$\n  > x\n  >\n  > + y\n  > $$";
+    QTest::newRow("fórmula de varias líneas en una lista citada") << "> - $$\n>   a\n>   + b\n>   $$\n>";
+    QTest::newRow("fórmulas tras una de varias líneas") << "$$\na\n$$ $\\hat x\\,y$ y $$\nb\n$$";
+    QTest::newRow("fórmula con líneas en blanco") << "$$\na\n\nb\n$$\n\n$$ \\sum\n\nx $$";
+    QTest::newRow("fórmula con líneas en blanco tras un texto") << "Sea $$\n\\begin{aligned}\n    a \\\\\n\n    b_1\n\\end{aligned}\n$$ con *esto*.\n\n- Sea $$\n  a_1\n\n  \\beta\n  $$ fin\n\n> Sea $$\n> a_1\n>\n> \\beta\n> $$ fin";
+    QTest::newRow("dos dólares al empezar un párrafo") << "$$ es el PID del shell.\n\nOtro.\n\n$$\n\\frac{a}{b}\n$$\n\nfin\n\n$$\n\\beta\n$$";
+    QTest::newRow("fórmula con signos en una lista") << "- a\n- $$F = m a\n  + \\alpha_1 v$$\n- b";
+    QTest::newRow("fórmulas en negrita en una cabecera") << "|**$x$ y $z$** c|***$x$***|\\*k $m$ **$x$** d|*k* $m$|**$x$** $y$ `z`|\n|---|---|---|---|---|\n|1          |2  |3           |4    |5        |";
+    QTest::newRow("dólares sueltos y énfasis") << "|a    |b         |\n|---|---|\n|*k $m$*|$a $ $ z $|\n\nCuesta \\$5 y **$x$** vale";
+    QTest::newRow("fórmula con signos al empezar línea") << "$$\na\n> b\n- c\n$$\n\ntexto $$a\n+ b$$ fin";
+    QTest::newRow("fórmulas con espacios y cifras detrás") << "Con $\\alpha $ y $\\beta$, $x$2 y $\\alpha$5.";
+    QTest::newRow("fórmula en línea pegada a una de bloque") << "$a$$$b$$";
     QTest::newRow("fórmulas pegadas") << "$a$$a$$b$ y $$c$$";
     QTest::newRow("fórmula pegada a código") << "`a`$x$`b`";
     QTest::newRow("viñetas en una numerada") << "1.  a\n    - b\n    - c\n2.  d";
@@ -271,8 +307,34 @@ void TestSaveFidelity::exactText_data()
     QTest::newRow("dólares en una dirección") << "[z](http://e.com/$a$b) y $x$";
     QTest::newRow("destino con escapes") << "[w](a_(b)_*c*) y [v](C:\\t\\a.md)";
     QTest::newRow("énfasis en el texto de una imagen") << "![una *foto*](x.png) y ![A &amp; B](y.png)";
+    QTest::newRow("entidad escrita como texto en el de una imagen") << "![a \\&amp; <x> \\&#64;](x.png) y ![&copy;](y.png)";
     QTest::newRow("precios en una tabla") << "|a |b |\n|---|---|\n|5$|6$|\n|1^|2^|\n|q~|r~|";
     QTest::newRow("fórmula con barras en una tabla") << "|a  |b|\n|---|---|\n|$\\|x\\|$|c|";
+    QTest::newRow("fórmula de varias líneas") << "a\n\n$$\na + b\n= c\n$$\n\nb";
+    QTest::newRow("fórmula de varias líneas en una lista") << "- a\n\n  $$\n  a+b\n  $$\n\n- b";
+    QTest::newRow("clase de caracteres en el código de una lista")
+        << "- a\n\n  ```js\n  x(/[^a-z]+/g, '')\n  ```";
+    QTest::newRow("líneas cortas con salto forzado")
+        << "Días de apertura:  \nLunes  \nMartes  \nMiércoles  \nJueves  \nViernes  \nSábado  \n"
+           "Domingo  \nEnero  \nFebrero  \nMarzo";
+    QTest::newRow("fechas con barra final")
+        << "Las fechas:\\\n2020/03/01\\\n2020/03/02\\\n2020/03/03\\\n2020/03/04\\\n2020/03/05\\\n"
+           "2020/03/06\\\n2020/03/07\\\n2020/03/08\\\n2020/03/09";
+    // Con una barra detrás, un signo suelto es texto.
+    for (const char *sign : {"-", "+", "#", "1.", "1)", "---", "==="})
+        QTest::addRow("%s y una barra", sign)
+            << QStringLiteral("a\\\n") + QLatin1String(sign) + QStringLiteral("\\\nb");
+    QTest::newRow("número y una barra") << "1.\\\nfoo";
+    QTest::newRow("signo y una barra en una lista") << "- a\\\n  -\\\n  b";
+    QTest::newRow("título sin nada encima") << "===  \nfin";
+    QTest::newRow("negrita en una tabla citada") << "> |**Nombre**|Edad|\n> |---|---|\n> |Ana   |3   |";
+    const QString blanks = QStringLiteral("- a\n\n- ```python\n  def a():\n\n\n\n  def b():\n  ```");
+    QTest::newRow("líneas en blanco en el código de una viñeta") << blanks;
+    QTest::newRow("y detrás de dos párrafos") << QString(blanks).replace("- a\n", "- a\n\n  b\n");
+    QTest::newRow("y nada más abrirlo") << "- a\n\n- ```\n\n\n  x\n  ```";
+    QTest::newRow("tabla de ejemplo en el código de una viñeta")
+        << "- ```\n  |a|b|\n  |:-:|--:|\n  ```\nx\n\n\n|a|b|\n|--:|:-:|\n|1|2|";
+    QTest::newRow("y en una numerada") << "1.  ```\n    |a|b|\n    |---|---|\n    ```\nx\n\n\n|a|b|\n|--:|:-:|\n|1|2|";
     QTest::newRow("negrita en un enlace") << "[a **b** c](u) y **[d](v)**";
 }
 
@@ -282,8 +344,182 @@ void TestSaveFidelity::exactText()
     QCOMPARE(save(md + QLatin1Char('\n')).trimmed(), md);
 }
 
+// Intro en una celda, o pegar varias líneas, hacen otro párrafo, y al guardar era otra columna.
+void TestSaveFidelity::severalParagraphsInACell()
+{
+    for (const QString &where : {QStringLiteral("c"), QStringLiteral("a"), QStringLiteral("d")}) {
+        QTextDocument doc;
+        load(doc, QStringLiteral("|a|b|\n|:-:|---|\n|c|d|\n\nfin\n"));
+        QTextCursor c = doc.find(where);
+        c.clearSelection();
+        c.insertBlock();
+        c.insertText(QStringLiteral("más"));
+        c.insertBlock();
+        const QString md = mdtable::documentMarkdown(&doc);
+        QVERIFY2(md.contains(where + QStringLiteral(" más")), qPrintable(md));
+        QTextDocument again;
+        load(again, md);
+        const QTextTable *table = QTextCursor(again.find(QStringLiteral("b"))).currentTable();
+        QVERIFY(table);
+        QCOMPARE(table->rows(), 2);
+        QCOMPARE(table->columns(), 2);
+        QVERIFY(!again.find(QStringLiteral("d")).isNull());
+        QCOMPARE(mdtable::documentMarkdown(&again), md);
+    }
+}
+
+// Con otra tabla en una celda, las de fuera se recorrían dos veces, y al unir los párrafos se borraba
+// el contenido de la tabla.
+void TestSaveFidelity::severalParagraphsNextToANestedTable()
+{
+    QTextDocument doc;
+    load(doc, QStringLiteral("|Nombre|Notas|\n|---|---|\n|Ana|primera|\n|Luis|segunda|\n"));
+    QTextCursor c = doc.find(QStringLiteral("primera"));
+    c.clearSelection();
+    c.insertBlock();
+    c = doc.find(QStringLiteral("Luis"));
+    c.clearSelection();
+    c.insertHtml(QStringLiteral("<table><tr><td>n1</td><td>n2</td></tr></table>"));
+    const QString md = mdtable::documentMarkdown(&doc);
+    for (const char *text : {"Nombre", "Notas", "Ana", "primera", "Luis", "segunda", "n1", "n2"})
+        QVERIFY2(md.contains(QLatin1String(text)), qPrintable(md));
+    QVERIFY2(md.contains(QLatin1String("|Luis n1 n2|segunda|")), qPrintable(md));
+}
+
+// Markdown no tiene celdas de varias filas ni tablas dentro de otras: los datos cambiaban de columna.
+void TestSaveFidelity::pastedTables_data()
+{
+    QTest::addColumn<QString>("html");
+    QTest::addColumn<QStringList>("rows");  // sin el relleno de las celdas
+    QTest::newRow("varias filas")
+        << "<table><tr><th>A</th><th>B</th><th>C</th></tr><tr><td rowspan=2>1</td><td>2</td><td>3</td></tr>"
+           "<tr><td>5</td><td>6</td></tr></table>"
+        << QStringList{"|A|B|C|", "|---|---|---|", "|1|2|3|", "||5|6|"};
+    QTest::newRow("varias filas y columnas")
+        << "<table><tr><th>A</th><th>B</th><th>C</th></tr><tr><td rowspan=3 colspan=2>1</td><td>3</td></tr>"
+           "<tr><td>6</td></tr><tr><td>7</td></tr></table>"
+        << QStringList{"|A|B|C|", "|---|---|---|", "|1||3|", "|||6|", "|||7|"};
+    QTest::newRow("tabla dentro de otra")
+        << "<table><tr><td>a <b>n</b><table><tr><td>x</td><td><i>y</i></td></tr></table>z</td><td>b</td></tr>"
+           "<tr><td><table><tr><td>p<table><tr><td>q</td></tr></table></td></tr></table></td><td>c</td></tr></table>"
+           "<p>tras</p>"
+        << QStringList{"|a n x *y* z|b|", "|---|---|", "|p q|c|", "tras"};
+}
+
+void TestSaveFidelity::pastedTables()
+{
+    QFETCH(QString, html);
+    QFETCH(QStringList, rows);
+    QTextDocument doc;
+    doc.setHtml(html);
+    QString md = mdtable::documentMarkdown(&doc);
+    for (int pass = 0; pass < 2; ++pass) {  // y al reabrirlo cada dato sigue en su columna
+        QCOMPARE(QString(md).remove(QRegularExpression(" +(?=\\|)")).split('\n', Qt::SkipEmptyParts), rows);
+        md = save(md);
+    }
+}
+
+// Qt tomaba por una palabra unas líneas cortas seguidas, y al partirla se comía una letra.
+void TestSaveFidelity::shortLinesWithHardBreaks()
+{
+    const QStringList words = QStringLiteral("Lunes Mar X 2020/03/02 Miércoles sí").split(QLatin1Char(' '));
+    for (int seed = 0; seed < 300; ++seed) {
+        QRandomGenerator random(static_cast<quint32>(seed));
+        QString text = QStringLiteral("Una línea");
+        for (int i = 0; i < 25; ++i)
+            text += QChar(QChar::LineSeparator) + words.at(int(random.bounded(6)));
+        for (const QString &prefix : {QString(), QStringLiteral("- "), QStringLiteral("> ")}) {
+            QTextDocument doc;
+            load(doc, prefix + QStringLiteral("Z\n"));
+            QTextCursor c = doc.find(QStringLiteral("Z"));
+            c.insertText(text);
+            const QString seen = c.block().text();
+            QTextDocument again;
+            load(again, mdtable::documentMarkdown(&doc));
+            QCOMPARE(QTextCursor(again.find(QStringLiteral("Una"))).block().text(), seen);
+        }
+    }
+}
+
+// Entre dos saltos, un signo suelto se guardaba sin escapar y al abrirlo era una lista o un título.
+void TestSaveFidelity::loneSignsBetweenHardBreaks()
+{
+    const QChar br(QChar::LineSeparator);
+    for (const char *sign : {"-", "+", "*", "#", "##", "1.", "1)", "---", "===", ">", "|", "_", ":"})
+        for (const QString &text : {QStringLiteral("gran") + br + QLatin1String(sign) + br + QStringLiteral("fin"),
+                                    QLatin1String(sign) + QString(br) + QStringLiteral("fin"),
+                                    QStringLiteral("gran") + br + QLatin1String(sign)})
+            for (const QString &prefix : {QString(), QStringLiteral("- "), QStringLiteral("> ")}) {
+                QTextDocument doc;
+                load(doc, prefix + QStringLiteral("Z\n"));
+                QTextCursor c = doc.find(QStringLiteral("Z"));
+                c.insertText(text);
+                const QString md = mdtable::documentMarkdown(&doc);
+                QTextDocument again;
+                load(again, md);
+                QVERIFY2(again.begin().text() == text, qPrintable(md));
+                QCOMPARE(mdtable::documentMarkdown(&again), md);
+            }
+}
+
+// Con espacios detrás no son texto: un elemento vacío, o el subrayado de un título.
+void TestSaveFidelity::emptyItemsAndUnderlines()
+{
+    QCOMPARE(save(QStringLiteral("a  \n-  \nb\n")).trimmed(), QStringLiteral("## a\n\nb"));
+    QCOMPARE(save(QStringLiteral("a  \n===  \nb\n")).trimmed(), QStringLiteral("# a\n\nb"));
+}
+
+// Un signo solo, o un número que no sea el 1, no puede interrumpir un párrafo: aunque lleve dos espacios
+// detrás es texto, y el salto es un salto. Pero en otro elemento de la lista sí es uno vacío.
+void TestSaveFidelity::signsThatStayInTheParagraph()
+{
+    const auto check = [](const char *markdown, const char *expected) {
+        const QString md = save(QString::fromUtf8(markdown));
+        QCOMPARE(md.trimmed(), QString::fromUtf8(expected));
+        QCOMPARE(save(md), md);
+    };
+    check("La fábrica cerró en\n1999.  \nDespués vino otra.\n",
+          "La fábrica cerró en 1999.  \nDespués vino otra.");
+    check("- Nació en\n  1999.  \n  Murió en 2001\n- otro\n", "- Nació en 1999.  \n  Murió en 2001\n- otro");
+    check("Se vendieron\n1.  \nOtra línea\n", "Se vendieron 1.  \nOtra línea");
+    check("Lista de ventajas\n*  \nfin\n", "Lista de ventajas *  \nfin");
+    check("a  \n+  \nb\n", "a  \n+  \nb");
+    check("> a  \n> 7)  \n> b\n", "> a  \n> 7)  \n> b");
+    check("- a  \n*  \n- b\n", "- a\n*\n- b");
+    check("1. a\n2.  \n3. c\n", "1.  a\n2.\n3.  c");
+}
+
+// La primera celda ganaba un espacio, o un punto si la cabecera iba en negrita.
+void TestSaveFidelity::quotedTableWithSpacesInTheHeader()
+{
+    QCOMPARE(save(QStringLiteral("> | **Nombre** | Edad |\n> |---|---|\n> | Ana | 3 |\n")).trimmed(),
+             QStringLiteral("> |**Nombre**|Edad|\n> |---|---|\n> |Ana   |3   |"));
+    QCOMPARE(save(QStringLiteral("> | a|b|\n> |---|---|\n> |1|2|\n")).trimmed(),
+             QStringLiteral("> |a|b|\n> |---|---|\n> |1|2|"));
+}
+
 // Con dos líneas en blanco en un elemento, el lector de Qt da la lista por acabada si el texto de
 // antes acaba en cierta posición: se prueban todas.
+// Lo que Qt escribe de otra forma, pero diciendo lo mismo.
+void TestSaveFidelity::changedText()
+{
+    const QList<QPair<QString, QString>> cases = {
+        {QStringLiteral("a `b\n$c` y `$d` e"), QStringLiteral("a `b $c` y `$d` e")},
+        {QStringLiteral("[a]\n\n[a]: http://e.com/$x$ \"t $y$\""),
+         QStringLiteral("[a](http://e.com/$x$ \"t $y$\")")},
+        {QStringLiteral("Sea\n$$\na\n\nb_1\n$$\nfin"), QStringLiteral("Sea $$\na\n\nb_1\n$$ fin")},
+        // En medio del texto no se volvería a leer.
+        {QStringLiteral("- Sea\n  $$ masa = 1\n\n  xyz $$\n  fin"),
+         QStringLiteral("- Sea\n  $$ masa = 1\n\n  xyz $$\n  fin")},
+        {QStringLiteral("- a\n- $$a\n+ b$$"), QStringLiteral("- a\n- $$a\n  + b$$")},
+        {QStringLiteral("Cuesta $5 y\n**$x$** vale"), QStringLiteral("Cuesta \\$5 y **$x$** vale")},
+    };
+    for (const auto &[in, out] : cases)
+        QCOMPARE(save(in).trimmed(), out);
+    for (const auto &[in, out] : cases)
+        QCOMPARE(save(out).trimmed(), out);
+}
+
 void TestSaveFidelity::blankLinesInAListItem_data()
 {
     QTest::addColumn<QString>("md");

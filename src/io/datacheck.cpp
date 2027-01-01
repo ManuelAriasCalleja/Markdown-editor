@@ -4,6 +4,7 @@
 #include "datacheck.h"
 
 #include "syntaxtoken.h"
+#include "xmlmarkup.h"
 
 #include <QCoreApplication>
 #include <QList>
@@ -143,9 +144,13 @@ private:
             }
             if (c == QLatin1Char('\n'))
                 break;
-            if (c.unicode() < 0x20)
+            if (c == QLatin1Char('\t'))
                 return problem(m_at, message(QT_TRANSLATE_NOOP(
                                          "MainWindow", "un tabulador en un texto se escribe \\t")));
+            if (c.unicode() < 0x20)  // no se ve: hay que decir cuál es
+                return problem(m_at, message(QT_TRANSLATE_NOOP(
+                                         "MainWindow", "el carácter de control U+%1 se escribe \\u%1"))
+                                         .arg(c.unicode(), 4, 16, QLatin1Char('0')));
             if (c != QLatin1Char('\\'))
                 continue;
             static const QRegularExpression escape(
@@ -175,7 +180,7 @@ private:
             return problem(m_at, message(QT_TRANSLATE_NOOP("MainWindow", "falta un valor")));
         if (!valid.match(word).hasMatch())
             return problem(start, message(QT_TRANSLATE_NOOP(
-                                     "MainWindow", "«%1» no es un valor válido")).arg(word.left(30)));
+                                     "MainWindow", "«%1» no es un valor válido")).arg(mdsyntax::leftWhole(word, 30)));
         return std::nullopt;
     }
 
@@ -203,7 +208,7 @@ std::optional<Problem> checkXml(const QString &text)
         qint64 line;
     };
     AnyEntity entities;
-    QXmlStreamReader reader(text);
+    QXmlStreamReader reader(mdxml::asVersion10(text));
     reader.setEntityResolver(&entities);
     QList<Open> open;
     while (!reader.atEnd()) {

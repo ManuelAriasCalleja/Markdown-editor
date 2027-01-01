@@ -39,6 +39,9 @@ private slots:
     void dictionaryUrlsEmptyForUnknownLanguage();
     void languagesWithoutAnyDictionary();
     void lettersOutsideTheBasicPlane();
+    void decomposedLettersAndSoftHyphens();
+    void ordinals();
+    void downloadKeepsItsName();
 };
 
 void TestSpellScan::tokenizeSplitsOnWhitespaceAndPunctuation()
@@ -247,6 +250,47 @@ void TestSpellScan::lettersOutsideTheBasicPlane()
     // Los ideogramas de los planos altos separan, como los demás, y un emoji también.
     QCOMPARE(words(QStringLiteral("hola𠮷mundo")), QStringList({"hola", "mundo"}));
     QCOMPARE(words(QStringLiteral("hola😀mundo")), QStringList({"hola", "mundo"}));
+}
+
+void TestSpellScan::decomposedLettersAndSoftHyphens()
+{
+    const QString nfd = QStringLiteral("canción").normalized(QString::NormalizationForm_D);
+    QCOMPARE(words(QStringLiteral("la ") + nfd + QStringLiteral(" sonó")).value(1), nfd);
+    QCOMPARE(mdspell::plainWord(nfd), QStringLiteral("canción"));
+    const QString soft = QStringLiteral("coo\u00ADperar");
+    QCOMPARE(words(soft), QStringList({soft}));
+    QCOMPARE(mdspell::plainWord(soft), QStringLiteral("cooperar"));
+    // Sueltos, sin letra delante, no son nada.
+    QCOMPARE(words(QStringLiteral("\u00AD \u0301 a")), QStringList({"a"}));
+}
+
+void TestSpellScan::ordinals()
+{
+    QCOMPARE(words(QStringLiteral("El 1.º y la 2.ª, nº 5, n.º 5, M.ª, 30 ºC")),
+             QStringList({"El", "y", "la"}));
+    QCOMPARE(words(QStringLiteral("Una casa.º")), QStringList({"Una", "casa"}));
+}
+
+// Guardado como en_GB, el diccionario de en_US daba «colour» por falta para siempre.
+void TestSpellScan::downloadKeepsItsName()
+{
+    const QList<QPair<QString, QString>> cases = {
+        {"en_GB", "en_GB"}, {"en-gb", "en_GB"}, {"en", "en_US"}, {"en_IE", "en_US"},
+        {"en_GB_oxendict", "en_GB"}, {"pt_PT", "pt_PT"}, {"pt", "pt_BR"}, {"de_AT", "de_AT"},
+        {"de_CH", "de_CH"}, {"de_LU", "de_DE"}, {"es_MX", "es_MX"}, {"es_CL", "es_ES"},
+        {"fr_FR", "fr_FR"}, {"fr_CA", "fr_FR"}, {"ja", ""}, {"", ""}};
+    for (const auto &[lang, name] : cases) {
+        QCOMPARE(mdspell::downloadName(lang), name);
+        QCOMPARE(mdspell::dictionaryUrls(lang).first.isEmpty(), name.isEmpty());
+        if (!name.isEmpty())  // y es el que se usa después
+            QCOMPARE(mdspell::pickDictionary(lang, {name}), name);
+    }
+    const auto paths = [](const char *lang) {
+        return mdspell::dictionaryUrls(QLatin1String(lang)).first.section(QLatin1Char('/'), -2);
+    };
+    QCOMPARE(paths("en_GB"), QStringLiteral("en/en_GB.aff"));
+    QCOMPARE(paths("pt_PT"), QStringLiteral("pt_PT/pt_PT.aff"));
+    QCOMPARE(paths("de_AT"), QStringLiteral("de/de_AT_frami.aff"));
 }
 
 QTEST_MAIN(TestSpellScan)

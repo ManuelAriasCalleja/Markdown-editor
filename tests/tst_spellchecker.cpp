@@ -105,6 +105,14 @@ void TestSpellChecker::dictionariesInOldEncodings()
     QVERIFY(c.isCorrect(QStringLiteral("kot")));
     QVERIFY(!c.isCorrect(QStringLiteral("żolw")));
     QVERIFY(!c.isCorrect(QStringLiteral("niño")));  // la ñ no está en esa codificación
+    // Con las tildes sueltas o un guion opcional es la misma palabra.
+    const QString loose = QStringLiteral("żółw").normalized(QString::NormalizationForm_D);
+    QVERIFY(c.isCorrect(loose));
+    QVERIFY(c.isCorrect(QStringLiteral("ko\u00ADt")));
+    QVERIFY(c.isCorrect(QStringLiteral("ko\u200Ct")));
+    QVERIFY(c.suggestions(loose + QLatin1Char('w')).contains(QStringLiteral("żółw")));
+    c.ignoreWord(QStringLiteral("xó").normalized(QString::NormalizationForm_D));
+    QVERIFY(c.isCorrect(QStringLiteral("xó")));
     QVERIFY(c.suggestions(QStringLiteral("żółww")).contains(QStringLiteral("żółw")));
     c.addToPersonal(QStringLiteral("łąka"));
     QVERIFY(c.isCorrect(QStringLiteral("łąka")));

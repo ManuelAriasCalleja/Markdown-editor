@@ -10,6 +10,7 @@
 #include <QString>
 #include <QTextFormat>
 
+class QTextBlock;
 class QTextDocument;
 
 /// Admoniciones / «callouts» estilo GitHub: una cita cuya primera línea es un
@@ -29,7 +30,7 @@ enum Layout {
     InsideQuote = 2,  ///< no empieza la cita: va detrás de otra cosa de la misma
 };
 
-/// Antes de `setMarkdown`: deja cada marcador en un párrafo propio.
+/// Antes de `setMarkdown`, y antes que lo que mire dónde acaba un párrafo: deja cada marcador en uno propio.
 QString protect(const QString &markdown);
 
 /// Tras `setMarkdown`: guarda en cada bloque lo que ha anotado `protect`.
@@ -39,6 +40,10 @@ void applyMarks(QTextDocument *doc);
 /// blanco que piden.
 void markBlocks(QTextDocument *clone);
 QString restoreLines(const QString &markdown);
+
+/// Al guardar, con el código sangrado ya aparte: que `unescapeMarkers` no toque un `\[!NOTE]` del código.
+/// La marca que pone la quita `restoreLines`.
+void protectCode(QTextDocument *clone);
 
 /// Un tipo de admonición reconocido.
 struct Type {
@@ -54,9 +59,20 @@ const QList<Type> &types();
 /// el keyword canónico en mayúsculas; si no, "".
 QString markerKeyword(const QString &blockText);
 
+/// ¿Es `line`, sin sus `>`, el título de un aviso que GitHub no tiene, pero Obsidian sí (`[!info]- Título`)?
+/// Aquí es texto, pero se guarda como venía: allí el título acaba con su línea.
+bool isForeignTitle(const QString &line);
+
+/// ¿Es ese bloque el marcador de un aviso? No, si es código o si lleva la barra que lo hace texto.
+bool isMarker(const QTextBlock &block);
+
 /// Color de acento de un keyword (devuelto por markerKeyword), o un color por
 /// defecto si no se reconoce.
 QColor accentFor(const QString &keyword);
+
+/// El color del título de un aviso para que se lea sobre su fondo (el acento, translúcido) en una
+/// página de color `page`: el acento, aclarado u oscurecido lo que haga falta.
+QColor titleColor(const QString &keyword, const QColor &page);
 
 /// El Markdown de un esqueleto de admonición del tipo dado, listo para insertar:
 ///   > [!TIPO]

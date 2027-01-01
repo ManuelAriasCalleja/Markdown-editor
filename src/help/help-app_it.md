@@ -46,8 +46,8 @@ il documento viene serializzato di nuovo in Markdown puro.
   pagina web), **Da EPUB…** (un libro; i capitoli vengono letti in ordine) e **Altri
   formati (Pandoc)…** (DOCX, ODT, RTF, LaTeX, reStructuredText…, se Pandoc è installato).
   Funziona meglio con contenuti semplici; rispetta il set di caratteri dichiarato.
-- **Salva** (Ctrl+S) e **Salva come…** (Ctrl+Maiusc+S) scrivono il documento in
-  UTF-8. **Apri cartella contenitore** apre la cartella del documento nel gestore
+- **Salva** (Ctrl+S) e **Salva con nome…** (Ctrl+Maiusc+S) scrivono il documento in
+  UTF-8. **Apri la cartella del documento** apre la cartella del documento nel gestore
   file.
 - **Ripristina alla versione salvata** scarta le modifiche non salvate e ricarica
   il file dal disco (chiede conferma). Disponibile solo se il documento ha un file
@@ -93,7 +93,7 @@ Puoi avere più documenti aperti contemporaneamente, ciascuno nella propria **sc
   (solo quelle che avevano un file su disco).
 - L'etichetta mostra il nome del file e un punto (•) se ci sono modifiche non
   salvate.
-- Il **clic destro** su una scheda offre **Apri cartella contenitore**, **Copia
+- Il **clic destro** su una scheda offre **Apri la cartella del documento**, **Copia
   nome del file** e **Copia percorso completo**.
 - Alla chiusura dell'applicazione i documenti aperti vengono ricordati e tutti
   riaperti al successivo avvio.
@@ -111,12 +111,12 @@ il menu **Formato**:
 
 - **Grassetto** (Ctrl+B), **Corsivo** (Ctrl+I), **Sottolineato** (Ctrl+U),
   **Barrato** (Ctrl+Maiusc+X).
-- **Codice in linea** (Ctrl+E) per frammenti a `spaziatura fissa`.
+- **Codice inline** (Ctrl+E) per frammenti a `spaziatura fissa`.
 - **Collegamento** (Ctrl+K): aggiunge `[testo](url)` sulla selezione.
 - **Evidenzia** (Ctrl+Maiusc+H): racchiude la selezione tra `==marca==`; il testo
   appare con uno sfondo di evidenziazione. Poiché `==` non è sintassi Markdown
   standard, viene salvato come testo letterale.
-- **Apice** (Ctrl+Maiusc++) e **Pedice** (Ctrl+Maiusc+-): alzano o abbassano il testo
+- **Apice** (Ctrl+Maiusc+E) e **Pedice** (Ctrl+Maiusc+-): alzano o abbassano il testo
   selezionato; salvati come `^testo^` e `~testo~` (stile Pandoc).
 
 I pulsanti della barra riflettono la formattazione attiva sotto il cursore.
@@ -130,10 +130,11 @@ l'editor lo «salta» invece di duplicarlo.
 seguito da uno spazio trasforma la riga sul posto (senza lasciare il marcatore):
 `#` … `######` + spazio → titolo H1…H6; `>` → citazione; `-`, `*` o `+` → elenco
 puntato; `1.` (o `1)`) → elenco numerato. Produce lo stesso formato della barra.
+Dentro un elenco, `[ ]` o `[x]` + spazio → casella di attività.
 
 ## Titoli, elenchi e blocchi
 
-- **Titoli** H1–H6 da **Formato → Titolo** o con Ctrl+1 … Ctrl+6.
+- **Titoli** H1–H6 da **Formato → H1** … **H6** o con Ctrl+1 … Ctrl+6.
   **Alza/abbassa** il titolo al cursore di un livello con
   Ctrl+Maiusc+[ / Ctrl+Maiusc+].
 - **Elenchi**: puntati (Ctrl+Maiusc+U), numerati (Ctrl+Maiusc+O) e di attività
@@ -147,13 +148,12 @@ puntato; `1.` (o `1)`) → elenco numerato. Produce lo stesso formato della barr
   **Formato → Linguaggio del blocco…** scegli il linguaggio di un blocco di
   codice (con il cursore al suo interno) per evidenziarne la sintassi.
 - Passando il **mouse** su un blocco di codice, in alto a destra compaiono il suo **linguaggio** (clic per cambiarlo) e un pulsante per **copiare** il codice.
-- **Rientro**: **Formato → Aumenta/Riduci rientro** (Ctrl+] / Ctrl+[) annida
-  elenchi e citazioni.
+- **Rientro**: **Formato → Aumenta rientro** e **Riduci rientro** (Ctrl+] / Ctrl+[) annidano elenchi e citazioni.
 
 ## Trasformare il testo e gli appunti
 
 - **Modifica → Trasforma testo** cambia il maiuscolo/minuscolo del testo:
-  **MAIUSCOLO**, **minuscolo** e **Capitalizza**. Agisce sulla selezione o, se non
+  **MAIUSCOLE**, **minuscole** e **Iniziali maiuscole**. Agisce sulla selezione o, se non
   c'è selezione, sulla parola dov'è il cursore.
 - **Modifica → Ordina righe** ordina alfabeticamente le righe selezionate. Qui la
   selezione serve davvero: senza di essa non fa nulla.
@@ -169,7 +169,7 @@ puntato; `1.` (o `1)`) → elenco numerato. Produce lo stesso formato della barr
   Markdown, per incollarla in un altro editor di Markdown o in un campo di codice.
 - Quando incolli un **URL** su una selezione di testo, il testo viene collegato
   automaticamente.
-- **Modifica → Pulisci Markdown** normalizza l'intero documento in un'unica
+- **Modifica → Pulisci il Markdown** normalizza l'intero documento in un'unica
   passata: uniforma i punti elenco a `-`, elimina gli spazi a fine riga, riduce
   le righe vuote in eccesso e regola lo spazio dopo i `#` dei titoli. È
   conservativo: non tocca l'interno dei blocchi di codice.
@@ -212,7 +212,7 @@ puntato; `1.` (o `1)`) → elenco numerato. Produce lo stesso formato della barr
   prima riga è `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]` o `[!CAUTION]`.
   Viene mostrato con sfondo colorato e titolo a colori, e salvato come Markdown
   compatibile con GitHub.
-- **Inserisci → Riga orizzontale** inserisce una linea di separazione (`---` in
+- **Inserisci → Linea orizzontale** inserisce una linea di separazione (`---` in
   Markdown) tra i blocchi.
 - **Inserisci → Simboli speciali…** apre una mappa caratteri per categorie
   (matematici, greco, frecce, valute, punteggiatura…); un clic inserisce il
@@ -239,12 +239,12 @@ spesso…
 
 ## Tabelle
 
-- Con il cursore **dentro una tabella** compare sopra una **barra flottante** con pulsanti per inserire/eliminare righe e colonne e allineare la colonna.
+- Con il cursore **dentro una tabella** compare sopra l'editor una **fila di pulsanti** per inserire/eliminare righe e colonne e allineare la colonna.
 - **Tab** passa alla cella successiva e **Maiusc+Tab** alla precedente; **Tab** nell'ultima cella aggiunge una riga.
 - **Inserisci → Tabella…** chiede righe e colonne e crea la tabella dov'è il
   cursore.
 - **Inserisci → Tabella dagli appunti** converte in una tabella i dati TSV/CSV
-  (colonne separate da tabulazioni o virgole) copiati da un foglio di calcolo o da
+  (colonne separate da tabulazioni, virgole o punti e virgola) copiati da un foglio di calcolo o da
   un file CSV.
 - Le azioni del menu **Tabella** (aggiungi/rimuovi riga o colonna, allinea
   colonna) sono attive solo quando il cursore è dentro una tabella.
@@ -304,7 +304,7 @@ resta modificabile) né il Markdown salvato.
   installazione per il tuo sistema operativo; il blocco resta come codice.
 - L'immagine è solo presentazione: non viene scritta nel Markdown e non conta come
   modifica non salvata.
-- **Visualizza → Anteprima diagrammi** attiva o disattiva questa anteprima
+- **Visualizza → Anteprima dei diagrammi** attiva o disattiva questa anteprima
   automatica (attiva per impostazione predefinita). Disattivala se preferisci
   lasciare i blocchi come codice — per esempio quando inserisci già tu
   un'immagine pre-renderizzata sotto il blocco e non vuoi vederla doppia.
@@ -359,7 +359,7 @@ un elenco riportano la posizione e il primo valore, per distinguerli.
 Puoi **trascinare** una voce della struttura per **riordinare** quella sezione —il
 suo titolo, il suo contenuto e le sue sottosezioni— nel documento, senza cambiare
 il livello. Inoltre, **Inserisci → Indice (TOC)** inserisce nel documento un
-elenco annidato dei titoli. **Visualizza → Vai al titolo…** (Ctrl+G) salta a un
+elenco annidato dei titoli. **Visualizza → Vai all'intestazione…** (Ctrl+G) salta a un
 titolo digitando parte del suo testo, e **Vai alla riga…** (Ctrl+L) porta il
 cursore a un numero di riga (nella vista sorgente, alla riga del Markdown). La
 **Palette dei comandi** (Ctrl+Maiusc+P) trova ed esegue qualsiasi azione dei
@@ -377,7 +377,7 @@ menu digitando parte del suo nome.
 
 ## Modalità senza distrazioni
 
-**Visualizza → Senza distrazioni** (F11) passa a schermo intero con menu e barre
+**Visualizza → Modalità senza distrazioni** (F11) passa a schermo intero con menu e barre
 nascosti e il testo centrato in una colonna di lettura. La struttura, se visibile,
 resta accostata al blocco centrale. ESC o F11 escono.
 
@@ -449,9 +449,9 @@ aggiunge il numero di pagina nel piè di pagina (`N / M`) in stampa e nell'espor
 ## Temi e aspetto
 
 - **Modifica → Preferenze…** (Ctrl+,) raccoglie le impostazioni più comuni (tema, luce calda, interlinea, evidenziazione della riga corrente, modalità focus, numeri di pagina) in una finestra a schede.
-- **Visualizza → Tema** offre Chiaro, Scuro, GitHub Light, GitHub Dark, Monokai, Alto contrasto, Solarized Light e Solarized Dark. **Segui il sistema** allinea il tema chiaro/scuro a quello del
+- **Visualizza → Tema** offre Chiaro, Scuro, GitHub Light, GitHub Dark, Monokai, Contrasto elevato, Solarized Light e Solarized Dark. **Segui il sistema** allinea il tema chiaro/scuro a quello del
   sistema operativo.
-- **Visualizza → Luce calda notturna** attenua i blu dello sfondo in base all'ora.
+- **Visualizza → Tema → Luce calda notturna** attenua i blu dello sfondo in base all'ora.
 - **Visualizza → Interlinea** imposta l'altezza di riga dell'editor: Singola, 1,5 righe o Doppia.
 - **Visualizza → Evidenzia la riga corrente** segna la riga del cursore con uno sfondo tenue.
 - **Zoom**: Ctrl+rotellina, Ctrl++ / Ctrl+- e **Dimensione normale** (Ctrl+0)
@@ -469,7 +469,7 @@ propone di recuperare ciò che stavi scrivendo.
 
 - **Lettori di schermo**: l’editor, il pannello della struttura, i campi di ricerca e gli altri controlli hanno un nome accessibile; inoltre i messaggi di stato (salvato, «non trovato», modifiche su disco…) vengono annunciati a voce.
 - **Solo da tastiera**: ogni azione ha una scorciatoia o una voce di menu (F10 o Alt apre la barra dei menu). Vedi la tabella [Scorciatoie](#scorciatoie).
-- **Contrasto e dimensione**: il tema **Alto contrasto** e lo **zoom** dell’intera interfaccia aiutano in caso di ipovisione; la dimensione iniziale del carattere è quella di sistema.
+- **Contrasto e dimensione**: il tema **Contrasto elevato** e lo **zoom** dell’intera interfaccia aiutano in caso di ipovisione; la dimensione iniziale del carattere è quella di sistema.
 - **Fuoco**: l’elemento con il fuoco viene evidenziato con il colore di selezione del tema.
 
 ## Scorciatoie
@@ -482,16 +482,16 @@ propone di recuperare ciò che stavi scrivendo.
 | Scheda successiva / precedente | Ctrl+PagGiù / Ctrl+PagSu (o Ctrl+Tab / Ctrl+Maiusc+Tab) |
 | Apri                      | Ctrl+O           |
 | Salva                     | Ctrl+S           |
-| Salva come                | Ctrl+Maiusc+S    |
+| Salva con nome            | Ctrl+Maiusc+S    |
 | Stampa                    | Ctrl+P           |
 | Preferenze                | Ctrl+,           |
 | Annulla / Ripeti          | Ctrl+Z / Ctrl+Y  |
 | Grassetto / Corsivo       | Ctrl+B / Ctrl+I  |
 | Sottolineato / Barrato    | Ctrl+U / Ctrl+Maiusc+X |
-| Codice in linea           | Ctrl+E           |
+| Codice inline             | Ctrl+E           |
 | Collegamento              | Ctrl+K           |
 | Evidenzia (==marca==)     | Ctrl+Maiusc+H    |
-| Apice / Pedice            | Ctrl+Maiusc++ / Ctrl+Maiusc+- |
+| Apice / Pedice            | Ctrl+Maiusc+E / Ctrl+Maiusc+- |
 | Incolla come testo semplice | Ctrl+Maiusc+V  |
 | Incolla come Markdown     | Ctrl+Alt+V       |
 | Trova / Sostituisci       | Ctrl+F / Ctrl+H  |

@@ -7,6 +7,7 @@
 
 #include <QList>
 #include <QString>
+#include <QTextFormat>
 #include <Qt>
 
 class QBrush;
@@ -35,6 +36,12 @@ QList<QList<Qt::Alignment>> columnAlignments(const QTextDocument *doc);
 QString injectAlignments(const QString &md,
                          const QList<QList<Qt::Alignment>> &alignments);
 
+/// \brief En cuántos elementos de lista está la tabla. Qt la deja fuera de la lista, y sin esto lo que
+/// hubiera detrás de ella en su elemento también salía al guardar.
+constexpr int ListLevelProperty = QTextFormat::UserProperty + 77;
+int listLevel(const QTextTable *table);
+void setListLevel(QTextTable *table, int level);
+
 /// Nivel de la cita en la que está la tabla (0, en ninguna). Lo llevan sus celdas.
 int quoteLevel(const QTextTable *table);
 
@@ -44,6 +51,9 @@ void setQuoteLevel(QTextTable *table, int level);
 /// Fondo de todas las celdas (el de la tabla no lo pinta Qt donde toca si hay margen).
 void setBackground(QTextTable *table, const QBrush &brush);
 QBrush background(const QTextTable *table);
+
+/// Inserta una fila vacía en `row`, con la alineación y la cita de las que tiene al lado.
+void insertRow(QTextTable *table, int row);
 
 /// ¿Es el párrafo vacío que Qt pone detrás de una tabla? No ocupa sitio: se pinta a su lado.
 bool isTableFiller(const QTextBlock &block);

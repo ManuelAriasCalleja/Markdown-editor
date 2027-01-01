@@ -9,11 +9,12 @@
 #include <QDateTime>
 #include <QFileInfo>
 #include <QCoreApplication>
-#include <QFile>
 #include <QHash>
 #include <QList>
 #include <QRegularExpression>
+#include <QSet>
 #include <QStringList>
+#include <QTextBlock>
 #include <QTextDocument>
 #include <QUuid>
 
@@ -31,7 +32,7 @@ QString epubContentXhtml(const QString &bodyInner, const QString &title,
                "<head>\n<meta charset=\"utf-8\"/>\n<title>%2</title>\n"
                "<link rel=\"stylesheet\" type=\"text/css\" href=\"style.css\"/>\n"
                "</head>\n<body>\n%3\n</body>\n</html>\n")
-        .arg(language.bcp47(), title.toHtmlEscaped(), bodyInner);
+        .arg(language.bcp47(), xmlEsc(title), bodyInner);
 }
 
 QByteArray epubContainerXml()
@@ -85,11 +86,11 @@ QByteArray epubContentOpf(const Language &language, const QString &title,
                "    <itemref idref=\"content\"/>\n"
                "  </spine>\n"
                "</package>\n")
-        .arg(uuid, title.toHtmlEscaped(), language.bcp47(), modified, images)
+        .arg(uuid, xmlEsc(title), language.bcp47(), modified, images)
         .toUtf8();
 }
 
-QString epubAnchorHeadings(const QString &bodyInner)
+QString epubAnchorHeadings(const QString &bodyInner, const QString &prefix)
 {
     // `<hr` no cuela: el patrón exige un dígito 1..6 detrás de la h.
     static const QRegularExpression heading(QStringLiteral("<h([1-6])\\b"));
@@ -100,7 +101,7 @@ QString epubAnchorHeadings(const QString &bodyInner)
     while (it.hasNext()) {
         const QRegularExpressionMatch m = it.next();
         out += bodyInner.mid(last, m.capturedEnd() - last)
-               + QStringLiteral(" id=\"sec%1\"").arg(++n);
+               + QStringLiteral(" id=\"%1%2\"").arg(prefix).arg(++n);
         last = m.capturedEnd();
     }
     return n == 0 ? bodyInner : out + bodyInner.mid(last);
@@ -137,7 +138,7 @@ QString epubNavList(const QList<EpubTocEntry> &entries)
             out += QStringLiteral("<li>");
         }
         out += QStringLiteral("<a href=\"content.xhtml#%1\">%2</a>")
-                   .arg(e.anchor, e.text.toHtmlEscaped());
+                   .arg(e.anchor, xmlEsc(e.text));
     }
     if (open.isEmpty())
         return QString();
@@ -154,7 +155,7 @@ QString epubNavList(const QList<EpubTocEntry> &entries)
 QByteArray epubNavXhtml(const Language &language, const QString &title,
                         const QList<EpubTocEntry> &entries)
 {
-    const QString t = title.toHtmlEscaped();
+    const QString t = xmlEsc(title);
     // Sin encabezados, una única entrada al documento (mejor eso que un índice vacío).
     const QString list =
         entries.isEmpty()
@@ -175,7 +176,7 @@ QByteArray epubNavXhtml(const Language &language, const QString &title,
 QByteArray epubTocNcx(const QString &title, const QString &uuid,
                       const QList<EpubTocEntry> &entries)
 {
-    const QString t = title.toHtmlEscaped();
+    const QString t = xmlEsc(title);
     // El NCX es el índice legado (lectores EPUB 2): basta con la lista en plano,
     // sin anidar, y el orden de lectura en `playOrder`.
     QString points;
@@ -185,7 +186,7 @@ QByteArray epubTocNcx(const QString &title, const QString &uuid,
                       "<navPoint id=\"np%1\" playOrder=\"%1\"><navLabel><text>%2</text>"
                       "</navLabel><content src=\"content.xhtml#%3\"/></navPoint>\n")
                       .arg(++n)
-                      .arg(e.text.toHtmlEscaped(), e.anchor);
+                      .arg(xmlEsc(e.text), e.anchor);
     if (points.isEmpty())
         points = QStringLiteral(
                      "<navPoint id=\"np1\" playOrder=\"1\"><navLabel><text>%1</text>"
@@ -209,7 +210,8 @@ QByteArray epubStyleCss()
         "body { font-family: serif; line-height: 1.5; margin: 1em; }\n"
         "h1, h2, h3, h4 { font-family: sans-serif; line-height: 1.2; }\n"
         "pre, code, tt { font-family: monospace; }\n"
-        "pre { background: #f4f4f4; padding: 0.6em; overflow: auto; }\n"
+        // Sin relleno arriba ni abajo: Qt escribe un <pre> por línea, y las separaba.
+        "pre { background: #f4f4f4; padding: 0 0.6em; overflow: auto; }\n"
         "blockquote { margin: 1em 0; padding: 0.2em 1em; "
         "border-left: 4px solid #ccc; }\n"
         "table { border-collapse: collapse; }\n"
@@ -225,13 +227,43 @@ QByteArray epubStyleCss()
         "li.checked::before { content: \"\\2612\\00a0\"; }\n");
 }
 
+namespace {
+
+// Qt escribe las anclas con `name`, que en EPUB 3 no vale. Y un `id` repetido tampoco: se queda el
+// primero, que es al que saltaría.
+QString idAnchors(const QString &body)
+{
+    static const QRegularExpression anchorRe(QStringLiteral("<a name=\"([^\"]*)\"></a>"));
+    QString out;
+    QSet<QString> seen;
+    qsizetype last = 0;
+    auto it = anchorRe.globalMatch(body);
+    while (it.hasNext()) {
+        const QRegularExpressionMatch m = it.next();
+        out += QStringView(body).mid(last, m.capturedStart() - last);
+        last = m.capturedEnd();
+        const QString id = m.captured(1);
+        if (seen.contains(id))
+            continue;
+        seen.insert(id);
+        out += QStringLiteral("<a id=\"%1\"></a>").arg(id);
+    }
+    return out + body.mid(last);
+}
+
+}  // namespace
+
 bool writeEpub(const QTextDocument *doc, const QString &path, const Language &language,
                const QString &title, QString *error)
 {
-    // Anclas en los encabezados: sin ellas el índice no puede saltar a los capítulos.
-    QString body = epubAnchorHeadings(htmlBodyToXhtml(doc->toHtml()));
-    // Qt escribe las anclas con `name`, que en EPUB 3 no vale.
-    body.replace(QLatin1String("<a name=\""), QLatin1String("<a id=\""));
+    QString body = htmlBodyToXhtml(htmlOf(doc));
+    // Anclas en los encabezados: sin ellas el índice no puede saltar a los capítulos. No pueden
+    // llamarse como una del documento, que ganaría ella.
+    QString anchorPrefix = QStringLiteral("sec");
+    while (body.contains(QStringLiteral("<a name=\"") + anchorPrefix))
+        anchorPrefix += QLatin1Char('-');
+    body = epubAnchorHeadings(body, anchorPrefix);
+    body = idAnchors(body);
 
     // Localiza las imágenes referenciadas, las mete en el paquete y reescribe su
     // src. Se prefieren los BYTES ORIGINALES cuando el formato es de los que
@@ -245,72 +277,59 @@ bool writeEpub(const QTextDocument *doc, const QString &path, const Language &la
                                          QStringLiteral("svg")};
     QStringList imageHrefs;
     QList<QPair<QString, QByteArray>> imageFiles;
-    QHash<QString, QString> remap;
-    static const QRegularExpression imgRe(QStringLiteral("src=\"([^\"]+)\""));
-    auto it = imgRe.globalMatch(body);
-    while (it.hasNext()) {
-        const QString src = it.next().captured(1);
-        if (remap.contains(src))
-            continue;
-
-        const ImageData image = imageData(src, doc, readable);
+    QHash<QString, QString> hrefs;
+    body = replaceImageSources(body, [&](const QString &name) {
+        if (hrefs.contains(name))
+            return hrefs.value(name);
+        const ImageData image = imageData(name, doc, readable);
+        QString &href = hrefs[name];
         if (image.isNull())
-            continue;  // remota o ilegible: se deja el src original
-        const QString href = QStringLiteral("images/image%1.%2")
-                                 .arg(QString::number(imageFiles.size() + 1),
-                                      image.extension);
-        remap.insert(src, href);
+            return href;  // remota o ilegible: se deja el src original
+        href = QStringLiteral("images/image%1.%2")
+                   .arg(QString::number(imageFiles.size() + 1), image.extension);
         imageFiles.append({href, image.bytes});
         imageHrefs.append(href);
-    }
-    for (auto i = remap.cbegin(); i != remap.cend(); ++i)
-        body.replace(QStringLiteral("src=\"%1\"").arg(i.key()),
-                     QStringLiteral("src=\"%1\"").arg(i.value()));
+        return href;
+    });
 
     // Índice a partir de los encabezados del documento: sin esto el libro llegaba
     // al lector con una sola entrada («el documento»), sin manera de saltar a un
     // capítulo. El orden coincide con el de las anclas que puso epubAnchorHeadings,
-    // porque ambos recorren el documento de principio a fin.
+    // porque ambos recorren el documento de principio a fin. Los de una lista no cuentan: Qt los
+    // escribe como un `<li>`, y todos los de detrás saltaban al capítulo anterior.
     QList<EpubTocEntry> toc;
-    for (const OutlineHeading &h : mdoutline::headingsOf(doc))
-        toc.append({h.level, h.text, QStringLiteral("sec%1").arg(toc.size() + 1)});
+    int number = 0;
+    for (const OutlineHeading &h : mdoutline::headingsOf(doc)) {
+        if (doc->findBlockByNumber(h.blockNumber).textList())
+            continue;
+        ++number;
+        if (!h.text.isEmpty())
+            toc.append({h.level, h.text, anchorPrefix + QString::number(number)});
+    }
 
     const QString safeTitle = title.isEmpty() ? QStringLiteral("Documento") : title;
     const QString uuid = QUuid::createUuid().toString(QUuid::WithoutBraces);
     const QString modified =
         QDateTime::currentDateTimeUtc().toString(QStringLiteral("yyyy-MM-ddTHH:mm:ss'Z'"));
 
-    QFile file(path);
-    if (!file.open(QIODevice::WriteOnly)) {
-        if (error)
-            *error = file.errorString();
-        return false;
-    }
-
-    QZipWriter zip(&file);
-    // `mimetype` debe ir primero y SIN comprimir (lo exige la especificación EPUB).
-    zip.setCompressionPolicy(QZipWriter::NeverCompress);
-    zip.addFile(QStringLiteral("mimetype"), QByteArrayLiteral("application/epub+zip"));
-    zip.setCompressionPolicy(QZipWriter::AutoCompress);
-    zip.addFile(QStringLiteral("META-INF/container.xml"), epubContainerXml());
-    zip.addFile(QStringLiteral("OEBPS/content.opf"),
-                epubContentOpf(language, safeTitle, imageHrefs, uuid, modified));
-    zip.addFile(QStringLiteral("OEBPS/nav.xhtml"), epubNavXhtml(language, safeTitle, toc));
-    zip.addFile(QStringLiteral("OEBPS/toc.ncx"), epubTocNcx(safeTitle, uuid, toc));
-    zip.addFile(QStringLiteral("OEBPS/style.css"), epubStyleCss());
-    zip.addFile(QStringLiteral("OEBPS/content.xhtml"),
-                epubContentXhtml(body, safeTitle, language).toUtf8());
-    for (const auto &im : imageFiles)
-        zip.addFile(QStringLiteral("OEBPS/") + im.first, im.second);
-    zip.close();
-    file.close();
-
-    if (zip.status() != QZipWriter::NoError) {
-        if (error)
-            *error = QString::fromUtf8(QT_TRANSLATE_NOOP("MainWindow", "Error al escribir el paquete EPUB."));
-        return false;
-    }
-    return true;
+    return writePackage(
+        path, QT_TRANSLATE_NOOP("MainWindow", "Error al escribir el paquete EPUB."), error,
+        [&](QZipWriter &zip) {
+            // `mimetype` debe ir primero y SIN comprimir (lo exige la especificación EPUB).
+            zip.setCompressionPolicy(QZipWriter::NeverCompress);
+            zip.addFile(QStringLiteral("mimetype"), QByteArrayLiteral("application/epub+zip"));
+            zip.setCompressionPolicy(QZipWriter::AutoCompress);
+            zip.addFile(QStringLiteral("META-INF/container.xml"), epubContainerXml());
+            zip.addFile(QStringLiteral("OEBPS/content.opf"),
+                        epubContentOpf(language, safeTitle, imageHrefs, uuid, modified));
+            zip.addFile(QStringLiteral("OEBPS/nav.xhtml"), epubNavXhtml(language, safeTitle, toc));
+            zip.addFile(QStringLiteral("OEBPS/toc.ncx"), epubTocNcx(safeTitle, uuid, toc));
+            zip.addFile(QStringLiteral("OEBPS/style.css"), epubStyleCss());
+            zip.addFile(QStringLiteral("OEBPS/content.xhtml"),
+                        epubContentXhtml(body, safeTitle, language).toUtf8());
+            for (const auto &im : imageFiles)
+                zip.addFile(QStringLiteral("OEBPS/") + im.first, im.second);
+        });
 }
 
 }  // namespace mdexport

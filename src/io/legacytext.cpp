@@ -4,11 +4,13 @@
 #include "legacytext.h"
 
 #include <QCoreApplication>
+#include <QHash>
 #include <QRegularExpression>
 #include <QStringConverter>
 
 #include <algorithm>
 #include <array>
+#include <initializer_list>
 
 namespace mdlegacy {
 
@@ -122,21 +124,59 @@ const QList<Encoding> &known()
     return list;
 }
 
-// Los nombres con los que las páginas declaran las codificaciones de known().
+// El nombre con el que se conoce aquí la codificación que declara un archivo; "" si no es
+// otro nombre de ninguna.
 QString canonicalName(const QString &charset)
 {
+    static const QHash<QString, QString> aliases = [] {
+        const std::initializer_list<std::pair<QString, QLatin1String>> groups = {
+            {kWestern, QLatin1String("iso-8859-1 latin1 latin-1 us-ascii ascii cp1252 ansinew "
+                                     "x-cp1252")},
+            {kLatin9, QLatin1String("latin-9 latin9")},
+            {kLatin2, QLatin1String("latin-2 latin2")},
+            {kDos, QLatin1String("cp850")},
+            {QStringLiteral("windows-1250"), QLatin1String("cp1250 x-cp1250")},
+            {QStringLiteral("windows-1251"), QLatin1String("cp1251 x-cp1251")},
+            {QStringLiteral("GB18030"), QLatin1String("gb2312 gbk x-gbk gb_2312-80")},
+            {QStringLiteral("Big5"), QLatin1String("big5-hkscs x-x-big5")},
+            {QStringLiteral("Shift_JIS"),
+             QLatin1String("shift-jis sjis x-sjis ms_kanji windows-31j cp932")},
+            {QStringLiteral("EUC-KR"),
+             QLatin1String("ks_c_5601-1987 ksc5601 ks_c_5601 windows-949 cp949")},
+            {QStringLiteral("macintosh"), QLatin1String("applemac x-mac-roman")},
+        };
+        QHash<QString, QString> byAlias;
+        for (const auto &[name, others] : groups)
+            for (const QString &other : QString(others).split(QLatin1Char(' ')))
+                byAlias.insert(other, name);
+        return byAlias;
+    }();
     const QString c = charset.trimmed().toLower();
-    if (c == QLatin1String("iso-8859-1") || c == QLatin1String("latin1")
-        || c == QLatin1String("us-ascii"))
-        return kWestern;
-    if (c == QLatin1String("latin-9") || c == QLatin1String("latin9"))
-        return kLatin9;
-    if (c == QLatin1String("gb2312") || c == QLatin1String("gbk"))
-        return QStringLiteral("GB18030");
+    if (const auto it = aliases.constFind(c); it != aliases.cend())
+        return *it;
     for (const Encoding &e : known())
         if (e.name.compare(c, Qt::CaseInsensitive) == 0)
             return e.name;
     return QString();
+}
+
+bool isCharset(const QString &name)
+{
+    return !canonicalName(name).isEmpty() || QStringDecoder(name.toLatin1().constData()).isValid();
+}
+
+// ¿Se puede leer `bytes` con una codificación que no está en known()? La declaración se ha
+// leído como ASCII, así que tiene que contenerlo: una página de un byte por letra que dice ser
+// UTF-16 se leería entera, y mal.
+bool canDecode(const QByteArray &bytes, const QString &name)
+{
+    const QByteArray ascii = QByteArrayLiteral("<Az09=\"-\">");
+    if (QStringConverter::encodingForName(name.toLatin1().constData())
+        || decode(ascii, name) != QLatin1String(ascii))
+        return false;
+    bool ok = false;
+    decode(bytes, name, &ok);
+    return ok;
 }
 
 QString preferredFor(const QString &language)
@@ -148,36 +188,202 @@ QString preferredFor(const QString &language)
     return kWestern;
 }
 
-// El nombre es siempre el segundo grupo. HTML: `<meta charset="x">`, `<meta …
-// content="text/html; charset=x">` y `<?xml encoding="x"?>`. En XML solo vale esta última:
-// un `<meta>` ahí es contenido (la página que genera una hoja XSLT).
-const QRegularExpression &charsetPattern(mdformat::Charset where)
+using Span = std::pair<qsizetype, qsizetype>;
+
+const QString kCharsetName = QStringLiteral("[\\w.:-]+");
+
+// El final de una etiqueta que empieza en `from`. Un `>` entre comillas no la cierra, y las
+// comillas solo cuentan detrás de un `=`.
+qsizetype tagEnd(const QString &html, qsizetype from)
 {
-    static const QRegularExpression html(
-        QStringLiteral("(<meta\\b[^>]*?\\bcharset\\s*=\\s*[\"']?\\s*"
-                       "|\\A\\s*<\\?xml\\b[^>]*?\\bencoding\\s*=\\s*[\"'])([\\w.:-]+)"),
-        QRegularExpression::CaseInsensitiveOption);
-    static const QRegularExpression xml(QStringLiteral(
-        "(\\A\\s*<\\?xml\\b[^>]*?\\bencoding\\s*=\\s*[\"'])([\\w.:-]+)"));
-    static const QRegularExpression css(QStringLiteral("(\\A@charset \")([\\w.:-]+)(?=\";)"));
-    static const QRegularExpression none(QStringLiteral("(?!)"));
-    switch (where) {
-    case mdformat::Charset::Html: return html;
-    case mdformat::Charset::Xml: return xml;
-    case mdformat::Charset::Css: return css;
-    case mdformat::Charset::None: break;
+    QChar quote;
+    QChar previous;
+    for (qsizetype i = from; i < html.size(); ++i) {
+        const QChar c = html.at(i);
+        if (!quote.isNull()) {
+            if (c == quote)
+                quote = QChar();
+        } else if (c == QLatin1Char('>')) {
+            return i + 1;
+        } else if ((c == QLatin1Char('"') || c == QLatin1Char('\'')) && previous == QLatin1Char('=')) {
+            quote = c;
+        }
+        if (!c.isSpace())
+            previous = c;
     }
-    return none;
+    return html.size();
 }
 
-// Hasta dónde puede estar la declaración: la cabecera, que a veces empieza por un script
-// o un comentario muy largo.
-qsizetype headLength(const QString &html)
+// La codificación que declara una etiqueta `<meta>`: en su atributo `charset`, o en el
+// `content` si es la que sustituye a la cabecera Content-Type. En cualquier otra (una
+// descripción que hable de codificaciones) es texto del usuario.
+void addMetaCharset(const QString &html, qsizetype from, qsizetype to, QList<Span> *found)
 {
-    static const QRegularExpression end(QStringLiteral("</head\\b|<body\\b"),
-                                        QRegularExpression::CaseInsensitiveOption);
-    const qsizetype at = html.indexOf(end);
-    return at < 0 ? html.size() : at;
+    static const QRegularExpression attribute(QStringLiteral(
+        "([^\\s\"'>/=]+)\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s\"'>]+))"));
+    static const QRegularExpression whole(
+        QStringLiteral("^\\s*(") + kCharsetName + QStringLiteral(")\\s*$"));
+    static const QRegularExpression inContent(
+        QStringLiteral("\\bcharset\\s*=\\s*[\"']?\\s*(") + kCharsetName + QLatin1Char(')'),
+        QRegularExpression::CaseInsensitiveOption);
+    const QString tag = html.mid(from, to - from);
+    bool contentType = false;
+    Span content(-1, 0);
+    const auto add = [&](const QRegularExpression &pattern, const Span &value) {
+        const QRegularExpressionMatch m = pattern.match(tag.mid(value.first, value.second));
+        if (m.hasMatch())
+            found->append({from + value.first + m.capturedStart(1), m.capturedLength(1)});
+    };
+    for (QRegularExpressionMatchIterator it = attribute.globalMatch(tag); it.hasNext();) {
+        const QRegularExpressionMatch m = it.next();
+        const QString name = m.captured(1).toLower();
+        const int group = m.lastCapturedIndex();
+        const Span value(m.capturedStart(group), m.capturedLength(group));
+        if (name == QLatin1String("charset"))
+            add(whole, value);
+        else if (name == QLatin1String("content"))
+            content = value;
+        else if (name == QLatin1String("http-equiv"))
+            contentType = m.captured(group).trimmed().compare(QLatin1String("content-type"),
+                                                              Qt::CaseInsensitive) == 0;
+    }
+    if (contentType && content.first >= 0)
+        add(inContent, content);
+}
+
+// ¿Dice esta etiqueta, la primera de la página, su DOCTYPE o su `<html>`, que es XHTML?
+bool declaresXhtml(QStringView tag)
+{
+    return tag.contains(QLatin1String("xhtml"), Qt::CaseInsensitive);
+}
+
+bool hasXmlDeclaration(const QString &html)
+{
+    return QStringView(html).trimmed().startsWith(QLatin1String("<?xml "));
+}
+
+// Las etiquetas de la cabecera de una página, sin entrar en comentarios ni en lo que no son
+// etiquetas (scripts, estilos, el título). Llama a `visit(nombre, principio, final)`.
+template <typename Visit>
+void forEachHeadTag(const QString &html, Visit visit)
+{
+    qsizetype at = 0;
+    bool xhtml = hasXmlDeclaration(html);
+    const auto skipPast = [&](const QString &mark, qsizetype from) {
+        const qsizetype end = html.indexOf(mark, from, Qt::CaseInsensitive);
+        at = end < 0 ? html.size() : end + mark.size();
+    };
+    while ((at = html.indexOf(QLatin1Char('<'), at)) >= 0) {
+        const qsizetype start = at;
+        if (QStringView(html).mid(at).startsWith(QLatin1String("<!--"))) {
+            skipPast(QStringLiteral("-->"), at + 4);
+            continue;
+        }
+        if (at + 1 < html.size() && html.at(at + 1) == QLatin1Char('?')) {
+            skipPast(QStringLiteral("?>"), at + 2);
+            continue;
+        }
+        qsizetype nameEnd = at + 1;
+        while (nameEnd < html.size()
+               && (html.at(nameEnd).isLetterOrNumber() || html.at(nameEnd) == QLatin1Char('/')
+                   || html.at(nameEnd) == QLatin1Char('!'))
+               && (nameEnd == at + 1 || html.at(nameEnd) != QLatin1Char('/')))
+            ++nameEnd;
+        if (nameEnd == at + 1) {
+            ++at;  // un «<» suelto
+            continue;
+        }
+        const QString name = html.mid(at + 1, nameEnd - at - 1).toLower();
+        if (name == QLatin1String("/head") || name == QLatin1String("body"))
+            return;
+        at = tagEnd(html, nameEnd);
+        visit(name, start, at);
+        const QStringView tag = QStringView(html).mid(start, at - start);
+        if (name == QLatin1String("!doctype") || name == QLatin1String("html"))
+            xhtml = xhtml || declaresXhtml(tag);
+        if (name == QLatin1String("script") || name == QLatin1String("style")
+            || name == QLatin1String("title")) {
+            // `<script src="a.js"/>` ya está cerrado en XHTML. En HTML no, pero si nada lo
+            // cierra después, saltárselo sería dejar de mirar la página entera.
+            const QString close = QStringLiteral("</") + name;
+            if (!tag.endsWith(QLatin1String("/>"))
+                || (!xhtml && html.indexOf(close, at, Qt::CaseInsensitive) >= 0))
+                skipPast(close, at);
+        }
+    }
+}
+
+// Dónde está el nombre de la codificación en cada declaración del archivo, en orden.
+QList<Span> declarations(const QString &text, mdformat::Charset where)
+{
+    // En XML solo vale esta: un `<meta>` ahí es contenido (la página que genera una hoja XSLT).
+    static const QRegularExpression xml(
+        QStringLiteral("\\A\\s*<\\?xml\\b[^>]*?\\bencoding\\s*=\\s*[\"'](") + kCharsetName
+        + QLatin1Char(')'));
+    static const QRegularExpression css(
+        QStringLiteral("\\A@charset \"(") + kCharsetName + QStringLiteral(")(?=\";)"));
+    // Python, Ruby y Emacs la miran solo en las dos primeras líneas.
+    static const QRegularExpression coding(
+        QStringLiteral("\\A(?:[^\\n]*\\n)?[ \\t]*(?:#|%|;|//|/\\*)[^\\n]*?coding[:=][ \\t]*"
+                       "([\\w.:-]+?)(?:-(?:unix|dos|mac))?(?![\\w.:-])"));
+    static const QRegularExpression inputenc(
+        QStringLiteral("^[^%\\n]*\\\\(?:usepackage|RequirePackage)\\s*\\[\\s*(") + kCharsetName
+            + QStringLiteral(")\\s*\\]\\s*\\{inputenc\\}"),
+        QRegularExpression::MultilineOption);
+
+    QList<Span> found;
+    const auto add = [&](const QRegularExpression &pattern) {
+        const QRegularExpressionMatch m = pattern.match(text);
+        if (m.hasMatch())
+            found.append({m.capturedStart(1), m.capturedLength(1)});
+    };
+    switch (where) {
+    case mdformat::Charset::Html:
+        add(xml);
+        forEachHeadTag(text, [&](const QString &name, qsizetype from, qsizetype to) {
+            if (name == QLatin1String("meta"))
+                addMetaCharset(text, from, to, &found);
+        });
+        break;
+    case mdformat::Charset::Xml: add(xml); break;
+    case mdformat::Charset::Css: add(css); break;
+    case mdformat::Charset::Source:
+        add(coding);
+        if (!found.isEmpty() && !isCharset(text.mid(found.first().first, found.first().second)))
+            found.clear();  // un comentario que habla de otra cosa
+        add(inputenc);
+        break;
+    case mdformat::Charset::None: break;
+    }
+    return found;
+}
+
+// Sin declaración, el navegador supone una codificación antigua. Va al principio de la
+// cabecera; delante del DOCTYPE cambiaría cómo se muestra la página. En XML, que sin
+// declaración ya es UTF-8, no puede ir fuera del elemento raíz.
+QString withMetaCharset(const QString &html, bool xml)
+{
+    qsizetype at = 0;
+    bool done = false;
+    bool first = true;
+    bool inside = false;
+    xml = xml || hasXmlDeclaration(html);
+    forEachHeadTag(html, [&](const QString &name, qsizetype from, qsizetype to) {
+        if (done)
+            return;
+        if (first || name == QLatin1String("html"))
+            xml = xml || declaresXhtml(QStringView(html).mid(from, to - from));
+        first = false;
+        inside = inside || name == QLatin1String("head") || name == QLatin1String("html");
+        done = name == QLatin1String("head");
+        if (done || name == QLatin1String("html") || name == QLatin1String("!doctype"))
+            at = to;
+    });
+    if (xml && !inside)
+        return html;
+    QString out = html;
+    return out.insert(at, xml ? QStringLiteral("<meta charset=\"utf-8\"/>")
+                              : QStringLiteral("<meta charset=\"utf-8\">"));
 }
 
 bool isValidUtf8(const QByteArray &bytes)
@@ -263,12 +469,31 @@ QList<Encoding> candidates(const QByteArray &bytes, const QString &language,
 
     QString first = canonicalName(declared);
     if (first.isEmpty())
+        first = declared.trimmed();
+    const auto isFirst = [&first](const Encoding &e) { return e.name == first; };
+    if (!declared.isEmpty() && std::none_of(known().cbegin(), known().cend(), isFirst)) {
+        // Sin sitio en la lista, pero lo dice el propio archivo y Qt sabe leerla.
+        if (canDecode(bytes, first))
+            found.prepend({first, QT_TRANSLATE_NOOP("MainWindow", "La que declara el archivo (%1)")});
+        else
+            first.clear();
+    }
+    if (first.isEmpty())
         first = preferredFor(language);
     if (first == kWestern && declared.isEmpty() && dos > western)
         first = kDos;
-    std::stable_partition(found.begin(), found.end(),
-                          [&first](const Encoding &e) { return e.name == first; });
+    std::stable_partition(found.begin(), found.end(), isFirst);
     return found;
+}
+
+bool readsAs(const QByteArray &bytes, const QString &declared)
+{
+    const QString name = canonicalName(declared);
+    if (name.isEmpty())
+        return !declared.trimmed().isEmpty() && canDecode(bytes, declared.trimmed());
+    bool ok = false;
+    decode(bytes, name, &ok);
+    return ok;
 }
 
 QString sample(const QString &text)
@@ -276,49 +501,57 @@ QString sample(const QString &text)
     constexpr int kLines = 8;
     constexpr int kWidth = 100;
     QStringList lines;
+    QStringList plain;  // por si no hay ninguna dudosa (un UTF-16 que solo tiene ASCII)
     const QStringList all = text.split(QLatin1Char('\n'));
     for (const QString &raw : all) {
         const QString line = raw.trimmed();
         const auto it = std::find_if(line.cbegin(), line.cend(),
                                      [](QChar c) { return c.unicode() >= 0x80; });
-        if (it == line.cend())
+        if (it == line.cend()) {
+            if (!line.isEmpty() && plain.size() < kLines)
+                plain << line.left(kWidth);
             continue;
+        }
         const qsizetype from = qMax<qsizetype>(0, (it - line.cbegin()) - kWidth / 2);
         lines << line.mid(from, kWidth);
         if (lines.size() == kLines)
             break;
     }
-    return lines.join(QLatin1Char('\n'));
+    return (lines.isEmpty() ? plain : lines).join(QLatin1Char('\n'));
 }
 
 QString declaredCharset(const QByteArray &bytes, mdformat::Charset where)
 {
     const QString text = QString::fromLatin1(bytes);
-    const QRegularExpressionMatch m = charsetPattern(where).match(text.left(headLength(text)));
-    return m.hasMatch() ? m.captured(2) : QString();
+    const QList<Span> found = declarations(text, where);
+    return found.isEmpty() ? QString() : text.mid(found.first().first, found.first().second);
 }
 
 QList<std::pair<qsizetype, qsizetype>> foreignCharsets(const QString &text,
                                                        mdformat::Charset where)
 {
-    QList<std::pair<qsizetype, qsizetype>> spans;
-    QRegularExpressionMatchIterator it =
-        charsetPattern(where).globalMatch(text.left(headLength(text)));
-    while (it.hasNext()) {
-        const QRegularExpressionMatch m = it.next();
-        const QString name = m.captured(2).toLower();
-        if (name != QLatin1String("utf-8") && name != QLatin1String("utf8"))
-            spans.prepend({m.capturedStart(2), m.capturedLength(2)});
+    QList<Span> spans;
+    for (const Span &span : declarations(text, where)) {
+        QString name = text.mid(span.first, span.second).toLower();
+        name.remove(QLatin1Char('-')).remove(QLatin1Char('_'));
+        if (!name.startsWith(QLatin1String("utf8")))  // también utf8x, utf-8-sig, utf-8-unix
+            spans.prepend(span);
     }
     return spans;
 }
 
-QString withUtf8Charset(const QString &text, mdformat::Charset where)
+QString withUtf8Charset(const QString &text, mdformat::Charset where, bool xml)
 {
+    if (where == mdformat::Charset::Html && declarations(text, where).isEmpty())
+        return withMetaCharset(text, xml);
     QString out = text;
     const auto spans = foreignCharsets(text, where);
-    for (const auto &[start, length] : spans)
-        out.replace(start, length, QStringLiteral("utf-8"));
+    for (const auto &[start, length] : spans) {
+        // La opción de inputenc se llama así, sin guion.
+        const bool latex = where == mdformat::Charset::Source
+                           && QStringView(text).left(start).trimmed().endsWith(QLatin1Char('['));
+        out.replace(start, length, latex ? QStringLiteral("utf8") : QStringLiteral("utf-8"));
+    }
     return out;
 }
 

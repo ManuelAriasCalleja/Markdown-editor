@@ -35,7 +35,7 @@ const QStringList pyKeywords = {
     "while", "with", "yield"};
 
 // Familias de sintaxis. Varios alias comparten familia (y por tanto spec).
-enum class Family { C, Js, Python, Hash, Generic };
+enum class Family { C, CText, Go, Php, Shell, Js, Python, Hash, HashAnywhere, Perl, Ruby, Css, Scss, Generic };
 
 // Alias de lenguaje → familia. Lo que no esté aquí cae en Generic.
 const QHash<QString, Family> &aliasTable()
@@ -45,10 +45,11 @@ const QHash<QString, Family> &aliasTable()
         {"cpp", Family::C}, {"c", Family::C}, {"c++", Family::C},
         {"cc", Family::C}, {"cxx", Family::C}, {"h", Family::C},
         {"hpp", Family::C}, {"java", Family::C}, {"cs", Family::C},
-        {"csharp", Family::C}, {"go", Family::C}, {"golang", Family::C},
+        {"csharp", Family::C}, {"go", Family::Go}, {"golang", Family::Go},
         {"rust", Family::C}, {"rs", Family::C}, {"swift", Family::C},
-        {"kotlin", Family::C}, {"kt", Family::C}, {"php", Family::C},
-        {"scala", Family::C}, {"dart", Family::C},
+        {"kotlin", Family::C}, {"kt", Family::C}, {"scala", Family::C},
+        // Ídem, con textos entre comillas simples.
+        {"php", Family::Php}, {"dart", Family::CText},
         // Familia JavaScript/TypeScript/JSON.
         {"js", Family::Js}, {"javascript", Family::Js}, {"ts", Family::Js},
         {"typescript", Family::Js}, {"jsx", Family::Js}, {"tsx", Family::Js},
@@ -56,11 +57,16 @@ const QHash<QString, Family> &aliasTable()
         // Python.
         {"python", Family::Python}, {"py", Family::Python},
         // Lenguajes con comentarios # (sin lista de palabras clave).
-        {"bash", Family::Hash}, {"sh", Family::Hash}, {"shell", Family::Hash},
-        {"zsh", Family::Hash}, {"ruby", Family::Hash}, {"rb", Family::Hash},
-        {"yaml", Family::Hash}, {"yml", Family::Hash}, {"toml", Family::Hash},
-        {"r", Family::Hash}, {"perl", Family::Hash}, {"pl", Family::Hash},
-        {"makefile", Family::Hash}, {"ini", Family::Hash}, {"conf", Family::Hash},
+        {"bash", Family::Shell}, {"sh", Family::Shell}, {"shell", Family::Shell},
+        {"zsh", Family::Shell}, {"yaml", Family::Hash}, {"yml", Family::Hash},
+        {"perl", Family::Perl}, {"pl", Family::Perl}, {"ini", Family::Hash},
+        {"conf", Family::Hash},
+        // En estos el # no necesita un espacio delante.
+        {"ruby", Family::Ruby}, {"rb", Family::Ruby},
+        {"r", Family::HashAnywhere}, {"toml", Family::HashAnywhere},
+        {"makefile", Family::HashAnywhere},
+        // Hojas de estilo: # es un selector.
+        {"css", Family::Css}, {"scss", Family::Scss}, {"less", Family::Scss},
     };
     return table;
 }
@@ -70,16 +76,36 @@ const QHash<QString, Family> &aliasTable()
 LangSpec LanguageRegistry::specFor(const QString &language)
 {
     const QString key = language.trimmed().toLower();
-    // LangSpec: {keywords, slash, hash, block}.
+    // LangSpec: {keywords, slash, hash, block, hashAnywhere, quoteIsChar, quotes,
+    // triple, regex, rawTicks, longQuotes, perlQuotes}.
+    const QString both = QStringLiteral("\"'");
     switch (aliasTable().value(key, Family::Generic)) {
     case Family::C:
-        return {cKeywords, true, false, true};
+        return {cKeywords, true, false, true, false, true, both, QStringLiteral("\"")};
+    case Family::CText:
+        return {cKeywords, true, false, true, false, false, both, both};
+    case Family::Go:
+        return {cKeywords, true, false, true, false, true, QStringLiteral("\"'`"), {}, false, true};
+    case Family::Php:
+        return {cKeywords, true, false, true, false, false, both, both, false, false, true};
+    case Family::Shell:
+        return {{}, false, true, false, false, false, both, {}, false, false, true};
     case Family::Js:
-        return {jsKeywords, true, false, true};
+        return {jsKeywords, true, false, true, false, false, QStringLiteral("\"'`"), {}, true};
     case Family::Python:
-        return {pyKeywords, false, true, false};
+        return {pyKeywords, false, true, false, true, false, both, both};
     case Family::Hash:
         return {{}, false, true, false};
+    case Family::HashAnywhere:
+        return {{}, false, true, false, true, false, both, both};
+    case Family::Perl:
+        return {{}, false, true, false, false, false, both, {}, true, false, true, true};
+    case Family::Ruby:
+        return {{}, false, true, false, true, false, both, {}, true, false, true};
+    case Family::Css:
+        return {{}, false, false, true};
+    case Family::Scss:
+        return {{}, true, false, true};
     case Family::Generic:
         break;
     }

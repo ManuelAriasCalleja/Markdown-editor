@@ -22,6 +22,11 @@ struct UserTemplate {
     QString name;
     QString body;
     mdtemplate::Category category = mdtemplate::Category::Personal;
+
+    bool operator==(const UserTemplate &o) const
+    {
+        return name == o.name && body == o.body && category == o.category;
+    }
 };
 
 /// Serializa a una QStringList (una entrada por plantilla) apta para QSettings:

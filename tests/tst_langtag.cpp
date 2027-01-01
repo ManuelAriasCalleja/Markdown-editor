@@ -14,6 +14,8 @@ private slots:
     void separatesSimplifiedFromTraditionalChinese();
     void chineseUsesScriptNotTerritory();
     void emptyAndUnknownStayHarmless();
+    void qtTextsComeWithTheProgram_data();
+    void qtTextsComeWithTheProgram();
 };
 
 void TestLangTag::collapsesRegionForLatinLanguages()
@@ -58,6 +60,29 @@ void TestLangTag::emptyAndUnknownStayHarmless()
     // Un código que Qt no reconoce se queda en su prefijo, no en el locale «C» ni en
     // el del sistema: garbage in, garbage out, pero nada de otro idioma.
     QCOMPARE(mdlang::canonicalTag(QStringLiteral("qqq_XX")), QStringLiteral("qqq"));
+}
+
+void TestLangTag::qtTextsComeWithTheProgram_data()
+{
+    QTest::addColumn<QString>("language");
+    for (const char *language : {"es", "de", "fr", "it", "pt", "pt_BR", "pt_PT", "pl", "nl",
+                                 "zh_CN", "zh_SG"})
+        QTest::newRow(language) << QString::fromLatin1(language);
+}
+
+// Los botones «Guardar» y «Cancelar» son de Qt: en los paquetes de Windows y macOS no se
+// encontraban sus traducciones, y en portugués de Portugal en ningún sitio.
+void TestLangTag::qtTextsComeWithTheProgram()
+{
+    QFETCH(QString, language);
+    if (!QFile::exists(QStringLiteral(":/i18n/qtbase_de.qm")))
+        QSKIP("compilado sin las traducciones de Qt");
+    QTranslator translator;
+    QVERIFY(mdlang::loadQtTranslation(translator, QLocale(language)));
+    QVERIFY2(translator.filePath().startsWith(QLatin1String(":/i18n")),
+             qPrintable(translator.filePath()));
+    const QString save = translator.translate("QPlatformTheme", "Save");
+    QVERIFY(!save.isEmpty() && save != QLatin1String("Save"));
 }
 
 QTEST_MAIN(TestLangTag)

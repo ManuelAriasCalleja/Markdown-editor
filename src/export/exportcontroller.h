@@ -65,7 +65,7 @@ public slots:
     bool printSelection();
     /// \brief Exporta a PDF solo el texto seleccionado.
     bool exportSelectionPdf();
-    /// \brief Copia el documento completo al portapapeles como HTML (con texto plano de
+    /// \brief Copia la selección (si la hay) o el documento al portapapeles como HTML (con texto plano de
     /// reserva), para pegarlo con formato en Word, correo, etc.
     void copyHtmlToClipboard();
     /// \brief Copia al portapapeles como Markdown la selección (si la hay) o el
@@ -82,6 +82,9 @@ private:
     const QTextDocument *sourceDocument();
     // Su clon listo para exportar; el llamante es el dueño.
     QTextDocument *exportClone();
+    // Clon listo para exportar solo con lo seleccionado en el editor activo, el de fuente
+    // incluido, o nullptr si no hay selección.
+    std::unique_ptr<QTextDocument> selectionClone();
     // Título para la exportación: el `title` del front matter, o "" si no hay.
     QString exportTitle() const;
     // Pide al usuario el idioma del documento (por defecto, el `lang`/`language`
@@ -89,9 +92,11 @@ private:
     bool chooseExportLanguage(mdexport::Language *out);
     // Ruta sugerida para exportar con la extensión `ext` (sin punto): junto al
     // archivo actual con ese sufijo, o «documento.<ext>» en HOME si no hay archivo.
+    // Nunca el propio archivo.
     QString suggestedExportPath(const QString &ext) const;
     // Muestra el diálogo de guardar (con `title`, `filter` y la ruta sugerida para
-    // `ext`) y, si el usuario no puso extensión, le añade `.ext`. "" si cancela.
+    // `ext`) y, si el usuario no puso extensión, le añade `.ext`. "" si cancela o
+    // elige el archivo abierto (con aviso).
     QString promptSavePath(const QString &title, const QString &filter, const QString &ext);
     // Escribe `contents` en `path` en UTF-8; devuelve false y rellena *error si no
     // se pudo (el aviso lo muestra runExport, uniforme para todos los formatos).
@@ -105,12 +110,11 @@ private:
     void applyPdfMetadata(QPrinter *printer) const;
 
     // Punto ÚNICO de volcado a impresora/PDF (R2): lo llaman todas las rutas
-    // (imprimir, imprimir selección, vista previa, exportar PDF). Si el ajuste de
-    // números de página está activo, pagina a mano y añade el pie; si no, usa el
-    // print() de Qt (conducta original).
+    // (imprimir, imprimir selección, vista previa, exportar PDF). Con el número de página
+    // si está activo el ajuste. Modifica `doc`.
     void renderToPrinter(QTextDocument *doc, QPrinter *printer) const;
     // Escribe `doc` como PDF en `path` y lo anuncia. Si no se puede crear, o se queda a
-    // medias, avisa (con la causa) y devuelve false.
+    // medias, avisa (con la causa), deja lo que hubiera y devuelve false.
     bool writePdf(QTextDocument *doc, const QString &path);
 
     // Avisa si el documento lleva texto chino, japonés o coreano y en el sistema no

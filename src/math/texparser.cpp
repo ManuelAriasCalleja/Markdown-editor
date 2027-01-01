@@ -193,6 +193,10 @@ const QHash<QString, QChar> &singleCharCommands()
         {QStringLiteral("rfloor"),  QChar(0x230B)},
         {QStringLiteral("Vert"),    QChar(0x2016)},
         {QStringLiteral("vert"),    QChar(0x007C)},
+        {QStringLiteral("lVert"),   QChar(0x2016)},
+        {QStringLiteral("rVert"),   QChar(0x2016)},
+        {QStringLiteral("lvert"),   QChar(0x007C)},
+        {QStringLiteral("rvert"),   QChar(0x007C)},
         {QStringLiteral("mid"),     QChar(0x2223)},
         {QStringLiteral("nmid"),    QChar(0x2224)},
         // Más relaciones y operadores de conjuntos/orden
@@ -250,8 +254,8 @@ const QHash<QString, QChar> &singleCharCommands()
         {QStringLiteral("Longleftrightarrow"), QChar(0x27FA)},
         {QStringLiteral("rightharpoonup"),     QChar(0x21C0)},
         {QStringLiteral("leftharpoonup"),      QChar(0x21BC)},
-        // Conjuntos numéricos (Blackboard bold) — útiles aunque no son
-        // mayúsculas latinas estándar.
+        // Conjuntos numéricos (Blackboard bold). Están aquí para el camino inverso
+        // (`unicodeToLatex`); al leer TeX los pone `styledMathAlphabet`.
         {QStringLiteral("mathbb{R}"), QChar(0x211D)},
         {QStringLiteral("mathbb{N}"), QChar(0x2115)},
         {QStringLiteral("mathbb{Z}"), QChar(0x2124)},
@@ -446,8 +450,12 @@ QString readTokenAsUnicode(const QString &tex, int &i)
         ++i;
         if (i < n && tex.at(i).isLetter())
             return commandToUnicode(readCommand(tex, i));
+        if (i < n && tex.at(i) == QLatin1Char('|')) {
+            ++i;
+            return QString(QChar(0x2016));  // `\|` es la doble barra, la de la norma
+        }
         if (i < n)
-            return takeCharacter(tex, i);  // \{ \} \| \/ y demás delimitadores con escape
+            return takeCharacter(tex, i);  // \{ \} \/ y demás delimitadores con escape
         return QStringLiteral("\\");
     }
     return takeCharacter(tex, i);
@@ -456,19 +464,180 @@ QString readTokenAsUnicode(const QString &tex, int &i)
 bool isStyledAlphabetCommand(const QString &cmd)
 {
     return cmd == QLatin1String("mathcal") || cmd == QLatin1String("mathscr")
-           || cmd == QLatin1String("mathfrak");
+           || cmd == QLatin1String("mathfrak") || cmd == QLatin1String("mathbb");
+}
+
+bool isFontCommand(const QString &cmd)
+{
+    static const QSet<QString> commands = {
+        QStringLiteral("text"),   QStringLiteral("mathrm"), QStringLiteral("mathbf"),
+        QStringLiteral("mathit"), QStringLiteral("mathsf"), QStringLiteral("mathtt"),
+        QStringLiteral("operatorname"),
+    };
+    return commands.contains(cmd);
+}
+
+QString fontCommandText(const QString &cmd, const QString &arg)
+{
+    return cmd == QLatin1String("text") ? arg : texToUnicode(arg);
+}
+
+QString readArgument(const QString &tex, int &i)
+{
+    const int n = tex.size();
+    const auto skipSpaces = [&](int from) {
+        while (from < n && tex.at(from).isSpace())
+            ++from;
+        return from;
+    };
+    int k = skipSpaces(i);
+    if (k >= n || tex.at(k) == QLatin1Char('}'))
+        return QString();
+    i = k;
+    if (tex.at(i) == QLatin1Char('{'))
+        return readGroup(tex, i);
+    if (tex.at(i) != QLatin1Char('\\'))
+        return takeCharacter(tex, i);
+    // Una orden, con los argumentos que pida. Sin recursión: `\hat\hat\hat…` no tiene límite.
+    const int start = i;
+    for (int pending = 1; pending > 0; --pending) {
+        k = skipSpaces(i);
+        if (k >= n || tex.at(k) == QLatin1Char('}'))
+            break;
+        i = k;
+        if (tex.at(i) == QLatin1Char('{')) {
+            readGroup(tex, i);
+            continue;
+        }
+        if (tex.at(i) != QLatin1Char('\\') || i + 1 >= n) {
+            takeCharacter(tex, i);
+            continue;
+        }
+        ++i;
+        if (!tex.at(i).isLetter()) {
+            takeCharacter(tex, i);
+            continue;
+        }
+        const QString cmd = readCommand(tex, i);
+        if (cmd == QLatin1String("frac") || cmd == QLatin1String("binom")) {
+            pending += 2;
+        } else if (cmd == QLatin1String("sqrt")) {
+            ++pending;
+            k = skipSpaces(i);
+            if (k < n && tex.at(k) == QLatin1Char('['))
+                if (const int close = tex.indexOf(QLatin1Char(']'), k); close >= 0)
+                    i = close + 1;
+        } else if (cmd == QLatin1String("not") || isStyledAlphabetCommand(cmd)
+                   || isFontCommand(cmd) || !accentCombiningChar(cmd).isNull()) {
+            ++pending;
+        }
+    }
+    return tex.mid(start, i - start);
+}
+
+void skipRowOptions(const QString &tex, int &i)
+{
+    if (i < tex.size() && tex.at(i) == QLatin1Char('*'))
+        ++i;
+    if (i < tex.size() && tex.at(i) == QLatin1Char('['))
+        if (const int close = tex.indexOf(QLatin1Char(']'), i); close >= 0)
+            i = close + 1;
+}
+
+// Filas y celdas de un entorno. `i` entra tras el `\begin{env}` y sale tras su `\end{…}`.
+// Lo que hay dentro de unas llaves o de otro entorno es de la celda, separadores incluidos.
+static QList<QStringList> readMatrixCells(const QString &tex, int &i)
+{
+    const int n = tex.size();
+    QList<QStringList> rows(1);
+    int start = i;
+    int braces = 0;
+    int environments = 0;
+    const auto closeCell = [&](int end) {
+        rows.last().append(tex.mid(start, end - start).trimmed());
+    };
+    while (i < n) {
+        const QChar c = tex.at(i);
+        const bool top = braces == 0 && environments == 0;
+        if (c == QLatin1Char('\\')) {
+            const QStringView rest = QStringView(tex).sliced(i);
+            if (rest.startsWith(QLatin1String("\\begin{"))) {
+                ++environments;
+                i += 6;
+            } else if (rest.startsWith(QLatin1String("\\end{"))) {
+                if (environments == 0) {
+                    closeCell(i);
+                    i += 4;
+                    readGroup(tex, i);
+                    return rows;
+                }
+                --environments;
+                i += 4;
+            } else {
+                if (top && rest.startsWith(QLatin1String("\\\\"))) {
+                    closeCell(i);
+                    rows.append(QStringList());
+                    i += 2;
+                    skipRowOptions(tex, i);
+                    start = i;
+                    continue;
+                }
+                i += 2;
+            }
+            continue;
+        }
+        if (c == QLatin1Char('{')) {
+            ++braces;
+        } else if (c == QLatin1Char('}')) {
+            braces = std::max(0, braces - 1);
+        } else if (top && c == QLatin1Char('&')) {
+            closeCell(i);
+            start = i + 1;
+        }
+        ++i;
+    }
+    i = n;
+    closeCell(n);  // sin cerrar: todo lo que queda
+    return rows;
+}
+
+TexEnvironment readEnvironment(const QString &tex, int &i)
+{
+    TexEnvironment environment;
+    environment.name = readGroup(tex, i);
+    const bool array = environment.name == QLatin1String("array");
+    if ((array || environment.name.startsWith(QLatin1String("aligned"))) && i < tex.size()
+        && tex.at(i) == QLatin1Char('['))
+        skipRowOptions(tex, i);  // `[t]`
+    if (array || environment.name == QLatin1String("alignedat"))
+        environment.columns = readArgument(tex, i);  // `{l|cc}`, o cuántas hay
+    environment.rows = readMatrixCells(tex, i);
+    return environment;
 }
 
 namespace {
-// Letra latina A-Z/a-z en su variante matemática Unicode (script o fraktur). El
+// Letra latina A-Z/a-z en su variante matemática Unicode (script, fraktur o hueca). El
 // bloque astral de letras matemáticas (U+1D49C…) tiene «huecos»: varias letras se
 // reservaron antes en «Letterlike Symbols» (BMP), así que hay que sustituirlas o
 // el glifo sale en blanco. Las no latinas se devuelven sin tocar.
-QString styledLetter(QChar c, bool fraktur)
+QString styledLetter(QChar c, const QString &cmd)
 {
     auto ucs4 = [](char32_t cp) { return QString::fromUcs4(&cp, 1); };
     const ushort u = c.unicode();
-    if (fraktur) {
+    if (cmd == QLatin1String("mathbb")) {
+        static const QHash<ushort, char32_t> upperExc = {
+            {'C', 0x2102}, {'H', 0x210D}, {'N', 0x2115}, {'P', 0x2119},
+            {'Q', 0x211A}, {'R', 0x211D}, {'Z', 0x2124},
+        };
+        if (u >= 'A' && u <= 'Z')
+            return ucs4(upperExc.value(u, 0x1D538 + (u - 'A')));
+        if (u >= 'a' && u <= 'z')
+            return ucs4(0x1D552 + (u - 'a'));
+        if (u >= '0' && u <= '9')
+            return ucs4(0x1D7D8 + (u - '0'));
+        return QString(c);
+    }
+    if (cmd == QLatin1String("mathfrak")) {
         static const QHash<ushort, char32_t> upperExc = {
             {'C', 0x212D}, {'H', 0x210C}, {'I', 0x2111}, {'R', 0x211C}, {'Z', 0x2128},
         };
@@ -496,11 +665,11 @@ QString styledLetter(QChar c, bool fraktur)
 
 QString styledMathAlphabet(const QString &cmd, const QString &arg)
 {
-    const bool fraktur = (cmd == QLatin1String("mathfrak"));
+    const QString text = texToUnicode(arg);
     QString out;
-    out.reserve(arg.size());
-    for (const QChar c : arg)
-        out += styledLetter(c, fraktur);
+    out.reserve(text.size());
+    for (const QChar c : text)
+        out += styledLetter(c, cmd);
     return out;
 }
 
@@ -537,15 +706,11 @@ QChar subscriptInverse(char32_t cp)
     return m.value(cp);
 }
 
-// Carácter Unicode de símbolo/griego → comando LaTeX (sin la `\`), o vacío. El
-// latín-1 (`×`,`·`,`±`,`÷`,`¬`…) se deja fuera a propósito (cp < 0x0370): T1 lo
-// compone y en prosa suele ser puntuación, no matemática. Se parte del inverso de
+// Carácter Unicode de símbolo/griego → comando LaTeX (sin la `\`), o vacío. Se parte del inverso de
 // singleCharCommands, con preferencias explícitas donde varios comandos comparten
 // glifo o donde Unicode y LaTeX difieren en qué variante es la «recta».
 QString symbolCommandInverse(char32_t cp)
 {
-    if (cp < 0x0370)
-        return QString();  // ASCII/latín-1: lo compone el motor, no se matematiza
     static const QHash<char32_t, QString> m = [] {
         // Preferencias explícitas (ganan al auto-inverso).
         QHash<char32_t, QString> inv = {
@@ -562,7 +727,27 @@ QString symbolCommandInverse(char32_t cp)
             // al revés (para el render); al exportar seguimos la convención LaTeX.
             {0x03C6, QStringLiteral("varphi")},  {0x03D5, QStringLiteral("phi")},
             {0x03B5, QStringLiteral("varepsilon")}, {0x03F5, QStringLiteral("epsilon")},
-            {0x27C2, QStringLiteral("perp")},    // ⟂ (no está en el catálogo directo)
+            // No están en el catálogo directo.
+            {0x27C2, QStringLiteral("perp")},    // ⟂
+            {0x03F0, QStringLiteral("varkappa")}, {0x03F4, QStringLiteral("Theta")},
+            {0x03DC, QStringLiteral("digamma")}, {0x03DD, QStringLiteral("digamma")},
+            {0x2206, QStringLiteral("Delta")}, {0x221A, QStringLiteral("surd")},
+            {0x22C5, QStringLiteral("cdot")}, {0x2226, QStringLiteral("nparallel")},
+            {0x2240, QStringLiteral("wr")}, {0x2249, QStringLiteral("not\\approx")},
+            {0x2262, QStringLiteral("not\\equiv")}, {0x2284, QStringLiteral("not\\subset")},
+            {0x2285, QStringLiteral("not\\supset")}, {0x225C, QStringLiteral("triangleq")},
+            {0x2272, QStringLiteral("lesssim")}, {0x2273, QStringLiteral("gtrsim")},
+            {0x228E, QStringLiteral("uplus")}, {0x22A9, QStringLiteral("Vdash")},
+            {0x22B2, QStringLiteral("vartriangleleft")},
+            {0x22B3, QStringLiteral("vartriangleright")},
+            {0x22B4, QStringLiteral("trianglelefteq")}, {0x22B5, QStringLiteral("trianglerighteq")},
+            {0x22C4, QStringLiteral("diamond")}, {0x22C8, QStringLiteral("bowtie")},
+            {0x2A7D, QStringLiteral("leqslant")}, {0x2A7E, QStringLiteral("geqslant")},
+            {0x2AAF, QStringLiteral("preceq")}, {0x2AB0, QStringLiteral("succeq")},
+            {0x2196, QStringLiteral("nwarrow")}, {0x2197, QStringLiteral("nearrow")},
+            {0x2198, QStringLiteral("searrow")}, {0x2199, QStringLiteral("swarrow")},
+            {0x21CC, QStringLiteral("rightleftharpoons")}, {0x27FC, QStringLiteral("longmapsto")},
+            {0x25E6, QStringLiteral("circ")}, {0x25CB, QStringLiteral("bigcirc")},
         };
         // Auto-inverso del catálogo. Orden estable (claves ordenadas) para que el
         // resultado sea reproducible pese a que QHash no ordena; no pisa las
@@ -639,20 +824,51 @@ QString styledAlphabetInverse(char32_t cp)
 
 } // namespace
 
-QString unicodeToLatex(char32_t cp)
+QString unicodeToLatexMath(char32_t cp)
 {
     // Super/subíndices: Unicode los tiene como carácter, T1 no los compone.
     if (const QChar base = superscriptInverse(cp); !base.isNull())
-        return QStringLiteral("$^{%1}$").arg(base);
+        return QStringLiteral("^{%1}").arg(base);
     if (const QChar base = subscriptInverse(cp); !base.isNull())
-        return QStringLiteral("$_{%1}$").arg(base);
+        return QStringLiteral("_{%1}").arg(base);
+    if (cp == 0x2032)  // la de una derivada: \prime es mucho más grande
+        return QStringLiteral("'");
     // Letras/dígitos matemáticos estilizados (script, fraktur, double-struck…).
     if (const QString alpha = styledAlphabetInverse(cp); !alpha.isEmpty())
-        return QStringLiteral("$\\%1$").arg(alpha);
-    // Griego y símbolos matemáticos (el latín-1 se filtra dentro).
+        return QLatin1Char('\\') + alpha;
+    // Griego y símbolos matemáticos.
     if (const QString cmd = symbolCommandInverse(cp); !cmd.isEmpty())
-        return QStringLiteral("$\\%1$").arg(cmd);
+        return QLatin1Char('\\') + cmd;
+    // Lo que en LaTeX no es una orden, o en la prosa es texto corriente.
+    static const QHash<char32_t, QString> others = {
+        {0x2212, QStringLiteral("-")},         {0x2215, QStringLiteral("/")},
+        {0x2236, QStringLiteral(":")},         {0x2254, QStringLiteral(":=")},
+        {0x00B0, QStringLiteral("^{\\circ}")}, {0x00B5, QStringLiteral("\\mu")},
+        {0x0131, QStringLiteral("\\imath")},   {0x0237, QStringLiteral("\\jmath")},
+        {0x2033, QStringLiteral("''")},        {0x03BF, QStringLiteral("{o}")},
+    };
+    if (const auto it = others.constFind(cp); it != others.cend())
+        return it.value();
+    // Las mayúsculas griegas iguales a una latina no tienen orden: LaTeX usa la latina.
+    static constexpr char16_t greek[] = u"ΑΒΕΖΗΙΚΜΝΟΡΤΧ";
+    static constexpr char latin[] = "ABEZHIKMNOPTX";
+    for (int i = 0; latin[i]; ++i)
+        if (cp == greek[i])
+            return QStringLiteral("\\mathrm{%1}").arg(QLatin1Char(latin[i]));
     return QString();
+}
+
+QString unicodeToLatex(char32_t cp)
+{
+    // El latín-1 (`×`, `·`, `±`…) se queda como está: T1 lo compone y en la prosa suele ser
+    // puntuación, no matemática. Y una `Α` suelta es una letra griega.
+    const bool script = !superscriptInverse(cp).isNull();
+    if ((cp < 0x0370 && !script) || (cp >= 0x0391 && cp <= 0x03BF && symbolCommandInverse(cp).isEmpty()))
+        return QString();
+    const QString math = cp == 0x2032 ? QStringLiteral("\\prime") : unicodeToLatexMath(cp);
+    if (math.isEmpty() || math.startsWith(QLatin1Char('\'')))
+        return QString();
+    return QLatin1Char('$') + math + QLatin1Char('$');
 }
 
 // Vuelca el texto acumulado en `buffer` (si lo hay) como un run con `baseFmt` y lo
@@ -665,20 +881,15 @@ static void flushBuffer(QList<MathRun> &runs, QString &buffer, const QTextCharFo
     }
 }
 
-// \frac{num}{den}. `i` entra apuntando al '{' del numerador y sale tras el '}' del
-// denominador. Numerador y denominador van como sub-runs aparte para que sus
+// \frac{num}{den}. `i` entra tras la orden y sale tras el denominador. Numerador y denominador van como sub-runs aparte para que sus
 // super/subíndices internos también se rendericen elevados/bajados. Caso simple
 // (un solo carácter en cada uno): usa el FRACTION SLASH (U+2044), que en fuentes
 // con soporte se pinta como fracción tipográfica.
 static void parseFrac(const QString &tex, int &i, const QTextCharFormat &baseFmt,
                       QList<MathRun> &runs, QString &buffer)
 {
-    const int n = tex.size();
-    const QString num = readGroup(tex, i);
-    while (i < n && tex.at(i) == QLatin1Char(' ')) ++i;
-    QString den;
-    if (i < n && tex.at(i) == QLatin1Char('{'))
-        den = readGroup(tex, i);
+    const QString num = readArgument(tex, i);
+    const QString den = readArgument(tex, i);
     if (num.size() == 1 && den.size() == 1
         && !num.at(0).isSpace() && !den.at(0).isSpace()) {
         buffer += num + QChar(0x2044) + den;
@@ -693,24 +904,60 @@ static void parseFrac(const QString &tex, int &i, const QTextCharFormat &baseFmt
     }
 }
 
-// \sqrt: emite "√" y, si hay grupo en `after`, su argumento recursivo (para que
-// `\sqrt{x^2}` muestre el 2 elevado). `i` es el final del comando y `after` la
-// primera posición tras los espacios. Devuelve la nueva posición a procesar (sin
-// grupo, queda en `i`, dejando los espacios para el bucle, como antes).
-static int parseSqrt(const QString &tex, int i, int after, const QTextCharFormat &baseFmt,
-                     QList<MathRun> &runs, QString &buffer)
+// \sqrt: emite "√" y su argumento recursivo (para que `\sqrt{x^2}` muestre el 2 elevado), sin
+// paréntesis si es un carácter sin llaves.
+static void parseSqrt(const QString &tex, int &i, int after, const QTextCharFormat &baseFmt,
+                      QList<MathRun> &runs, QString &buffer)
 {
     buffer += QChar(0x221A);
-    const int n = tex.size();
-    if (after < n && tex.at(after) == QLatin1Char('{')) {
-        i = after;
-        const QString arg = readGroup(tex, i);
-        buffer += QLatin1Char('(');
-        flushBuffer(runs, buffer, baseFmt);
-        runs.append(renderTexAsRuns(arg, baseFmt));
-        buffer += QLatin1Char(')');
+    if (after < tex.size() && tex.at(after) == QLatin1Char('['))
+        return;  // con índice, se queda como está escrito
+    const bool group = after < tex.size() && tex.at(after) == QLatin1Char('{');
+    const QString arg = readArgument(tex, i);
+    if (const QString plain = texToUnicode(arg); !group && plain.size() < 2) {
+        buffer += plain;
+        return;
     }
-    return i;
+    buffer += QLatin1Char('(');
+    flushBuffer(runs, buffer, baseFmt);
+    runs.append(renderTexAsRuns(arg, baseFmt));
+    buffer += QLatin1Char(')');
+}
+
+// Un entorno, en una línea: una matriz, con las filas separadas por `;` y las celdas por comas
+// (`(1, 2; 3, 4)`, `{x, si x ≥ 0; −x, si x < 0`); unas ecuaciones alineadas, una tras otra. `i` entra
+// en el `{nombre}` y sale tras su `\end{…}`.
+static void parseEnvironment(const QString &tex, int &i, const QTextCharFormat &baseFmt,
+                             QList<MathRun> &runs, QString &buffer)
+{
+    static const QHash<QString, QString> delimiters = {
+        {QStringLiteral("pmatrix"), QStringLiteral("()")},
+        {QStringLiteral("bmatrix"), QStringLiteral("[]")},
+        {QStringLiteral("Bmatrix"), QStringLiteral("{}")},
+        {QStringLiteral("vmatrix"), QStringLiteral("||")},
+        {QStringLiteral("Vmatrix"), QStringLiteral("‖‖")},
+        {QStringLiteral("cases"), QStringLiteral("{")},
+    };
+    const TexEnvironment environment = readEnvironment(tex, i);
+    const QString sides = delimiters.value(environment.name);
+    const bool grid = !sides.isEmpty() || environment.name.endsWith(QLatin1String("matrix"))
+                      || environment.name == QLatin1String("array");
+    buffer += sides.left(1);
+    bool firstRow = true;
+    for (const QStringList &row : environment.rows) {
+        if (row.size() == 1 && row.first().isEmpty())
+            continue;  // tras el último `\\`
+        if (!firstRow)
+            buffer += QStringLiteral("; ");
+        firstRow = false;
+        for (qsizetype cell = 0; cell < row.size(); ++cell) {
+            if (cell > 0)
+                buffer += grid ? QStringLiteral(", ") : QStringLiteral(" ");
+            flushBuffer(runs, buffer, baseFmt);
+            runs.append(renderTexAsRuns(row.at(cell), baseFmt));
+        }
+    }
+    buffer += sides.mid(1);
 }
 
 // Super/subíndice (`^`/`_`). `i` entra apuntando al argumento (tras el ^/_) y sale
@@ -721,22 +968,7 @@ static int parseSqrt(const QString &tex, int i, int after, const QTextCharFormat
 static void parseScript(const QString &tex, int &i, bool sup,
                         const QTextCharFormat &baseFmt, QList<MathRun> &runs, QString &buffer)
 {
-    const int n = tex.size();
-    QString arg;
-    if (tex.at(i) == QLatin1Char('{')) {
-        arg = texToUnicode(readGroup(tex, i));
-    } else if (tex.at(i) == QLatin1Char('\\')) {
-        ++i;
-        if (i < n && tex.at(i).isLetter()) {
-            arg = commandToUnicode(readCommand(tex, i));
-        } else if (i < n) {
-            arg = takeCharacter(tex, i);
-        } else {
-            arg = QStringLiteral("\\");
-        }
-    } else {
-        arg = takeCharacter(tex, i);
-    }
+    const QString arg = texToUnicode(readArgument(tex, i));
     flushBuffer(runs, buffer, baseFmt);
     QTextCharFormat f = baseFmt;
     f.setVerticalAlignment(sup ? QTextCharFormat::AlignSuperScript
@@ -773,7 +1005,11 @@ QList<MathRun> renderTexAsRuns(const QString &tex, const QTextCharFormat &baseFm
         if (c == QLatin1Char('\\')) {
             ++i;
             if (i >= n) { buffer += QLatin1Char('\\'); break; }
-            if (tex.at(i) == QLatin1Char('\\')) { buffer += QLatin1Char(' '); ++i; continue; }
+            if (tex.at(i) == QLatin1Char('\\')) {
+                buffer += QLatin1Char(' ');
+                skipRowOptions(tex, ++i);
+                continue;
+            }
             if (!tex.at(i).isLetter()) {
                 // Comandos de espaciado: `\,` `\;` `\:` `\ ` → espacio fino; `\!`
                 // → nada. El resto (`\$`, `\{`, `\_`…) es el carácter literal.
@@ -782,6 +1018,8 @@ QList<MathRun> renderTexAsRuns(const QString &tex, const QTextCharFormat &baseFm
                 if (e == QLatin1Char(',') || e == QLatin1Char(';') || e == QLatin1Char(':')
                     || e == QLatin1Char(' '))
                     buffer += QChar(0x2009);  // thin space
+                else if (e == QLatin1Char('|'))
+                    buffer += QChar(0x2016);  // la doble barra de la norma
                 else if (e != QLatin1Char('!'))
                     buffer += e;
                 continue;
@@ -790,34 +1028,35 @@ QList<MathRun> renderTexAsRuns(const QString &tex, const QTextCharFormat &baseFm
 
             int after = i;
             while (after < n && tex.at(after) == QLatin1Char(' ')) ++after;
+            const bool hasArgument = after < n && tex.at(after) != QLatin1Char('}');
 
-            if (cmd == QLatin1String("frac") && after < n && tex.at(after) == QLatin1Char('{')) {
-                i = after;
+            if (cmd == QLatin1String("frac") && hasArgument) {
                 parseFrac(tex, i, baseFmt, runs, buffer);
                 continue;
             }
 
             if (cmd == QLatin1String("sqrt")) {
-                i = parseSqrt(tex, i, after, baseFmt, runs, buffer);
+                parseSqrt(tex, i, after, baseFmt, runs, buffer);
+                continue;
+            }
+
+            if (cmd == QLatin1String("begin") && i < n && tex.at(i) == QLatin1Char('{')) {
+                parseEnvironment(tex, i, baseFmt, runs, buffer);
                 continue;
             }
 
             // Acento: base + carácter combinante (x̂). Aplana el argumento.
             const QChar accent = accentCombiningChar(cmd);
-            if (!accent.isNull() && after < n && tex.at(after) == QLatin1Char('{')) {
-                i = after;
-                buffer += texToUnicode(readGroup(tex, i)) + accent;
+            if (!accent.isNull() && hasArgument) {
+                buffer += texToUnicode(readArgument(tex, i)) + accent;
                 continue;
             }
 
             // \binom{n}{k}: inline no se puede apilar, así que se aproxima como
             // C(n, k) (el 2D sí lo apila; LaTeX emite \binom nativo).
-            if (cmd == QLatin1String("binom") && after < n && tex.at(after) == QLatin1Char('{')) {
-                i = after;
-                const QString a = readGroup(tex, i);
-                while (i < n && tex.at(i) == QLatin1Char(' ')) ++i;
-                QString b;
-                if (i < n && tex.at(i) == QLatin1Char('{')) b = readGroup(tex, i);
+            if (cmd == QLatin1String("binom") && hasArgument) {
+                const QString a = readArgument(tex, i);
+                const QString b = readArgument(tex, i);
                 buffer += QStringLiteral("C(") + texToUnicode(a) + QStringLiteral(", ")
                           + texToUnicode(b) + QLatin1Char(')');
                 continue;
@@ -844,40 +1083,16 @@ QList<MathRun> renderTexAsRuns(const QString &tex, const QTextCharFormat &baseFm
                 continue;
             }
 
-            // \mathcal/\mathscr/\mathfrak{...}: cada letra a su variante
-            // matemática Unicode (script/fraktur).
-            if (isStyledAlphabetCommand(cmd) && after < n && tex.at(after) == QLatin1Char('{')) {
-                i = after;
-                buffer += styledMathAlphabet(cmd, readGroup(tex, i));
+            // \mathcal/\mathscr/\mathfrak/\mathbb{...}: cada letra a su variante
+            // matemática Unicode.
+            if (isStyledAlphabetCommand(cmd) && hasArgument) {
+                buffer += styledMathAlphabet(cmd, readArgument(tex, i));
                 continue;
             }
 
-            // \text{...} y familia de fuentes: el argumento se emite literal
-            // (texto en redonda). \mathbb{X} cae más abajo (tabla de glifos).
-            if ((cmd == QLatin1String("text") || cmd == QLatin1String("mathrm")
-                 || cmd == QLatin1String("mathbf") || cmd == QLatin1String("mathit")
-                 || cmd == QLatin1String("mathsf") || cmd == QLatin1String("mathtt")
-                 || cmd == QLatin1String("operatorname"))
-                && after < n && tex.at(after) == QLatin1Char('{')) {
-                i = after;
-                buffer += readGroup(tex, i);
+            if (isFontCommand(cmd) && hasArgument) {
+                buffer += fontCommandText(cmd, readArgument(tex, i));
                 continue;
-            }
-
-            // \mathbb{X} y similares: las entradas combinadas de la tabla son todas
-            // de UN solo carácter (`\mathbb{R}`), así que solo miramos el caso `{X}`
-            // sin leer todo el grupo. Leerlo (readGroup) para CADA comando con `{`
-            // era O(n²): con TeX hostil como `\a{\a{\a{…` colgaba la interfaz.
-            if (after + 2 < n && tex.at(after) == QLatin1Char('{')
-                && tex.at(after + 2) == QLatin1Char('}')) {
-                const QString combined =
-                    cmd + QLatin1Char('{') + tex.at(after + 1) + QLatin1Char('}');
-                const auto it = singleCharCommands().constFind(combined);
-                if (it != singleCharCommands().cend()) {
-                    buffer += it.value();
-                    i = after + 3;  // pasa `{X}`
-                    continue;
-                }
             }
 
             buffer += commandToUnicode(cmd);

@@ -180,6 +180,32 @@ void TestPlainText::svgPreview()
     QTRY_VERIFY(preview->findChild<QLabel *>()->text().contains(QStringLiteral("versión anterior")));
     QVERIFY(isBlue(preview));
 
+    // Si al tamaño del panel costaría demasiado, se estira uno más pequeño.
+    w.openPathInTab(write(QStringLiteral("f.svg"),
+        "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9'>"
+        "<filter id='f'><feGaussianBlur stdDeviation='.01'/></filter>"
+            + QByteArray("<rect width='9' height='9' fill='blue' filter='url(#f)'/>").repeated(60) + "</svg>"));
+    auto *costly = w.m_stack->findChild<HtmlPreview *>();
+    QVERIFY(costly != preview);
+    QTRY_VERIFY(isBlue(costly));
+
+    // Y al encoger la ventana y volver a agrandarla se ve igual de nítido.
+    w.openPathInTab(write(QStringLiteral("g.svg"),
+        "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9'>"
+        "<filter id='f'><feGaussianBlur stdDeviation='.01'/></filter>"
+            + QByteArray("<rect width='9' height='9' fill='white' filter='url(#f)'/>").repeated(120)
+            + "<path d='M1 1L8 3L2 4L7 8' fill='none' stroke='red' stroke-width='.1'/></svg>"));
+    auto *sharp = w.m_stack->findChild<HtmlPreview *>();
+    QTRY_VERIFY(sharp->findChild<QLabel *>()->text() == QStringLiteral("Vista previa simplificada"));
+    w.resize(1200, 700);
+    QTest::qWait(300);  // lo que tarda en redibujarse tras cambiar de tamaño
+    const QImage before = sharp->grab().toImage();
+    w.resize(600, 300);
+    QTest::qWait(300);
+    w.resize(1200, 700);
+    QTRY_COMPARE(sharp->grab().toImage(), before);
+    w.openPathInTab(m_dir.filePath(QStringLiteral("s.svg")));
+
     w.m_splitAction->trigger();
     QVERIFY(preview->isHidden());
 }

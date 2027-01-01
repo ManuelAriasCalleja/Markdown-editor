@@ -13,39 +13,50 @@
 #include <QMimeData>
 #include <QFileDialog>
 #include <QFontDatabase>
-#include <QSaveFile>
 #include <QFileInfo>
 #include <QInputDialog>
 #include <QLocale>
 #include <QMessageBox>
 #include <QPrintDialog>
 #include <QPrintPreviewDialog>
-#include <QGuiApplication>
 #include <QPrinter>
-#include <QScreen>
-#include <QStringConverter>
+#include <QTemporaryDir>
 #include <QTextCursor>
 #include <QTextDocument>
 #include <QTextDocumentFragment>
 #include <QTextEdit>
-#include <QTextStream>
 
 #include "appsettings.h"
+#include "codehighlighter.h"
+#include "diskfile.h"
 #include "documentio.h"
 #include "exporters.h"
 #include "fileerrors.h"
 #include "htmlpage.h"
+#include "literaltext.h"
+#include "markdownrender.h"
 #include "focuseditor.h"
-#include "richpaste.h"
+#include "docclipboard.h"
 #include "savepath.h"
 #include "splitviewcontroller.h"
 #include "tableedit.h"
+#include "typography.h"
 
 // Los textos visibles conservan el contexto de traducción "MainWindow": se usan
 // con QCoreApplication::translate("MainWindow", ...) en vez de tr() (cuyo contexto
 // sería "ExportController") para no re-hogar en los 8 .ts las cadenas ya
 // traducidas al moverlas desde MainWindow. lupdate las atribuye a "MainWindow" al
 // ver el literal. Ver la nota de i18n en CLAUDE.md.
+
+namespace {
+
+// El texto seleccionado en un editor de código, tal cual.
+QString selectedSource(const QTextCursor &cursor)
+{
+    return cursor.selectedText().replace(QChar::ParagraphSeparator, QLatin1Char('\n'));
+}
+
+}  // namespace
 
 ExportController::ExportController(QTextEdit *editor, DocumentIo *documentIo,
                                    SplitViewController *split, QWidget *parent)
@@ -108,39 +119,37 @@ QString ExportController::suggestedExportPath(const QString &ext) const
     if (currentFile.isEmpty())
         return QDir::homePath() + QStringLiteral("/documento.") + ext;
     const QFileInfo info(currentFile);
-    return info.absolutePath() + QLatin1Char('/') + info.completeBaseName()
-           + QLatin1Char('.') + ext;
+    const QString base = info.absolutePath() + QLatin1Char('/') + info.completeBaseName();
+    const QString path = base + QLatin1Char('.') + ext;
+    // De un .tex a LaTeX: no se propone pisar el propio documento.
+    return QFileInfo(path) == info ? base + QStringLiteral("-export.") + ext : path;
 }
 
 QString ExportController::promptSavePath(const QString &title, const QString &filter,
                                          const QString &ext)
 {
-    return mdsavepath::withExtension(
+    QString path = mdsavepath::withExtension(
         m_parent,
         QFileDialog::getSaveFileName(m_parent, title, suggestedExportPath(ext), filter), ext);
+    const QString currentFile = m_documentIo->currentFile();
+    if (path.isEmpty() || currentFile.isEmpty() || QFileInfo(path) != QFileInfo(currentFile))
+        return path;
+    // Lo exportado sustituiría al original, y el editor lo recargaría sin poder deshacerlo.
+    QMessageBox::warning(m_parent,
+                         QCoreApplication::translate("MainWindow", "No se pudo exportar"),
+                         QCoreApplication::translate(
+                             "MainWindow",
+                             "«%1» es el documento abierto, y la exportación lo sustituiría. "
+                             "Elige otro nombre.")
+                             .arg(QDir::toNativeSeparators(path)));
+    return QString();
 }
 
 bool ExportController::writeUtf8File(const QString &path, const QString &contents,
                                     QString *error)
 {
-    QSaveFile file(path);
-    if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
-        if (error)
-            *error = file.errorString();
-        return false;
-    }
-    QTextStream out(&file);
-    out.setEncoding(QStringConverter::Utf8);
-    out << contents;
-    out.flush();
-    // Comprueba el volcado antes de anunciar «Exportado»: un fallo de disco no
-    // debe reportarse como éxito con un archivo truncado.
-    if (out.status() != QTextStream::Ok || !file.commit()) {
-        if (error)
-            *error = file.errorString();
-        return false;
-    }
-    return true;
+    return mdfile::write(
+        path, mdliteral::encode(contents, /*bom=*/false, mdliteral::nativeEol()), error);
 }
 
 const QTextDocument *ExportController::sourceDocument()
@@ -214,35 +223,32 @@ bool ExportController::runExport(const FileExporter &exp)
 
 bool ExportController::writePdf(QTextDocument *doc, const QString &path)
 {
-    // QPrinter no avisa si no puede crear el PDF: pinta sobre nada y el programa
-    // anunciaba «Exportado a PDF» sin que existiera archivo alguno. Se prueba antes a
-    // abrirlo (en modo añadir, para no truncar uno que ya estuviera ahí).
-    const bool existed = QFileInfo::exists(path);
-    QFile probe(path);
-    const bool writable = probe.open(QIODevice::WriteOnly | QIODevice::Append);
-    if (writable) {
-        probe.close();
-        if (!existed)
-            QFile::remove(path);
+    // QPrinter escribe encima de lo que haya, y no avisa ni si no puede crear el archivo ni si
+    // el disco se llena a la mitad. Se hace en una carpeta temporal, se mira si llega al final y
+    // solo entonces se pone en su sitio.
+    const QTemporaryDir dir;
+    const QString draft = dir.filePath(QStringLiteral("export.pdf"));
+    QString error = dir.errorString();
+    if (dir.isValid()) {
         QPrinter printer(QPrinter::HighResolution);
         printer.setOutputFormat(QPrinter::PdfFormat);
-        printer.setOutputFileName(path);
+        printer.setOutputFileName(draft);
         applyPdfMetadata(&printer);
         renderToPrinter(doc, &printer);
-        // Tampoco avisa si se acaba el disco a la mitad: se mira si el PDF llega al final.
-        if (mdexport::isCompletePdf(path)) {
-            emit statusMessage(QCoreApplication::translate("MainWindow",
-                                                           "Exportado a PDF: %1").arg(path), 4000);
-            return true;
-        }
+    }
+    QByteArray pdf;
+    if (mdexport::isCompletePdf(draft) && mdfile::read(draft, &pdf, &error)
+        && mdfile::write(path, pdf, &error)) {
+        emit statusMessage(
+            QCoreApplication::translate("MainWindow", "Exportado a PDF: %1").arg(path), 4000);
+        return true;
     }
     mdfileerr::showError(m_parent,
                          QCoreApplication::translate("MainWindow", "No se pudo exportar"),
                          QCoreApplication::translate("MainWindow",
                              "No se pudo exportar a PDF «%1».")
                              .arg(QDir::toNativeSeparators(path)),
-                         path, writable ? QString() : probe.errorString(),
-                         mdfileerr::Op::Write);
+                         path, error, mdfileerr::Op::Write);
     return false;
 }
 
@@ -257,27 +263,9 @@ void ExportController::applyPdfMetadata(QPrinter *printer) const
 
 void ExportController::renderToPrinter(QTextDocument *doc, QPrinter *printer) const
 {
-    // Una imagen más ancha que la página (un gantt apaisado) salía TRUNCADA: la
-    // maqueta recorta en el borde en vez de escalar. Se encogen al ancho imprimible
-    // antes de maquetar, en las dos ramas (afecta a PDF, impresión, selección y
-    // vista previa, que pasan todas por aquí). El factor: la maqueta pinta una
-    // imagen sin tamaño explícito a razón de dpi-del-dispositivo / dpi lógico de
-    // la pantalla (el «96» de qt_defaultDpi, salvo escritorios con fuentes a otra
-    // densidad, de ahí leerlo de la pantalla real).
-    const QScreen *screen = QGuiApplication::primaryScreen();
-    const qreal screenDpi = screen ? screen->logicalDotsPerInchX() : 96.0;
-    const qreal dpiScale = printer->logicalDpiX() / qMax<qreal>(1.0, screenDpi);
-    mdexport::clampImagesToWidth(doc, printer->pageRect(QPrinter::DevicePixel).width(),
-                                 dpiScale);
-    // Y se fijan los recursos resueltos: doc->print() clona por dentro y el clon
-    // pierde baseUrl y caché — sin esto, las imágenes relativas desaparecían de la
-    // rama sin números de página.
     mdexport::bakeImageResources(doc);
-
-    if (AppSettings::printPageNumbers())
-        mdexport::paintPaginated(printer, doc, /*footerPageNumbers=*/true);
-    else
-        doc->print(printer);  // conducta original: paginación de Qt, sin pie
+    mdtypography::frameCells(doc);
+    mdexport::paintPaginated(printer, doc, AppSettings::printPageNumbers());
 }
 
 bool ExportController::print()
@@ -296,32 +284,33 @@ bool ExportController::print()
     return true;
 }
 
-namespace {
-// Documento listo para exportar/imprimir con SOLO la selección del editor, o
-// nullptr si no hay selección. Pasa por cloneForExport (limpia las propiedades
-// de math, conserva el formato visible).
-std::unique_ptr<QTextDocument> selectionExportDocument(QTextEdit *editor, bool literal)
+std::unique_ptr<QTextDocument> ExportController::selectionClone()
 {
-    const QTextCursor cursor = editor->textCursor();
+    const QTextEdit *active = m_split->activeEditor();
+    const QTextCursor cursor = active->textCursor();
     if (!cursor.hasSelection())
         return nullptr;
-    QTextDocument selection;
-    // Hereda la baseUrl del documento para que las imágenes de ruta relativa de la
-    // selección se resuelvan también al exportar/imprimir solo la selección.
-    selection.setBaseUrl(editor->document()->baseUrl());
-    if (literal)  // la letra de ancho fijo no va en el fragmento, sino en el documento
-        selection.setDefaultFont(editor->document()->defaultFont());
-    QTextCursor into(&selection);
-    into.insertFragment(cursor.selection());
-    return std::unique_ptr<QTextDocument>(mdexport::cloneForExport(&selection));
+    if (m_split->isLiteral() || active == m_editor)
+        return std::unique_ptr<QTextDocument>(
+            mdexport::cloneForExport(active->document(), false, cursor));
+
+    // Lo seleccionado es código Markdown: se da por el documento que sería, con el aspecto que
+    // tendría en el otro editor.
+    QTextDocument doc;
+    doc.setBaseUrl(m_editor->document()->baseUrl());
+    doc.setDefaultFont(m_editor->document()->defaultFont());
+    doc.setMarkdown(mdrender::protect(selectedSource(cursor)), mdrender::kMarkdownFeatures);
+    mdrender::renderPasses(&doc);
+    mdtypography::frameTables(&doc, m_editor->palette().color(QPalette::Mid));
+    mdtypography::apply(&doc);
+    new CodeBlockHighlighter(&doc);  // para que cloneForExport le dé color al código
+    return std::unique_ptr<QTextDocument>(mdexport::cloneForExport(&doc));
 }
-}  // namespace
 
 bool ExportController::printSelection()
 {
     m_split->commitSourceToDocument();
-    std::unique_ptr<QTextDocument> doc =
-        selectionExportDocument(m_split->primaryEditor(), m_split->isLiteral());
+    std::unique_ptr<QTextDocument> doc = selectionClone();
     if (!doc) {
         emit statusMessage(QCoreApplication::translate("MainWindow", "No hay texto seleccionado."), 4000);
         return false;
@@ -339,8 +328,7 @@ bool ExportController::printSelection()
 bool ExportController::exportSelectionPdf()
 {
     m_split->commitSourceToDocument();
-    std::unique_ptr<QTextDocument> doc =
-        selectionExportDocument(m_split->primaryEditor(), m_split->isLiteral());
+    std::unique_ptr<QTextDocument> doc = selectionClone();
     if (!doc) {
         emit statusMessage(QCoreApplication::translate("MainWindow", "No hay texto seleccionado."), 4000);
         return false;
@@ -376,27 +364,42 @@ void ExportController::setClipboardMime(QMimeData *mime, const char *statusMsg)
 void ExportController::copyHtmlToClipboard()
 {
     m_split->commitSourceToDocument();  // en modo fuente, copia lo último
-    std::unique_ptr<QTextDocument> flat(
-        exportClone());
+    std::unique_ptr<QTextDocument> flat;
+    if (const QTextCursor cursor = m_split->activeEditor()->textCursor();
+        m_documentIo->format().webPage && cursor.hasSelection()) {
+        // El trozo de página que describe, como al copiarla entera; no su código.
+        const mdhtmlpage::Document part(selectedSource(cursor), m_editor->document()->baseUrl(),
+                                        m_editor->document()->defaultFont());
+        flat.reset(mdexport::cloneForExport(&part, true));
+    } else {
+        flat = selectionClone();
+    }
+    if (!flat)
+        flat.reset(exportClone());
     auto *mime = new QMimeData;
     // Con las imágenes embebidas: el destino del pegado (correo, procesador de
     // textos) no tiene forma de resolver una ruta relativa como `imagen.png`, así
     // que sin esto se pegaba el texto y las imágenes se perdían por el camino.
     mime->setHtml(mdexport::toHtmlDocument(flat.get(), mdexport::Language{}, QString()));
-    mime->setText(flat->toPlainText());  // reserva para destinos sin formato
+    mime->setText(mdexport::toPlainText(flat.get()));  // reserva para destinos sin formato
     setClipboardMime(mime, QT_TRANSLATE_NOOP("MainWindow", "Copiado como HTML al portapapeles."));
 }
 
 void ExportController::copyMarkdownToClipboard()
 {
     m_split->commitSourceToDocument();  // en modo fuente, copia lo último
-    const QTextCursor cursor = m_editor->textCursor();
     // Con selección, solo el fragmento; sin ella, el documento entero por la ruta
     // canónica directa (la probada para guardar). El Markdown va como texto plano:
     // es lo que se pega en otro editor de Markdown o en un campo de código.
-    const QString md = cursor.hasSelection()
-        ? mdrichpaste::fragmentToMarkdown(cursor.selection())
-        : mdtable::documentMarkdown(m_editor->document());
+    const QTextEdit *active = m_split->activeEditor();
+    const QTextCursor cursor = active->textCursor();
+    QString md;
+    if (active != m_editor)  // en la vista de código ya es Markdown: tal cual
+        md = cursor.hasSelection() ? selectedSource(cursor) : mdliteral::textOf(active->document());
+    else if (cursor.hasSelection())
+        md = mdclip::markdownOf(cursor);
+    else
+        md = mdtable::documentMarkdown(m_editor->document());
     auto *mime = new QMimeData;
     mime->setText(md);
     setClipboardMime(mime, QT_TRANSLATE_NOOP("MainWindow", "Copiado como Markdown al portapapeles."));
@@ -482,11 +485,11 @@ bool ExportController::exportPlainText()
         QStringLiteral("txt"),
         QT_TRANSLATE_NOOP("MainWindow", "No se pudo exportar a texto plano «%1»."),
         QT_TRANSLATE_NOOP("MainWindow", "Exportado a texto plano: %1"),
-        // Clon plano: expande las fórmulas 2D a runs, así toPlainText() recoge su texto.
+        // Clon plano: expande las fórmulas 2D a runs, así se recoge su texto.
         /*needsLanguage=*/false, /*useFlatClone=*/true, /*needsBaseUrl=*/false,
         [](const QTextDocument *doc, const QString &path, const mdexport::Language &,
            const QString &, QString *error) {
-            return writeUtf8File(path, doc->toPlainText(), error);
+            return writeUtf8File(path, mdexport::toPlainText(doc), error);
         },
     });
 }
@@ -504,11 +507,8 @@ bool ExportController::exportLatex()
         /*needsLanguage=*/true, /*useFlatClone=*/false, /*needsBaseUrl=*/false,
         [this](const QTextDocument *doc, const QString &path, const mdexport::Language &lang,
                const QString &title, QString *error) {
-            // Se pasa `path` para que las imágenes que pdflatex no soporta (SVG…) se
-            // rasterizen a un PNG junto al .tex.
             mdexport::LatexIssues issues;
-            const QString tex = mdexport::toLatex(doc, lang, title, path, &issues);
-            if (!writeUtf8File(path, tex, error))
+            if (!mdexport::writeLatex(doc, path, lang, title, error, &issues))
                 return false;
             reportLatexIssues(issues);  // el archivo ya está escrito: esto solo informa
             return true;
@@ -559,15 +559,21 @@ void ExportController::reportLatexIssues(const mdexport::LatexIssues &issues) co
         // .tex lleva ya la configuración, pero pdflatex no le servirá.
         notes << QCoreApplication::translate(
             "MainWindow",
-            "El documento contiene texto en chino, japonés o coreano. El archivo ya "
-            "incluye la configuración necesaria, pero hay que compilarlo con «xelatex» "
-            "o «lualatex»: «pdflatex» no puede componer esas escrituras.");
+            "El documento tiene letras que «pdflatex» no puede componer (chino, cirílico, "
+            "griego…). El archivo ya incluye la configuración necesaria, pero hay que "
+            "compilarlo con «xelatex» o «lualatex».");
     }
     if (issues.droppedSymbols > 0) {
         notes << QCoreApplication::translate(
             "MainWindow",
             "Se ha omitido %n carácter sin equivalente en LaTeX (símbolos o emoji).",
             nullptr, issues.droppedSymbols);
+    }
+    if (issues.missingImages > 0) {
+        notes << QCoreApplication::translate(
+            "MainWindow",
+            "No se ha podido incluir %n imagen; en su lugar va su descripción.",
+            nullptr, issues.missingImages);
     }
     if (notes.isEmpty())
         return;

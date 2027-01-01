@@ -6,6 +6,7 @@
 #include <QListWidget>
 
 #include "outline.h"
+#include "texttransform.h"
 
 GoToHeadingDialog::GoToHeadingDialog(const QList<OutlineHeading> &headings, QWidget *parent)
     : FilterListDialog(tr("Ir a encabezado"), tr("Filtrar encabezados…"),
@@ -24,9 +25,10 @@ GoToHeadingDialog::GoToHeadingDialog(const QList<OutlineHeading> &headings, QWid
 // Filtro por subcadena: oculta lo que no casa y selecciona el primer visible.
 void GoToHeadingDialog::filterChanged(const QString &query)
 {
+    const QString wanted = mdtext::folded(query);
     int firstVisible = -1;
     for (int i = 0; i < list()->count(); ++i) {
-        const bool match = list()->item(i)->text().contains(query, Qt::CaseInsensitive);
+        const bool match = mdtext::folded(list()->item(i)->text()).contains(wanted);
         list()->item(i)->setHidden(!match);
         if (match && firstVisible < 0)
             firstVisible = i;

@@ -15,6 +15,8 @@
 
 #include "themespec.h"
 #include "formatcontroller.h"  // FormatController::Actions (miembro por valor)
+#include "snippets.h"
+#include "usertemplate.h"
 
 class QTextEdit;
 class QTabWidget;
@@ -70,6 +72,7 @@ class MainWindow : public QMainWindow
     // Pruebas de caracterización que acceden a los colaboradores internos y
     // disparan operaciones privadas directamente.
     friend class TestSplitView;
+    friend class TestDocClipboard;
     friend class TestTabLifecycle;
     friend class TestFileController;
     friend class TestFormula;
@@ -80,8 +83,12 @@ class MainWindow : public QMainWindow
     friend class TestInputRules;
     friend class TestTabDrag;
     friend class TestPlainText;
+    friend class TestExportController;
     friend class TestWindowGestures;
     friend class TestHtmlAnchors;
+    friend class TestSpellController;
+    friend class TestThemeController;
+    friend class TestShortcuts;
 
 public:
     explicit MainWindow(QWidget *parent = nullptr);
@@ -94,13 +101,15 @@ public:
     /// \param cmdLineFile ruta del archivo de la línea de comandos; vacío = sin argumento.
     void startSession(const QString &cmdLineFile);
 
-    /// \brief Arranque de una ventana recreada tras cambiar de idioma: reabre `reopenPath`
-    /// (si no está vacío) sin pasar por la recuperación de borrador ni el reabrir
-    /// del último documento, y arranca el autoguardado.
+    /// \brief Arranque de una ventana recreada tras cambiar de idioma: reabre las pestañas
+    /// que había (`openFiles`), deja a la vista la de `reopenPath` (si no está vacío), sin
+    /// pasar por la recuperación de borrador, y arranca el autoguardado. Los argumentos son
+    /// los de languageChangeRequested().
     ///
     /// La diferencia con startSession() es que aquí el estado ya lo decidió la
     /// ventana anterior.
-    void relaunchSession(const QString &reopenPath);
+    void relaunchSession(const QString &reopenPath, const QStringList &openFiles = {},
+                         bool keepSession = false);
 
     /// \brief Atiende una petición de otra ejecución del programa (instancia única):
     /// abre cada ruta en su pestaña y trae la ventana al frente, restaurándola si
@@ -113,6 +122,11 @@ public:
 
     /// \brief ¿Alguna pestaña tiene abierto `path`? (comparado por ruta absoluta).
     bool hasOpenFile(const QString &path) const;
+    /// \brief Los archivos de las pestañas y los que se están abriendo. Cambia con openFilesChanged().
+    QStringList openFiles() const;
+    /// \brief ¿Tiene abierto `path` una pestaña que no sea `self`, aquí o en otra ventana del
+    /// programa?
+    bool isOpenElsewhere(const QString &path, const EditorStack *self) const;
 
     /// \brief Cierra la pestaña de `path` porque ese documento pasó a otra ventana. Si la
     /// ventana se queda sin nada (solo un documento nuevo sin tocar), se cierra también.
@@ -124,10 +138,15 @@ public:
 
 signals:
     /// \brief El usuario eligió otro idioma. main() intercambia los traductores y recrea
-    /// la ventana (rehaciendo todos los tr()) reabriendo `reopenPath`.
+    /// la ventana (rehaciendo todos los tr()) reabriendo `openFiles`, con `reopenPath` a la
+    /// vista. `keepSession`: la sesión guardada es de otra ventana (m_keepSessionIfEmpty).
     ///
     /// Se emite solo tras confirmar que no hay cambios sin guardar que perder.
-    void languageChangeRequested(const QString &reopenPath);
+    void languageChangeRequested(const QString &reopenPath, const QStringList &openFiles,
+                                 bool keepSession);
+
+    /// \brief Ha cambiado openFiles(). Al abrir un archivo sale antes de empezar a leerlo.
+    void openFilesChanged();
 
 private:
     // Devuelve el dock del esquema a un ancho de lectura cómodo si el estado
@@ -151,6 +170,8 @@ private:
     // espacio, borra el marcador y aplica el formato equivalente. Devuelve true si
     // transformó (el espacio se consume, no se inserta literal).
     bool applyInputRule();
+    // Tab y Mayús+Tab al principio de un elemento de lista: cambia su sangría.
+    bool handleListTab(const QKeyEvent *ke);
 
     // Tras teclear el ':' de cierre (en `cursor`), si justo antes hay un shortcode
     // `:nombre:` conocido, lo sustituye por su símbolo (ver mdshortcode).
@@ -261,6 +282,8 @@ private slots:
     // Actualiza el indicador de línea y columna del cursor (barra de estado).
     void updateLineColumn();
     void updateProblem();
+    // Avisa si el archivo del documento activo ya no está en disco.
+    void warnIfMissing();
 
     // Muestra un mensaje en la barra de estado y, además, lo anuncia a los lectores
     // de pantalla (que no leen la barra de estado por sí sola). Punto único por el
@@ -282,7 +305,9 @@ private:
     // final, entrega al controlador de la vista dividida las acciones creadas.
     void createMenusAndActions();
     void createFileMenu();
+    void updateRevertAction();
     void createEditMenu();
+    void stepHistory(bool redo);  // deshacer o rehacer en el editor activo
     // Crea las acciones de formato (negrita, encabezados, listas…), compartidas
     // por el menú Formato y la barra de botones, y el propio menú Formato.
     void createFormatActions();
@@ -315,6 +340,8 @@ private:
     // Abre `href` (Ctrl+clic sobre un enlace); resuelve rutas relativas con la
     // baseUrl del documento.
     void openLink(const QString &href);
+    // Pregunta si se abre un destino que podría ser un programa (`mdlinksafety`).
+    bool confirmLink(const QUrl &url);
     // Lleva el cursor al ancla o al encabezado de `#fragment` en el documento activo.
     // False si no existe, y lo dice en la barra de estado.
     bool goToFragment(const QString &fragment);
@@ -323,13 +350,16 @@ private:
     // «Volver» (Alt+Izquierda): al sitio desde el que se siguió el último enlace.
     void goBack();
     // Un sitio al que volver. El cursor se mueve con lo que se edite; la ruta, por si la
-    // pestaña se ha cerrado.
+    // pestaña se ha cerrado; el texto de entonces, para buscar el sitio si se ha reescrito.
     struct Place {
         QPointer<EditorStack> stack;
         QString path;
         QTextCursor cursor;
+        QTextCursor line;  // el párrafo entero, seleccionado
         int position = 0;
         bool source = false;
+        int revision = 0;  // la del documento: si ha cambiado, el cursor ya no vale
+        QString text;
     };
     Place currentPlace() const;
     void rememberPlace(const Place &place);
@@ -396,7 +426,12 @@ private:
     void openInNewWindow(EditorStack *stack);
     void launchNewWindow(EditorStack *stack);
     QString m_instanceName;  // socket de esta instancia (ver setInstanceName)
-    bool m_skipSessionSave = false;   // ventana vaciada por un traspaso: no pisa la sesión
+    // Decidida la sesión, cada pestaña guarda su borrador; también las que se abran después.
+    void startAutosave();
+    bool m_autosaving = false;
+    // Ventana vaciada por un traspaso, o que arrancó en blanco por haber otra: si se cierra sin
+    // nada abierto, no pisa la sesión guardada.
+    bool m_keepSessionIfEmpty = false;
     bool m_draggingTab = false;       // dentro de QDrag::exec() de startTabDrag
     bool m_closeWhenDragEnds = false; // la ventana quedó vacía durante el arrastre
     // Pestaña sobre la que se pulsó el ratón. Puntero simple, no QPointer: puede cerrarse
@@ -426,18 +461,28 @@ private:
     void saveAsTemplate();
     // Abre el gestor de plantillas de usuario (editar/eliminar).
     void manageTemplates();
+    // El diálogo de los dos: con `newBody`, empieza con una plantilla nueva con ese texto.
+    void runTemplatesDialog(const QString *newBody);
     // (Re)construye el submenú «Nuevo desde plantilla» agrupando por categoría las
     // plantillas de fábrica y las de usuario. Se rehace al cambiar estas últimas.
     void rebuildTemplateMenu();
+    // Rehace los menús de plantillas y de snippets si otra ventana ha cambiado las listas.
+    void refreshUserMenus();
+    QList<mdusertemplate::UserTemplate> m_menuTemplates;  // las que enseñan ahora
+    QList<mdsnippet::Snippet> m_menuSnippets;
     // Abre `path` en una pestaña: si ya está abierto salta a él; reusa la actual si
     // es un documento nuevo vacío; si no, una pestaña nueva.
     void openPathInTab(const QString &path);
+    // La pestaña que tiene abierto `path`, aunque sea a través de un enlace simbólico, o -1.
+    int indexOfFile(const QString &path) const;
     // Refleja en la etiqueta de la pestaña del `stack` su nombre de archivo y un
     // punto si tiene cambios sin guardar.
-    void updateTabLabel(EditorStack *stack);
+    void updateTabLabel(EditorStack *stack, bool modified);
 
     QTabWidget *m_tabs = nullptr;    // un documento por pestaña
     EditorStack *m_stack = nullptr;  // documento ACTIVO (pestaña actual)
+    class Opening;
+    QStringList m_opening;           // los que se están abriendo: aún no son de ninguna pestaña
     QStringList m_closedTabs;        // pila de rutas de pestañas cerradas (reabrir)
     QList<Place> m_places;           // pila de sitios desde los que se ha seguido un enlace
     QAction *m_backAction = nullptr;
@@ -504,6 +549,9 @@ private:
     QAction *m_warmLightAction = nullptr;
     QAction *m_followSystemAction = nullptr;
     QAction *m_currentLineAction = nullptr;
+    QAction *m_diagramAction = nullptr;
+    QAction *m_spellAction = nullptr;
+    QAction *m_revertAction = nullptr;
     QAction *m_lineNumbersAction = nullptr;
     QAction *m_commentAction = nullptr;
     QAction *m_prettyAction = nullptr;
@@ -524,6 +572,7 @@ private:
 
     FindReplaceBar *m_findBar = nullptr;        // barra de buscar/reemplazar (abajo)
     RecentFilesManager *m_recentFiles = nullptr;  // gestor de "Abrir recientes"
+    QTimer *m_wordCountTimer = nullptr;         // recuento al volver al bucle de eventos
     QLabel *m_countLabel = nullptr;             // contador en la barra de estado
     QPushButton *m_problemButton = nullptr;     // error de JSON o XML, con enlace a él
     QLabel *m_lineColLabel = nullptr;           // indicador Ln/Col en la barra de estado

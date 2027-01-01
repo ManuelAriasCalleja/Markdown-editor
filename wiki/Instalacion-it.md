@@ -35,7 +35,7 @@ installato `mmdc` (Mermaid) e/o `plantuml` (PlantUML).
 ### Compilare
 
 ```bash
-cmake -S . -B build && cmake --build build
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build
 ./build/md-editor [archivo.md]
 ```
 
@@ -43,11 +43,12 @@ Su Windows puoi usare il generatore *Visual Studio 17 2022*.
 
 ### Installare su Linux
 
-Lo script `install.sh` compila una build di dimensioni minime e installa il binario, il
+Lo script `install.sh` compila il programma e installa il binario, il
 launcher `.desktop` e le icone del desktop:
 
 ```bash
 sudo ./install.sh                    # in /usr/local
+sudo ./install.sh -m                 # build di dimensioni minime
 PREFIX="$HOME/.local" ./install.sh   # installazione utente, senza sudo
 ```
 

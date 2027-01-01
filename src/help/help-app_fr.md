@@ -33,14 +33,14 @@ document est sérialisé de nouveau en Markdown pur.
 ## Ouvrir et enregistrer
 
 - **Fichier → Nouveau** (Ctrl+N) crée un document vide dans un nouvel onglet.
-- **Fichier → Nouveau à partir d'un modèle** crée un document à partir d'un squelette
+- **Fichier → Nouveau depuis un modèle** crée un document à partir d'un squelette
   prêt à remplir. Les modèles sont regroupés par catégorie (Personnel, Programmation,
   Enseignement, Entreprise, Écriture…).
 - **Enregistrer comme modèle…** enregistre le document actuel comme votre propre modèle
   (avec un nom et une catégorie) ; il réapparaît dans le menu ci-dessus à côté des modèles
   intégrés. **Gérer les modèles…** (en bas de ce menu) permet de les modifier ou supprimer.
 - **Fichier → Ouvrir…** (Ctrl+O) ouvre un `.md` existant. L'application retient
-  les derniers ouverts dans **Fichier → Ouvrir récents**.
+  les derniers ouverts dans **Fichier → Ouvrir les récents**.
 - **Fichier → Importer** ouvre un document d'un autre format en le convertissant en
   Markdown dans un nouvel onglet sans titre (l'original n'est pas modifié) : **Depuis
   HTML…** (une page web), **Depuis EPUB…** (un livre ; ses chapitres sont lus dans
@@ -48,7 +48,7 @@ document est sérialisé de nouveau en Markdown pur.
   Pandoc est installé). Fonctionne mieux avec du contenu simple ; respecte le jeu de
   caractères déclaré.
 - **Enregistrer** (Ctrl+S) et **Enregistrer sous…** (Ctrl+Maj+S) écrivent le
-  document en UTF-8. **Ouvrir le dossier contenant** ouvre le dossier du document
+  document en UTF-8. **Ouvrir le dossier du document** ouvre le dossier du document
   dans le gestionnaire de fichiers.
 - **Revenir à la version enregistrée** abandonne les modifications non enregistrées
   et recharge le fichier depuis le disque (avec confirmation). Disponible seulement
@@ -85,7 +85,7 @@ document est sérialisé de nouveau en Markdown pur.
 
 Vous pouvez avoir plusieurs documents ouverts à la fois, chacun dans son **onglet** :
 
-- **Nouveau** (Ctrl+N), **Nouveau à partir d'un modèle** et **Ouvrir** (Ctrl+O)
+- **Nouveau** (Ctrl+N), **Nouveau depuis un modèle** et **Ouvrir** (Ctrl+O)
   créent un onglet (ou réutilisent l'onglet vide initial). Déposer un fichier
   l'ouvre aussi dans un onglet ; s'il est déjà ouvert, on saute à son onglet.
 - Changez de document en cliquant sur son onglet ; faites glisser les onglets pour
@@ -96,7 +96,7 @@ Vous pouvez avoir plusieurs documents ouverts à la fois, chacun dans son **ongl
   nouveau document.
 - **Rouvrir l'onglet fermé** (Ctrl+Maj+R) rouvre le dernier onglet que vous avez
   fermé (seulement ceux qui avaient un fichier sur le disque).
-- Un **clic droit** sur un onglet propose **Ouvrir le dossier contenant**,
+- Un **clic droit** sur un onglet propose **Ouvrir le dossier du document**,
   **Copier le nom du fichier** et **Copier le chemin complet**.
 - L'étiquette affiche le nom du fichier et un point (•) en cas de modifications non
   enregistrées.
@@ -122,7 +122,7 @@ le menu **Format** :
 - **Surligner** (Ctrl+Maj+H) : entoure la sélection de `==marque==` ; le texte
   s'affiche avec un fond de surlignage. Comme `==` n'est pas une syntaxe Markdown
   standard, c'est enregistré comme texte littéral.
-- **Exposant** (Ctrl+Maj++) et **Indice** (Ctrl+Maj+-) : montent ou descendent le
+- **Exposant** (Ctrl+Maj+E) et **Indice** (Ctrl+Maj+-) : montent ou descendent le
   texte sélectionné ; enregistrés comme `^texte^` et `~texte~` (style Pandoc).
 
 Les boutons de la barre reflètent la mise en forme active sous le curseur.
@@ -136,10 +136,11 @@ l'éditeur le « saute » au lieu de le dupliquer.
 d'un espace transforme la ligne sur place (sans laisser le marqueur) : `#` …
 `######` + espace → titre H1…H6 ; `>` → citation ; `-`, `*` ou `+` → liste à puces ;
 `1.` (ou `1)`) → liste numérotée. Produit le même format que la barre.
+Dans une liste, `[ ]` ou `[x]` + espace → case de tâche.
 
 ## Titres, listes et blocs
 
-- **Titres** H1–H6 depuis **Format → Titre** ou avec Ctrl+1 … Ctrl+6.
+- **Titres** H1–H6 depuis **Format → H1** … **H6** ou avec Ctrl+1 … Ctrl+6.
   **Promouvoir/abaisser** le titre au curseur d'un niveau avec
   Ctrl+Maj+[ / Ctrl+Maj+].
 - **Listes** : à puces (Ctrl+Maj+U), numérotées (Ctrl+Maj+O) et de tâches
@@ -152,13 +153,13 @@ d'un espace transforme la ligne sur place (sans laisser le marqueur) : `#` …
   **Format → Langage du bloc…** vous choisissez le langage d'un bloc de code (le
   curseur étant à l'intérieur) pour que sa syntaxe soit colorée.
 - Lorsque vous **survolez** un bloc de code, son **langage** (cliquez pour le changer) et un bouton **copier** apparaissent en haut à droite.
-- **Indentation** : **Format → Augmenter/Diminuer l'indentation** (Ctrl+] /
-  Ctrl+[) imbrique listes et citations.
+- **Indentation** : **Format → Augmenter le retrait** et **Diminuer le retrait** (Ctrl+] /
+  Ctrl+[) imbriquent listes et citations.
 
 ## Transformer le texte et le presse-papiers
 
 - **Édition → Transformer le texte** change la casse du texte : **MAJUSCULES**,
-  **minuscules** et **Capitaliser**. Agit sur la sélection ou, à défaut de
+  **minuscules** et **Capitaliser les mots**. Agit sur la sélection ou, à défaut de
   sélection, sur le mot où se trouve le curseur.
 - **Édition → Trier les lignes** trie alphabétiquement les lignes sélectionnées.
   Ici une sélection est indispensable : sans elle, rien ne se passe.
@@ -181,7 +182,7 @@ d'un espace transforme la ligne sur place (sans laisser le marqueur) : `#` …
 
 ## Liens et images
 
-- **Insérer → Lien…** ouvre une boîte de dialogue avec le texte et l'URL. Une
+- **Insertion → Lien…** ouvre une boîte de dialogue avec le texte et l'URL. Une
   sélection existante est reprise comme texte.
 - **Ctrl+clic** sur un lien l'ouvre dans le navigateur du système ; au survol,
   l'URL s'affiche dans une info-bulle près du curseur et dans la barre d'état.
@@ -191,10 +192,10 @@ d'un espace transforme la ligne sur place (sans laisser le marqueur) : `#` …
 - **Affichage → Suivre le lien** (Ctrl+Entrée) ouvre le lien sous le curseur, aussi dans
   la vue source, et **Affichage → Revenir** (Alt+←) ramène à l'endroit d'où vous l'avez
   suivi, même dans un autre document.
-- **Insérer → Image…** demande le texte alternatif et le chemin du fichier (ou
+- **Insertion → Image…** demande le texte alternatif et le chemin du fichier (ou
   une URL). Si le document est déjà enregistré, le chemin est écrit **relatif** au
   `.md`, pour que le document reste portable.
-- **Coller une image** du presse-papiers (Ctrl+V, ou **Insérer → Coller
+- **Coller une image** du presse-papiers (Ctrl+V, ou **Insertion → Coller
   l'image**) l'enregistre en PNG à côté du `.md` et l'insère comme
   `![alt](chemin-relatif)` au lieu de l'incruster : ainsi elle survit à
   l'aller-retour vers Markdown (pas les images incrustées).
@@ -203,7 +204,7 @@ d'un espace transforme la ligne sur place (sans laisser le marqueur) : `#` …
 
 ## Notes de bas de page
 
-- **Insérer → Note de bas de page** (Ctrl+Maj+N) insère une référence numérotée
+- **Insertion → Note de bas de page** (Ctrl+Maj+N) insère une référence numérotée
   `[^n]` au curseur et crée sa définition `[^n]:` à la fin du document, prête pour
   le texte de la note.
 - Les références s'affichent en **exposant** ; un **clic** dessus déplace le
@@ -213,18 +214,18 @@ d'un espace transforme la ligne sur place (sans laisser le marqueur) : `#` …
 
 ## Encadrés, symboles et raccourcis de texte
 
-- **Insérer → Encadré** crée un *callout* de style GitHub : une citation dont la
+- **Insertion → Admonition** crée un *callout* de style GitHub : une citation dont la
   première ligne est `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]` ou
   `[!CAUTION]`. Il s'affiche avec un fond teinté et un titre en couleur, et est
   enregistré en Markdown compatible GitHub.
-- **Insérer → Ligne horizontale** insère une ligne de séparation (`---` en
+- **Insertion → Ligne horizontale** insère une ligne de séparation (`---` en
   Markdown) entre les blocs.
-- **Insérer → Symboles spéciaux…** ouvre une table de caractères par catégories
+- **Insertion → Symboles spéciaux…** ouvre une table de caractères par catégories
   (mathématiques, grec, flèches, monnaie, ponctuation…) ; un clic insère le
   symbole et la boîte reste ouverte pour en insérer plusieurs.
 - **Raccourcis `:nom:`** : en tapant un code comme `:alpha:` ou `:euro:`, il est
   remplacé par le symbole correspondant (α, €…).
-- **Insérer → Date** et **Date et heure** insèrent la date (et l'heure) actuelle
+- **Insertion → Date** et **Date et heure** insèrent la date (et l'heure) actuelle
   au format localisé.
 
 ## Snippets (fragments réutilisables)
@@ -233,10 +234,10 @@ Un **snippet** est un morceau de Markdown que vous enregistrez sous un nom pour
 l'insérer ensuite en deux clics : une signature, un modèle de tableau, un avis que
 vous répétez souvent…
 
-- **Insérer → Snippet** déroule la liste de ceux que vous avez ; en en choisissant
+- **Insertion → Snippet** déroule la liste de ceux que vous avez ; en en choisissant
   un, son contenu est inséré là où se trouve le curseur (cela fonctionne aussi dans
   la vue du code).
-- **Insérer → Snippet → Gérer les snippets…** ouvre une boîte de dialogue pour
+- **Insertion → Snippet → Gérer les snippets…** ouvre une boîte de dialogue pour
   créer, modifier et supprimer vos snippets. Chacun a un **nom** (celui que vous
   voyez dans le menu) et un **corps** en Markdown.
 - Ils sont enregistrés dans les réglages de l'application : ils sont donc
@@ -244,12 +245,12 @@ vous répétez souvent…
 
 ## Tableaux
 
-- Lorsque le curseur est **dans un tableau**, une **barre flottante** apparaît au-dessus avec des boutons pour insérer/supprimer des lignes et des colonnes et aligner la colonne.
+- Lorsque le curseur est **dans un tableau**, une **rangée de boutons** apparaît au-dessus de l'éditeur pour insérer/supprimer des lignes et des colonnes et aligner la colonne.
 - **Tab** passe à la cellule suivante et **Maj+Tab** à la précédente ; **Tab** dans la dernière cellule ajoute une ligne.
 - **Insertion → Tableau…** demande lignes et colonnes et crée le tableau à
   l'emplacement du curseur.
 - **Insertion → Tableau depuis le presse-papiers** convertit en tableau les données
-  TSV/CSV (colonnes séparées par des tabulations ou des virgules) copiées depuis un
+  TSV/CSV (colonnes séparées par des tabulations, des virgules ou des points-virgules) copiées depuis un
   tableur ou un fichier CSV.
 - Les actions du menu **Tableau** (ajouter/supprimer ligne ou colonne, aligner
   une colonne) ne sont actives que lorsque le curseur est dans un tableau.
@@ -265,7 +266,7 @@ md-editor prend en charge les **formules TeX** en ligne (`$...$`) et en bloc
 (`$$...$$`), avec la syntaxe LaTeX habituelle (Pandoc, Obsidian, Quarto…). Aucune
 dépendance externe n'est nécessaire.
 
-- **Insérer → Formule…** (Ctrl+Maj+F) ouvre une boîte avec un champ pour le TeX et
+- **Insertion → Formule…** (Ctrl+Maj+F) ouvre une boîte avec un champ pour le TeX et
   un **aperçu en direct** : à mesure que vous tapez, vous voyez le rendu.
   Choisissez *En ligne* ou *Bloc* et validez pour l'insérer.
 - Les formules sont composées en **2D réel** : les fractions (`\frac`) sont
@@ -339,7 +340,7 @@ Par exemple, un bloc de code étiqueté `mermaid` contenant `flowchart LR  A -->
   et remplacer, ainsi que des options (casse, mot entier, regex).
   **Remplacer…** (Ctrl+H) ouvre la même barre avec le focus sur le champ de
   remplacement. ÉCHAP la ferme.
-- **Suivant** (F3) et **Précédent** (Maj+F3) répètent la dernière recherche sans
+- **Rechercher le suivant** (F3) et **Rechercher le précédent** (Maj+F3) répètent la dernière recherche sans
   repasser par la barre, même si elle est fermée ; si vous n'avez encore rien
   cherché, F3 ouvre la barre. La recherche reboucle à la fin du document.
 - La barre surligne **toutes** les correspondances du document et affiche un compteur **« N sur M »** (la correspondance actuelle, sur le total). **Tout remplacer** les remplace toutes d'un coup.
@@ -366,7 +367,7 @@ les distinguer.
 
 Vous pouvez **glisser** une entrée du plan pour **réordonner** cette section —son
 titre, son contenu et ses sous-sections— dans le document, sans changer le niveau.
-De plus, **Insérer → Table des matières (TOC)** insère dans le document une liste
+De plus, **Insertion → Table des matières (TOC)** insère dans le document une liste
 imbriquée des titres. **Affichage → Aller au titre…** (Ctrl+G) saute à un titre en
 tapant une partie de son texte, et **Aller à la ligne…** (Ctrl+L) place le curseur
 sur un numéro de ligne (dans la vue source, sur la ligne du Markdown). La
@@ -385,7 +386,7 @@ action des menus en tapant une partie de son nom.
 
 ## Mode sans distraction
 
-**Affichage → Sans distraction** (F11) passe en plein écran avec le menu et les
+**Affichage → Mode sans distraction** (F11) passe en plein écran avec le menu et les
 barres masqués et le texte centré dans une colonne de lecture. Le plan, s'il est
 visible, reste accolé au bloc central. ESC ou F11 quittent.
 
@@ -410,7 +411,7 @@ fois ou chacun de son côté.
 éditeur de texte brut, en plein écran, avec le Markdown brut. Les modifications du
 mode source sont reportées dans le document au retour au mode visuel.
 
-**Affichage → Vue partagée** (Ctrl+Maj+D) montre les deux à la fois, côte à côte :
+**Affichage → Vue divisée** (Ctrl+Maj+D) montre les deux à la fois, côte à côte :
 l'éditeur visuel et la source, synchronisés (ce que vous tapez dans l'un apparaît
 dans l'autre). Elle est exclusive avec le mode source en plein écran.
 
@@ -459,7 +460,7 @@ de page en pied de page (`N / M`) à l'impression et à l'export PDF.
 - **Édition → Préférences…** (Ctrl+,) regroupe les réglages les plus courants (thème, lumière chaude, interligne, surbrillance de la ligne active, mode focus, numéros de page) dans une fenêtre à onglets.
 - **Affichage → Thème** propose Clair, Sombre, GitHub Light, GitHub Dark, Monokai, Contraste élevé, Solarized Light et Solarized Dark. **Suivre le système** aligne le thème clair/sombre sur celui
   du système.
-- **Affichage → Lumière chaude nocturne** atténue les bleus du fond selon l'heure.
+- **Affichage → Thème → Lumière chaude nocturne** atténue les bleus du fond selon l'heure.
 - **Affichage → Interligne** règle la hauteur de ligne de l'éditeur : Simple, 1,5 ligne ou Double.
 - **Affichage → Surligner la ligne actuelle** marque la ligne du curseur avec un fond discret.
 - **Zoom** : Ctrl+molette, Ctrl++ / Ctrl+- et **Taille normale** (Ctrl+0) mettent
@@ -499,7 +500,7 @@ elle propose à la réouverture de récupérer ce que vous étiez en train d'éc
 | Code en ligne             | Ctrl+E           |
 | Lien                      | Ctrl+K           |
 | Surligner (==marque==)    | Ctrl+Maj+H       |
-| Exposant / Indice         | Ctrl+Maj++ / Ctrl+Maj+- |
+| Exposant / Indice         | Ctrl+Maj+E / Ctrl+Maj+- |
 | Coller comme texte brut   | Ctrl+Maj+V       |
 | Coller comme Markdown     | Ctrl+Alt+V       |
 | Rechercher / Remplacer    | Ctrl+F / Ctrl+H  |

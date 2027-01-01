@@ -9,6 +9,8 @@
 
 #include <functional>
 
+#include "sourcesyntax.h"
+
 class QAction;
 class QSplitter;
 class QTextEdit;
@@ -17,6 +19,7 @@ class QWidget;
 class FocusEditor;
 class FindReplaceBar;
 class OutlinePanel;
+class DocumentIo;
 
 /// Controla la vista del código Markdown crudo: el modo fuente a pantalla
 /// completa, la vista dividida (WYSIWYG + fuente lado a lado, ambos editables) y
@@ -90,9 +93,14 @@ public:
     /// Renderiza un cuerpo Markdown en el documento WYSIWYG dejándolo plenamente al
     /// día (MainWindow::setBodyMarkdown). Es el único punto de re-render.
     void setRenderBody(std::function<void(const QString &)> fn) { m_renderBody = std::move(fn); }
+    /// Lo mismo, pero como una edición más, que se puede deshacer (EditorStack::replaceBody). Es lo
+    /// que se usa en la vista dividida, donde el volcado llega en cada pausa.
+    void setReplaceBody(std::function<void(const QString &)> fn) { m_replaceBody = std::move(fn); }
+    /// \brief De quién es el front matter, por si se escribe uno en el panel de fuente.
+    void setDocumentIo(DocumentIo *io) { m_documentIo = io; }
 
-    /// Editor actualmente visible/activo (fuente en modo fuente; según el foco en
-    /// dividido; WYSIWYG en otro caso).
+    /// Editor actualmente visible/activo (fuente en modo fuente; en dividido, el que
+    /// tenga o haya tenido el último el foco; WYSIWYG en otro caso).
     QTextEdit *activeEditor() const;
     /// \brief Pasa a (o sale de) documento **literal**: el editor de fuente es el único
     /// panel y ES el documento, sin volcado ni sincronización con el WYSIWYG. Para los
@@ -116,6 +124,14 @@ public:
     bool splitMode() const { return m_splitMode; }
     /// \brief Indica si el panel de fuente tiene cambios sin volcar al documento.
     bool isSourceDirty() const { return m_sourceDirty; }
+
+    /// \brief Lo escrito en el panel de fuente, con sus espacios duros.
+    QString sourceText() const;
+    /// \brief El panel de fuente como quedaría en disco: con el front matter del documento delante,
+    /// si no está ya escrito en él.
+    QString sourceWithFrontMatter() const;
+    /// \brief Lo que no es prosa en el panel de fuente; nada si el documento no es Markdown.
+    QList<mdsource::Syntax> sourceSyntax() const;
 
     /// \brief Si el panel de fuente tiene cambios sin volcar, los aplica al documento.
     void commitSourceToDocument();
@@ -155,8 +171,13 @@ signals:
     void previewShownChanged(bool shown);
 
 private:
+    void clearSourceDirty();
     void syncSourceFromDocument();
     void syncDocumentFromSource();
+    // Llena el panel de fuente desde cero con el Markdown del documento.
+    void fillSource();
+    // ¿Empieza el panel por un front matter que es (o va a ser) el del documento?
+    bool takeFrontMatter(QString *text, QString *frontMatter) const;
     void flushPendingSync(QWidget *losingFocus);
     void onSourceTextChanged();
     void onDocumentContentsChanged();
@@ -182,6 +203,13 @@ private:
     QList<QAction *> m_previewOnlyActions;
     QList<QAction *> m_webNeverActions;
     std::function<void(const QString &)> m_renderBody;
+    std::function<void(const QString &)> m_replaceBody;
+    DocumentIo *m_documentIo = nullptr;
+    // El front matter se ha escrito en el panel de fuente, y ahí sigue: lo que diga el panel manda.
+    bool m_frontMatterInSource = false;
+    // El Markdown del documento la última vez que los dos paneles coincidieron.
+    QString m_syncedMarkdown;
+    qsizetype m_undoableText = 0;  // lo que llevan guardado los volcados en el historial
 
     bool m_literal = false;                 // documento de texto plano (implica m_sourceMode)
     bool m_prose = true;                    // Markdown o texto plano, no código
@@ -194,6 +222,7 @@ private:
     bool m_sourceMode = false;              // fuente a pantalla completa
     bool m_splitMode = false;               // WYSIWYG + fuente lado a lado
     bool m_sourceDirty = false;             // el fuente tiene cambios sin volcar
+    bool m_sourceActive = false;            // el último panel con el foco es el de fuente
     bool m_syncing = false;                 // actualización programática en curso (anti-bucle)
     QTimer *m_syncToSourceTimer = nullptr;  // debounce WYSIWYG -> fuente
     QTimer *m_syncToDocTimer = nullptr;     // debounce fuente -> WYSIWYG

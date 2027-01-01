@@ -15,6 +15,9 @@
 namespace {
 // En lugar de la ruta, que siempre es absoluta: no se puede confundir con ninguna.
 constexpr char kUntitledTextMark[] = "text/plain";
+// Detrás de la ruta: el borrador lleva el documento entero, con sus metadatos. Las versiones que no los
+// guardaban no ponían el salto de línea, y al leerlo no hacen caso de él.
+constexpr QLatin1Char kWholeMark('\n');
 }  // namespace
 
 RecoveryManager::RecoveryManager(QObject *parent)
@@ -57,8 +60,11 @@ QList<RecoveryManager::Draft> RecoveryManager::leftoverDrafts()
         d.metaFile.chop(3);  // ".md"
         d.metaFile += QStringLiteral(".path");
         d.body = readFile(d.bodyFile);
-        d.originalPath = readMeta(d.metaFile, &d.untitledText);
+        d.originalPath = readMeta(d.metaFile, &d.untitledText, &d.whole);
         d.timestamp = QFileInfo(d.bodyFile).lastModified();
+        const QFileInfo original(d.originalPath);
+        d.outdated = !d.originalPath.isEmpty() && original.exists()
+                     && original.lastModified() > d.timestamp;
         drafts.append(d);
     }
     return drafts;
@@ -75,19 +81,19 @@ bool RecoveryManager::hasDraft() const
     return QFileInfo::exists(draftFilePath());
 }
 
-void RecoveryManager::saveDraft(const QString &originalPath, const QString &body,
+bool RecoveryManager::saveDraft(const QString &originalPath, const QString &body,
                                 bool untitledText)
 {
     const QString dir = baseDir();
     if (dir.isEmpty())
-        return;
+        return false;
     QDir().mkpath(dir);
     // El cuerpo primero: si fallara, no dejamos metadatos huérfanos. La meta se
     // escribe después para que hasDraft (que mira el cuerpo) sea consistente.
-    if (writeFile(draftFilePath(), body))
-        writeFile(metaFilePath(), originalPath.isEmpty() && untitledText
-                                      ? QString::fromLatin1(kUntitledTextMark)
-                                      : originalPath);
+    return writeFile(draftFilePath(), body)
+           && writeFile(metaFilePath(), (originalPath.isEmpty() && untitledText
+                                             ? QString::fromLatin1(kUntitledTextMark)
+                                             : originalPath) + kWholeMark);
 }
 
 void RecoveryManager::clearDraft()
@@ -104,20 +110,31 @@ QString RecoveryManager::draftBody() const
 QString RecoveryManager::draftOriginalPath() const
 {
     bool untitledText = false;
-    return readMeta(metaFilePath(), &untitledText);
+    bool whole = false;
+    return readMeta(metaFilePath(), &untitledText, &whole);
 }
 
 bool RecoveryManager::draftIsUntitledText() const
 {
     bool untitledText = false;
-    readMeta(metaFilePath(), &untitledText);
+    bool whole = false;
+    readMeta(metaFilePath(), &untitledText, &whole);
     return untitledText;
 }
 
-QString RecoveryManager::readMeta(const QString &path, bool *untitledText)
+bool RecoveryManager::draftIsWhole() const
+{
+    bool untitledText = false;
+    bool whole = false;
+    readMeta(metaFilePath(), &untitledText, &whole);
+    return whole;
+}
+
+QString RecoveryManager::readMeta(const QString &path, bool *untitledText, bool *whole)
 {
     // La meta lleva la ruta en una sola línea; recortamos el salto final.
     QString original = readFile(path);
+    *whole = original.endsWith(kWholeMark);
     while (original.endsWith(QLatin1Char('\n')) || original.endsWith(QLatin1Char('\r')))
         original.chop(1);
     *untitledText = original == QLatin1String(kUntitledTextMark);

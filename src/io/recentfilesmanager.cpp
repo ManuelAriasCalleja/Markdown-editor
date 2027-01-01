@@ -4,6 +4,7 @@
 #include "recentfilesmanager.h"
 
 #include "appsettings.h"
+#include "texttransform.h"
 
 #include <QAction>
 #include <QFileInfo>
@@ -71,7 +72,8 @@ void RecentFilesManager::rebuildMenu()
 
     for (const QString &path : files) {
         // El nombre del archivo en la entrada; la ruta completa en el tooltip.
-        QAction *action = m_menu->addAction(QFileInfo(path).fileName());
+        QAction *action = m_menu->addAction(
+            mdtext::escapeMnemonic(QFileInfo(path).fileName()));
         action->setToolTip(path);
         connect(action, &QAction::triggered, this,
                 [this, path] { emit fileOpenRequested(path); });

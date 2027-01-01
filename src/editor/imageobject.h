@@ -4,6 +4,9 @@
 /// \file
 /// \brief QTextObjectInterface que mide y pinta las imágenes del documento escaladas al zoom.
 
+#include "imagefit.h"
+
+#include <QFont>
 #include <QObject>
 #include <QTextObjectInterface>
 
@@ -34,11 +37,11 @@ public:
     /// \brief Factor de escala (1.0 = 100 %). Al cambiarlo hay que forzar un
     /// re-maquetado del documento para que se remidan las imágenes (lo hace
     /// EditorStack::setContentScale con markContentsDirty).
-    void setScale(qreal scale) { m_scale = scale > 0 ? scale : 1.0; }
+    void setScale(qreal scale) { m_scale = scale > 0 ? scale : 1.0; m_columns.clear(); }
     qreal scale() const { return m_scale; }
 
-    /// \brief Tamaño de la imagen del fragmento = nativo · escala, acotado al ancho
-    /// del documento (nunca más ancha que la vista).
+    /// \brief Tamaño de la imagen del fragmento = nativo · escala, acotado al hueco que
+    /// tiene (nunca más ancha que la vista, ni que su celda).
     QSizeF intrinsicSize(QTextDocument *doc, int posInDocument,
                          const QTextFormat &format) override;
     /// \brief Pinta la imagen del fragmento dentro de `rect` (o un marcador si falta).
@@ -51,6 +54,10 @@ public:
 
 private:
     qreal m_scale = 1.0;
+    // Lo medido de las tablas, y con qué estado del documento.
+    mdimagefit::ColumnNeeds m_columns;
+    int m_columnsRevision = -1;
+    QFont m_columnsFont;
 };
 
 #endif // IMAGEOBJECT_H

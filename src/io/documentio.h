@@ -40,7 +40,7 @@ public:
     bool isLiteral() const { return format().literal; }
     /// \brief Contenido editable del documento literal actual.
     QString literalText() const;
-    /// \brief El archivo literal cargado mezclaba finales de línea (se unifican al
+    /// \brief El archivo cargado mezclaba finales de línea (se unifican al
     /// guardar: es lo único que no se conserva).
     bool hadMixedEol() const { return m_mixedEol; }
     /// \brief El último load() falló porque el archivo no es texto UTF-8, no por un
@@ -63,7 +63,19 @@ public:
     bool isModified() const;
     /// \brief El disco ya no tiene lo que hay aquí (cambió y no se quiso o no se pudo
     /// recargar): cuenta como modificado, para no pisar esa versión sin avisar.
-    void markDifferentFromDisk();
+    void markDifferentFromDisk() { m_differsFromDisk = true; }
+    /// \brief El archivo ya no está (lo ha borrado otro programa): lo que hay aquí es la única
+    /// copia y cuenta como modificado. Si vuelve, deja de contar.
+    void setMissingOnDisk(bool missing) { m_missingOnDisk = missing && !m_currentFile.isEmpty(); }
+    bool isMissingOnDisk() const { return m_missingOnDisk; }
+    /// \brief ¿Hay algo que se perdería al recargar? Un archivo recién convertido a UTF-8
+    /// cuenta como modificado, pero todavía no tiene cambios del usuario.
+    bool hasUserChanges() const;
+    /// \brief Codificación antigua en la que sigue el archivo en disco, si se convirtió al
+    /// abrirlo y aún no se ha guardado.
+    QString legacyEncoding() const { return m_legacyEncoding; }
+    /// \brief Los bytes del archivo tal como se leyeron o se escribieron.
+    QByteArray diskBytes() const { return m_diskBytes; }
 
     /// \brief Empieza un documento nuevo y vacío (sin archivo asociado).
     void reset(mdformat::Id format = mdformat::Id::Markdown);
@@ -84,6 +96,13 @@ public:
     /// \brief El bloque de front matter verbatim (delimitadores incluidos), o "". Útil
     /// para leer metadatos como el idioma del documento al exportar.
     QString frontMatter() const;
+    /// \brief Separa el front matter del principio de `content`: lo devuelve (delimitadores
+    /// incluidos) y deja en `content` el cuerpo. Vacío, y `content` intacto, si no lo hay.
+    static QString takeFrontMatter(QString &content);
+    /// \brief `body` con el front matter del documento delante, como se guarda en disco.
+    QString withFrontMatter(const QString &body) const;
+    /// \brief Cambia el front matter (al recuperar un borrador que trae el suyo).
+    void setFrontMatter(const QString &frontMatter);
 
 signals:
     /// \brief Cambió el formato. Se emite ANTES de poner el contenido nuevo, para que
@@ -91,12 +110,17 @@ signals:
     void formatChanged(const mdformat::Format &format);
     /// \brief El archivo asociado cambió (al cargar, guardar o empezar uno nuevo).
     void currentFileChanged(const QString &path);
+    /// \brief Se ha guardado en otra carpeta: las rutas relativas son ahora otras.
+    void folderChanged();
     /// \brief Se acaba de cargar contenido (p. ej. para que la vista recoloree enlaces).
     void documentLoaded();
 
 private:
-    void setCurrentFile(const QString &path);
+    // `bytes`: lo que hay en ese archivo, que es lo que se acaba de leer o escribir.
+    void setCurrentFile(const QString &path, const QByteArray &bytes);
     void setFormat(mdformat::Id id);
+    void moveToFolderOf(const QString &path);
+    QByteArray fileBytes();          // lo que se escribe en disco
     QString currentContent() const;  // lo que se compara con la línea base
     bool loadLiteral(const QString &path, const mdformat::Format &fmt, QString *errorString,
                      const QString &legacyEncoding);
@@ -104,7 +128,7 @@ private:
     QTextEdit *m_editor;
     QTextEdit *m_literalEditor = nullptr;
     mdformat::Id m_format = mdformat::Id::Markdown;
-    bool m_bom = false;                           // solo literales: se reescribe igual
+    bool m_bom = false;                           // como estaba en disco: se reescribe igual
     mdliteral::Eol m_eol = mdliteral::Eol::Lf;    // ídem
     bool m_mixedEol = false;
     bool m_decodeFailed = false;
@@ -113,6 +137,10 @@ private:
     // escribe. No toca las que son solo ASCII: se leen igual de las dos maneras.
     void declareUtf8();
     QString m_baseline;     // contenido en el último guardado/carga (para isModified)
+    bool m_differsFromDisk = false;  // ver markDifferentFromDisk
+    bool m_missingOnDisk = false;    // ver setMissingOnDisk
+    QString m_legacyEncoding;
+    QByteArray m_diskBytes;
     QString m_frontMatter;  // bloque de front matter a conservar (vacío = sin él)
 };
 

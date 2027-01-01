@@ -8,6 +8,7 @@
 #include <QFontMetrics>
 #include <QKeySequence>
 #include <QMenu>
+#include <QRegularExpression>
 #include <QString>
 
 namespace chromezoom {
@@ -41,7 +42,9 @@ int menuMinimumWidth(const QMenu &menu)
         if (a->isSeparator())
             continue;
         QString t = a->text();
-        t.remove(QLatin1Char('&'));  // mnemonic prefix no se pinta
+        // El & de la letra de acceso no se pinta; uno doble es un & a la vista.
+        static const QRegularExpression mnemonic(QStringLiteral("&(?=[^&])"));
+        t.remove(mnemonic);
         textMax = qMax(textMax, fm.horizontalAdvance(t));
         const QKeySequence sc = a->shortcut();
         if (!sc.isEmpty()) {

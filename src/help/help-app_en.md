@@ -40,13 +40,13 @@ serialized back to plain Markdown.
   and category); it reappears in the menu above alongside the built-in ones. **Manage
   templates…** (at the bottom of that menu) lets you edit or delete them.
 - **File → Open…** (Ctrl+O) opens an existing `.md`. The application remembers
-  the most recent ones in **File → Open recent**.
+  the most recent ones in **File → Open Recent**.
 - **File → Import** opens a document from another format, converting it to Markdown
   in a new untitled tab (the original is left untouched): **From HTML…** (a web page),
   **From EPUB…** (a book; its chapters are read in order) and **Other formats (Pandoc)…**
   (DOCX, ODT, RTF, LaTeX, reStructuredText…, if Pandoc is installed). Works best with
   simple content; it respects the declared character set.
-- **Save** (Ctrl+S) and **Save as…** (Ctrl+Shift+S) write the document in UTF-8.
+- **Save** (Ctrl+S) and **Save As…** (Ctrl+Shift+S) write the document in UTF-8.
   **Open containing folder** opens the document's folder in the file manager.
 - **Revert to saved** discards unsaved changes and reloads the file from disk
   (asks for confirmation). Available only when the document has a file and
@@ -112,7 +112,7 @@ Select a fragment and apply formatting with the toolbar or the **Format** menu:
 - **Highlight** (Ctrl+Shift+H): wraps the selection in `==mark==`; the text is shown
   with a highlight background. Since `==` isn't standard Markdown syntax, it's saved
   as literal text.
-- **Superscript** (Ctrl+Shift++) and **Subscript** (Ctrl+Shift+-): raise or lower the
+- **Superscript** (Ctrl+Shift+E) and **Subscript** (Ctrl+Shift+-): raise or lower the
   selected text; saved as `^text^` and `~text~` (Pandoc style).
 
 The toolbar buttons reflect the active formatting under the cursor.
@@ -126,10 +126,11 @@ editor "skips over" it instead of duplicating it.
 space transforms the line in place (without leaving the marker): `#` … `######` +
 space → heading H1…H6; `>` → quote; `-`, `*` or `+` → bullet list; `1.` (or `1)`) →
 numbered list. Produces the same format as the toolbar.
+Inside a list, `[ ]` or `[x]` + space → task checkbox.
 
 ## Headings, lists and blocks
 
-- **Headings** H1–H6 from **Format → Heading** or with Ctrl+1 … Ctrl+6.
+- **Headings** H1–H6 from **Format → H1** … **H6** or with Ctrl+1 … Ctrl+6.
   **Promote/demote** the heading at the cursor by one level with
   Ctrl+Shift+[ / Ctrl+Shift+].
 - **Lists**: bullets (Ctrl+Shift+U), numbered (Ctrl+Shift+O) and task lists
@@ -142,13 +143,13 @@ numbered list. Produces the same format as the toolbar.
   language…** you choose the language of a code block (with the cursor inside it)
   so its syntax gets highlighted.
 - When you **hover** over a code block, its **language** (click to change it) and a **copy** button appear in the top-right corner.
-- **Indentation**: **Format → Increase/Decrease indent** (Ctrl+] / Ctrl+[) nests
+- **Indentation**: **Format → Increase indent** and **Decrease indent** (Ctrl+] / Ctrl+[) nest
   lists and quotes.
 
 ## Transforming text and the clipboard
 
 - **Edit → Transform text** changes the case of the text: **UPPERCASE**,
-  **lowercase** and **Capitalize**. It acts on the selection or, if there is no
+  **lowercase** and **Capitalize Words**. It acts on the selection or, if there is no
   selection, on the word under the cursor.
 - **Edit → Sort lines** sorts the selected lines alphabetically. This one does
   need a selection: without one it does nothing.
@@ -234,12 +235,12 @@ repeat…
 
 ## Tables
 
-- When the cursor is **inside a table**, a **floating bar** appears above it with buttons to insert/delete rows and columns and align the column.
+- When the cursor is **inside a table**, a **row of buttons** appears above the editor to insert/delete rows and columns and align the column.
 - **Tab** moves to the next cell and **Shift+Tab** to the previous one; **Tab** in the last cell adds a row.
 - **Insert → Table…** asks for rows and columns and creates the table where the
   cursor is.
-- **Insert → Table from clipboard** turns TSV/CSV data (columns separated by tabs
-  or commas) copied from a spreadsheet or a CSV file into a table.
+- **Insert → Table from clipboard** turns TSV/CSV data (columns separated by tabs,
+  commas or semicolons) copied from a spreadsheet or a CSV file into a table.
 - The **Table** menu actions (add/remove row or column, align column) are only
   enabled when the cursor is inside a table.
 - Column alignment (left/center/right) is preserved on save as `:--`/`:-:`/`--:`.
@@ -366,13 +367,13 @@ number (in the source view, to the Markdown line). The **Command palette**
 
 ## Distraction-free mode
 
-**View → Distraction-free** (F11) enters full screen with the menu and toolbars
+**View → Distraction-free mode** (F11) enters full screen with the menu and toolbars
 hidden and the text centered in a reading column. The outline, if visible, stays
 attached to the central block. ESC or F11 leave.
 
 ## Focus mode
 
-**View → Focus mode** (F12) helps you concentrate on what you are writing without
+**View → Focus Mode** (F12) helps you concentrate on what you are writing without
 leaving the normal window. A single switch turns on two things at once:
 
 - **Typewriter**: the cursor's line stays vertically centered. As you write, the
@@ -436,10 +437,10 @@ footer (`N / M`) when printing and when exporting to PDF.
 
 - **Edit → Preferences…** (Ctrl+,) gathers the most common settings (theme, warm light, line spacing, current-line highlight, focus mode, page numbers) in a tabbed dialog.
 - **View → Theme** offers Light, Dark, GitHub Light, GitHub Dark, Monokai, High contrast, Solarized Light and Solarized Dark. **Follow the system** matches the light/dark theme to the OS.
-- **View → Night warm light** dims the background blues according to the time.
+- **View → Theme → Warm night light** dims the background blues according to the time.
 - **View → Line spacing** sets the editor's line height: Single, 1.5 lines or Double.
 - **View → Highlight the current line** marks the cursor's line with a subtle background.
-- **Zoom**: Ctrl+mouse wheel, Ctrl++ / Ctrl+- and **Normal size** (Ctrl+0) scale
+- **Zoom**: Ctrl+mouse wheel, Ctrl++ / Ctrl+- and **Normal Size** (Ctrl+0) scale
   the whole interface (not just the editor text).
 - **View → Language** changes the interface language; it applies instantly
   (recreates the window).
@@ -476,7 +477,7 @@ were writing.
 | Inline code               | Ctrl+E           |
 | Link                      | Ctrl+K           |
 | Highlight (==mark==)      | Ctrl+Shift+H     |
-| Superscript / Subscript   | Ctrl+Shift++ / Ctrl+Shift+- |
+| Superscript / Subscript   | Ctrl+Shift+E / Ctrl+Shift+- |
 | Paste as plain text       | Ctrl+Shift+V     |
 | Paste as Markdown         | Ctrl+Alt+V       |
 | Find / Replace            | Ctrl+F / Ctrl+H  |

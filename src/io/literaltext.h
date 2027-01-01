@@ -23,13 +23,14 @@ struct Decoded {
     bool mixedEol = false;  ///< mezclaba finales de línea: al guardar se unifican
 };
 
-/// \brief ¿Se pueden leer estos bytes como texto Unicode sin perder nada? Vale UTF-8
-/// (con o sin BOM) y también UTF-16/32 con BOM, que QTextStream reconoce solo.
-bool isUnicodeText(const QByteArray &bytes);
-/// \brief Interpreta los bytes de un archivo.
-Decoded decode(const QByteArray &bytes);
+/// \brief Interpreta los bytes de un archivo. Solo entiende UTF-8: lo demás, UTF-16 incluido,
+/// se convierte antes (mdlegacy). Los caracteres que QTextDocument usa como separadores
+/// estropearían un literal; con `allowSeparators` (Markdown) se dejan pasar.
+Decoded decode(const QByteArray &bytes, bool allowSeparators = false);
 /// \brief Inversa de decode().
 QByteArray encode(const QString &text, bool bom, Eol eol);
+/// \brief Final de línea de los archivos nuevos en este sistema.
+Eol nativeEol();
 
 /// \brief Texto de un documento sin las sustituciones de QTextDocument::toPlainText(),
 /// que cambia los espacios duros (U+00A0) por espacios normales.

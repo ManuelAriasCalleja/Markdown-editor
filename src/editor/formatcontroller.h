@@ -5,11 +5,13 @@
 /// \brief Comandos de formato del editor WYSIWYG (marcas, encabezados, listas, sangría) y estado de sus acciones.
 
 #include <QObject>
+#include <QList>
 #include <QTextListFormat>
 
 #include <functional>
 
 class QAction;
+class QTextBlock;
 class QTextCharFormat;
 class QTextEdit;
 class QWidget;
@@ -52,6 +54,7 @@ public:
         QAction *task = nullptr;
         QAction *indent = nullptr;
         QAction *outdent = nullptr;
+        QList<QAction *> inlineOnly;  ///< otras que no valen en un bloque de código
     };
 
     FormatController(QTextEdit *editor, CodeBlockHighlighter *highlighter, QWidget *parent);
@@ -73,12 +76,15 @@ public:
 
 public slots:
     void applyHeading(int level);                  // fija/quita H`level` (toggle)
-    void promoteHeading();                          // sube el encabezado del cursor un nivel (hacia H1)
-    void demoteHeading();                           // baja el encabezado del cursor un nivel (hacia H6)
+    void promoteHeading();                          // sube un nivel los encabezados (hacia H1)
+    void demoteHeading();                           // los baja un nivel (hacia H6)
     void insertHighlight();                         // envuelve la selección en `==marca==`
     void toggleSuperscript();                       // super/subíndice de texto (^x^ / ~x~)
     void toggleSubscript();
     void applyList(QTextListFormat::Style style);   // fija/quita lista del estilo (toggle)
+    /// Empieza una lista por el número y el signo (`.` o `)`) tecleados, o sigue la de encima si le tocan.
+    void startNumberedList(int number, const QString &suffix);
+    void startTask(bool done);                      // casilla en el elemento del cursor
     void toggleBlockquote();
     void toggleCodeBlock();
     void toggleTaskItem();
@@ -93,17 +99,19 @@ signals:
     void actionsUpdated();
 
 private:
-    // Fija el bloque actual como encabezado de `level` (1..6) o párrafo (0). Núcleo
-    // absoluto (sin toggle) que comparten applyHeading y shiftHeading.
-    void setHeadingLevel(int level);
-    // Promover (delta −1) / degradar (delta +1) el encabezado del cursor, acotado a
-    // [1,6]; no hace nada si el bloque no es un encabezado o ya está en el límite.
+    // Da a cada bloque de la selección el nivel que diga `newLevel` a partir del suyo (1..6, o 0 si
+    // es un párrafo). Lo comparten applyHeading y shiftHeading.
+    void setHeadings(const std::function<int(int)> &newLevel);
+    // Promover (delta −1) / degradar (delta +1) los encabezados de la selección, acotado a
+    // [1,6]; no toca los bloques que no lo son.
     void shiftHeading(int delta);
     // Aplica/quita el super/subíndice de texto (`va`) sobre la selección, marcándolo
     // con SupSubProperty para que la serialización lo reinyecte como `^x^` / `~x~`.
     void toggleVerticalAlign(QTextCharFormat::VerticalAlignment va);
     void mergeCharFormatOnSelection(const QTextCharFormat &format);
     void changeListIndent(int delta);
+    // Tras poner o quitar un encabezado, deja lo que se escriba en el cursor como el texto de al lado.
+    void matchTypedFormat();
 
     QTextEdit *m_editor = nullptr;
     CodeBlockHighlighter *m_highlighter = nullptr;

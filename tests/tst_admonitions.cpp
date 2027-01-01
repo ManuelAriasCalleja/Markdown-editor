@@ -1,10 +1,13 @@
 #include <QtTest>
 
+#include <QTextLayout>
 #include <QRegularExpression>
 #include <QTextBlock>
 #include <QTextDocument>
 #include <QTextEdit>
 
+#include "themespec.h"
+#include "codehighlighter.h"
 #include "admonitions.h"
 #include "markdownrender.h"
 #include "tableedit.h"
@@ -13,6 +16,7 @@ class TestAdmonitions : public QObject
 {
     Q_OBJECT
 private slots:
+    void titleFollowsTheTheme();
     void detectsAllTypes();
     void rejectsNonMarkers();
     void caseInsensitiveAndSpaces();
@@ -150,6 +154,32 @@ void TestAdmonitions::insertedNextToAnother()
     c.insertText(QStringLiteral("b"));
     const QString saved = mdtable::documentMarkdown(edit.document());
     QVERIFY2(saved.startsWith(QStringLiteral("> [!NOTE]\n> a\n\n> [!TIP]\n")), qPrintable(saved));
+}
+
+// En pantalla lo pinta el resaltador, para que siga al tema; en el documento está el del papel.
+void TestAdmonitions::titleFollowsTheTheme()
+{
+    QTextDocument doc;
+    doc.setMarkdown(QStringLiteral("> [!NOTE]\n>\n> Cuerpo.\n\n[!NOTE] suelto"));
+    mdadmonition::renderAdmonitionsInDocument(&doc);
+    CodeBlockHighlighter highlighter(&doc);
+    const auto shown = [&doc] {
+        const auto formats = doc.firstBlock().layout()->formats();
+        return formats.isEmpty() ? QColor() : formats.constFirst().format.foreground().color();
+    };
+    for (const auto id : {mdtheme::ThemeId::Light, mdtheme::ThemeId::Dark}) {
+        const mdtheme::ThemeSpec &spec = mdtheme::specFor(id);
+        mdtheme::SyntaxColors colors = spec.syntax;
+        colors.page = spec.base;
+        highlighter.setSyntaxColors(colors);
+        highlighter.rehighlight();
+        QCOMPARE(shown(), mdadmonition::titleColor(QStringLiteral("NOTE"), spec.base));
+        QVERIFY(doc.lastBlock().layout()->formats().isEmpty());
+    }
+    QTextCursor c(&doc);
+    c.movePosition(QTextCursor::NextCharacter);
+    QCOMPARE(c.charFormat().foreground().color(),
+             mdadmonition::titleColor(QStringLiteral("NOTE"), Qt::white));
 }
 
 QTEST_MAIN(TestAdmonitions)

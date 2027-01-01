@@ -37,7 +37,7 @@ parágrafo.
 ```
 
 Até seis níveis (`######`). No md-editor também pode aplicá-los a partir de
-**Formatar → Cabeçalho** ou com Ctrl+1 … Ctrl+6.
+**Formatar → H1** … **H6** ou com Ctrl+1 … Ctrl+6.
 
 ## Ênfase
 

@@ -31,11 +31,18 @@ struct Word {
 ///   - el guion separa (`bien-venido` → `bien`, `venido`), como hacen los
 ///     correctores al verificar cada parte;
 ///   - los apóstrofos al principio/fin se recortan (`'tis` → `tis`, `dogs'` →
-///     `dogs`).
+///     `dogs`);
+///   - una tilde suelta detrás de su letra (texto descompuesto, como el de macOS) y un guion
+///     opcional son parte de la palabra;
+///   - se descartan los ordinales y las abreviaturas con su signo (`1.º`, `nº`, `n.º`).
 /// NO sabe de URLs, código ni fórmulas: esas regiones las filtra el llamador
 /// (p. ej. el resaltado, que ya distingue fragmentos de math y bloques de
 /// código, y `mdurl` para los enlaces).
 QList<Word> tokenize(const QString &text);
+
+/// \brief La palabra como la espera un diccionario: cada tilde en su letra y sin guiones
+/// opcionales.
+QString plainWord(const QString &word);
 
 /// Elige el mejor diccionario disponible para `lang` (código tipo `es`, `es-ES`,
 /// `pt_BR`; se aceptan `-`/`_` y cualquier caja). `available` son los basenames
@@ -79,11 +86,18 @@ QString dictionaryInstallCommand(const QString &lang, const QString &productType
 /// Solo los nueve idiomas de la interfaz: las rutas de ese repositorio no siguen
 /// un patrón (el alemán es `de/de_DE_frami`, el francés `fr_FR/dictionaries/fr`),
 /// así que se listan a mano y para el resto se devuelve vacío (el llamante ofrece
-/// entonces la instalación manual). Es la MISMA tabla que usa
-/// `scripts/fetch-dictionaries.sh` al empaquetar: si cambia una ruta upstream,
-/// hay que tocar los dos sitios (el script lo detecta al publicar, con `--fail`).
+/// entonces la instalación manual). La variante de cada idioma a secas es la MISMA que empaqueta
+/// `scripts/fetch-dictionaries.sh`: si cambia una ruta upstream, hay que tocar los dos sitios (el
+/// script lo detecta al publicar, con `--fail`). Las demás (`en_GB`, `pt_PT`…) solo se descargan.
+/// De un país que no está se da la variante de su idioma a secas (`en_IE` → la de `en_US`), y
+/// `downloadName` dice cuál es: guardada como si fuera la pedida, corregiría mal y taparía a la
+/// de verdad si se instalara después.
 /// \return {url del .aff, url del .dic}, o dos cadenas vacías si no se conoce.
 QPair<QString, QString> dictionaryUrls(const QString &lang);
+
+/// \brief Nombre del diccionario que baja `dictionaryUrls(lang)` (`es_ES`, `en_US`…), que es con
+/// el que hay que guardarlo; vacío si no se conoce.
+QString downloadName(const QString &lang);
 
 } // namespace mdspell
 

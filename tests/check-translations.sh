@@ -33,7 +33,15 @@ for f in "$TSDIR"/*.ts; do
     base="$(basename "$f")"
     [ "$base" = "md-editor_es.ts" ] && continue   # parcial por diseño
     cp "$f" "$tmp/$base"
-    out="$("$LUPDATE" -no-obsolete -locations none "$SRC" -ts "$tmp/$base" 2>&1 || true)"
+    # LC_ALL=C: lupdate traduce sus mensajes, y aquí se busca el texto en inglés.
+    # Si no se ejecuta o no da el resumen esperado, no se ha comprobado nada: es un fallo.
+    if ! out="$(LC_ALL=C LANGUAGE= "$LUPDATE" -no-obsolete -locations none "$SRC" -ts "$tmp/$base" 2>&1)" \
+        || ! echo "$out" | grep -qE 'Found [1-9][0-9]* source text'; then
+        echo "FALLO: lupdate no ha podido comprobar $base. Su salida:"
+        echo "$out"
+        fail=1
+        continue
+    fi
     if echo "$out" | grep -qE '\([1-9][0-9]* new'; then
         echo "FALLO: a $base le faltan cadenas del código." \
              "Ejecuta 'cmake --build build --target update_translations' y traduce las nuevas."

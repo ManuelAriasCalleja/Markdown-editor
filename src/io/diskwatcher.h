@@ -24,11 +24,11 @@ class DiskWatcher : public QObject
 public:
     explicit DiskWatcher(QObject *parent = nullptr);
 
-    /// \brief Empieza a vigilar `path` (deja de vigilar el anterior) y toma la instantánea
-    /// de sus bytes, de modo que un guardado/carga propios no se confundan luego con
-    /// un cambio externo. path vacío = no vigilar nada. Conéctalo a
-    /// DocumentIo::currentFileChanged (se emite también al guardar).
-    void watch(const QString &path);
+    /// \brief Empieza a vigilar `path` (deja de vigilar el anterior). `bytes` es lo que se
+    /// acaba de leer o escribir (DocumentIo::diskBytes), para que un guardado o una carga
+    /// propios no se confundan luego con un cambio externo. path vacío = no vigilar nada.
+    /// Llámalo en DocumentIo::currentFileChanged (se emite también al guardar).
+    void watch(const QString &path, const QByteArray &bytes);
     /// \brief Fija la instantánea de referencia a estos bytes: tras decidir conservar los
     /// cambios locales ante un conflicto, para no volver a avisar del mismo cambio.
     void setSnapshot(const QByteArray &bytes) { m_snapshot = bytes; }
@@ -43,7 +43,8 @@ public:
     void recheck() { checkChange(); }
 
     /// \brief ¿Hay ahora mismo en disco algo distinto de lo último que se cargó o guardó? Mira
-    /// el archivo, sin esperar al aviso: es la última comprobación antes de sobrescribirlo.
+    /// el archivo, sin esperar al aviso: es la última comprobación antes de sobrescribirlo. Si no
+    /// se puede leer, no hay cambio del que hablar.
     bool differsFromDisk() const;
 
 signals:
@@ -52,19 +53,20 @@ signals:
     void externalChange(const QByteArray &diskBytes);
     /// \brief El archivo vigilado se eliminó o movió.
     void vanished();
+    /// \brief El archivo que faltaba vuelve a estar. Si trae otro contenido, sigue externalChange.
+    void returned();
 
 private:
     void onWatchedFileChanged(const QString &path);
     void checkChange();
-    void updateSnapshot();
-    // Los bytes del archivo vigilado, o nulo si no está.
-    QByteArray readDisk() const;
 
     QString m_path;                         // archivo vigilado actualmente
     QFileSystemWatcher *m_watcher = nullptr;
     QTimer *m_debounce = nullptr;           // agrupa los eventos de un guardado atómico
-    // Un archivo borrado no se puede vigilar: mientras falta, se mira si ha vuelto.
+    // Un archivo borrado no se puede vigilar: mientras falta, o no se deja leer, se mira si
+    // ha vuelto.
     QTimer *m_missing = nullptr;
+    bool m_gone = false;                    // falta, y ya se ha avisado
     QByteArray m_snapshot;                  // últimos bytes en disco (cargados/guardados)
     bool m_suspended = false;               // hay un diálogo de conflicto abierto
     bool m_pendingCheck = false;            // llegó un cambio mientras estaba suspendido

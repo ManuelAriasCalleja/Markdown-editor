@@ -16,6 +16,8 @@ class TestOutlinePanel : public QObject
 {
     Q_OBJECT
 private slots:
+    void foldingDoesNotReachItsNamesakes();
+    void editingATitleKeepsWhatHangsFromItFolded();
     void foldStatePersistsAcrossRebuild();
     void newDocumentStartsExpanded();
     void filterHidesNonMatchingKeepsAncestors();
@@ -99,6 +101,36 @@ void TestOutlinePanel::clearingFilterRestoresAll()
     panel.m_filter->clear();
     // Todo vuelve a estar visible (5 encabezados).
     QCOMPARE(visibleTexts(panel).size(), 5);
+}
+
+void TestOutlinePanel::foldingDoesNotReachItsNamesakes()
+{
+    OutlinePanel panel;
+    QTextDocument doc;
+    doc.setMarkdown(QStringLiteral("# A\n\n## Ej\n\n### k1\n\n## Ej\n\n### k2\n\n"
+                                   "# B\n\n## Ej\n\n### k3\n"));
+    panel.rebuild(&doc);
+    panel.m_tree->topLevelItem(0)->child(0)->setExpanded(false);
+    panel.rebuild(&doc);
+    QVERIFY(!panel.m_tree->topLevelItem(0)->child(0)->isExpanded());
+    QVERIFY(panel.m_tree->topLevelItem(0)->child(1)->isExpanded());
+    QVERIFY(panel.m_tree->topLevelItem(1)->child(0)->isExpanded());
+}
+
+void TestOutlinePanel::editingATitleKeepsWhatHangsFromItFolded()
+{
+    OutlinePanel panel;
+    QTextDocument doc;
+    doc.setMarkdown(QStringLiteral("# Manual\n\n## Uno\n\n### k1\n\n## Dos\n\n### k2\n"));
+    panel.rebuild(&doc);
+    panel.m_tree->topLevelItem(0)->child(0)->setExpanded(false);
+    QTextCursor c(&doc);
+    c.movePosition(QTextCursor::EndOfBlock);
+    c.insertText(QStringLiteral("s"));
+    panel.rebuild(&doc);
+    QCOMPARE(panel.m_tree->topLevelItem(0)->text(0), QStringLiteral("Manuals"));
+    QVERIFY(!panel.m_tree->topLevelItem(0)->child(0)->isExpanded());
+    QVERIFY(panel.m_tree->topLevelItem(0)->child(1)->isExpanded());
 }
 
 QTEST_MAIN(TestOutlinePanel)

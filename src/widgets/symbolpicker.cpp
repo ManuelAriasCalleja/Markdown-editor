@@ -13,6 +13,7 @@
 #include <QVBoxLayout>
 
 #include "symbolcatalog.h"
+#include "texttransform.h"
 
 SymbolPicker::SymbolPicker(QWidget *parent)
     : QDialog(parent)
@@ -50,7 +51,7 @@ SymbolPicker::SymbolPicker(QWidget *parent)
         auto *scroll = new QScrollArea;
         scroll->setWidget(page);
         scroll->setWidgetResizable(true);
-        tabs->addTab(scroll, category.name);
+        tabs->addTab(scroll, mdtext::escapeMnemonic(category.name));
     }
 
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close, this);

@@ -14,11 +14,32 @@
 #include <QTimer>
 
 #include "appsettings.h"
+#include "documentio.h"
 #include "findreplacebar.h"
 #include "focuseditor.h"
+#include "literaltext.h"
+#include "moveline.h"
 #include "outlinepanel.h"
 #include "tableedit.h"
 #include "themecontroller.h"
+
+namespace {
+
+// A partir de aquí los volcados vacían el historial del documento: cada uno guarda el texto entero.
+constexpr qsizetype kMaxUndoableText = 20'000'000;
+
+// Cambia \p from por \p to en \p doc como una edición, tocando solo lo que difiere: se puede
+// deshacer, y el cursor se queda donde estaba.
+void replaceText(QTextDocument *doc, const QString &from, const QString &to)
+{
+    const mdmoveline::Change change = mdmoveline::difference(from, to);
+    QTextCursor cursor(doc);
+    cursor.setPosition(change.position);
+    cursor.setPosition(change.position + change.removed, QTextCursor::KeepAnchor);
+    cursor.insertText(change.added);
+}
+
+}  // namespace
 
 SplitViewController::SplitViewController(FocusEditor *editor,
                                          FindReplaceBar *findBar,
@@ -63,7 +84,7 @@ SplitViewController::SplitViewController(FocusEditor *editor,
     m_syncToSourceTimer->setSingleShot(true);
     m_syncToSourceTimer->setInterval(250);
     connect(m_syncToSourceTimer, &QTimer::timeout, this, [this] {
-        if (!m_sourceEditor->hasFocus())  // si el foco saltó al fuente, no lo pisamos
+        if (!m_sourceEditor->hasFocus() || !m_sourceDirty)  // lo que se esté tecleando manda
             syncSourceFromDocument();
     });
     m_syncToDocTimer = new QTimer(this);
@@ -85,10 +106,11 @@ void SplitViewController::setModeActions(QAction *sourceModeAction, QAction *spl
 QTextEdit *SplitViewController::activeEditor() const
 {
     // En fuente a pantalla completa manda el editor de fuente; en vista dividida,
-    // el que tenga el foco; en WYSIWYG, el editor.
+    // el que tenga el foco o lo haya tenido el último: una orden puede venir de un menú, de la
+    // barra de búsqueda o de la paleta; en WYSIWYG, el editor.
     if (m_sourceMode)
         return m_sourceEditor;
-    if (m_splitMode && m_sourceEditor->hasFocus())
+    if (m_splitMode && !m_editor->hasFocus() && (m_sourceActive || m_sourceEditor->hasFocus()))
         return m_sourceEditor;
     return m_editor;
 }
@@ -111,7 +133,7 @@ void SplitViewController::syncActionsToMode()
     if (m_sourceMode)
         setWysiwygActionsEnabled(false);             // fuente-completo: sin WYSIWYG
     else if (m_splitMode)
-        setWysiwygActionsEnabled(!m_sourceEditor->hasFocus());  // según el panel con foco
+        setWysiwygActionsEnabled(activeEditor() == m_editor);  // según el panel con foco
     else
         setWysiwygActionsEnabled(true);              // WYSIWYG puro: todas activas
 
@@ -178,6 +200,7 @@ void SplitViewController::syncLineNumbersAction()
         return;
     // En la vista renderizada no hay líneas del archivo que numerar.
     m_lineNumbersAction->setEnabled(m_sourceMode || m_splitMode);
+    applyLineNumbers();  // otra ventana ha podido cambiar el ajuste desde que se pusieron
     m_lineNumbersAction->setChecked(AppSettings::lineNumbers(m_prose));
 }
 
@@ -190,6 +213,7 @@ void SplitViewController::setLiteral(bool on)
     m_literal = on;
     m_sourceMode = on;
     m_sourceDirty = false;
+    m_frontMatterInSource = false;
     if (!on) {
         const bool wasSyncing = beginProgrammaticChange();
         m_sourceEditor->clear();  // era el documento anterior, no la fuente del nuevo
@@ -247,7 +271,7 @@ void SplitViewController::updateActionsForFocus()
 {
     if (!m_splitMode)
         return;  // en los otros modos lo gestiona toggleSourceMode
-    const bool wysiwygFocused = !m_sourceEditor->hasFocus();
+    const bool wysiwygFocused = activeEditor() == m_editor;
     // El formato/inserción solo tiene sentido sobre el WYSIWYG.
     setWysiwygActionsEnabled(wysiwygFocused);
     // La búsqueda actúa sobre el panel donde está el cursor.
@@ -283,20 +307,31 @@ void SplitViewController::onSourceTextChanged()
 
 void SplitViewController::onDocumentContentsChanged()
 {
-    // En vista dividida, mientras el foco está en el WYSIWYG, refresca el panel de
-    // fuente tras una pausa. m_syncing distingue los cambios del usuario de los
-    // provocados por la propia sincronización (anti-bucle).
-    if (m_splitMode && !m_syncing && !m_sourceEditor->hasFocus())
+    // En vista dividida, refresca el panel de fuente tras una pausa. m_syncing distingue
+    // los cambios del usuario de los provocados por la propia sincronización (anti-bucle).
+    // Con el foco en el fuente también puede cambiar el documento (un botón, un diálogo).
+    if (m_splitMode && !m_syncing)
         m_syncToSourceTimer->start();
 }
 
 void SplitViewController::onFocusChanged(QWidget *old, QWidget *now)
 {
     flushPendingSync(old);
+    if (now == m_editor || now == m_sourceEditor)
+        m_sourceActive = now == m_sourceEditor;
     // Solo reaccionamos al pasar el foco a uno de los dos editores (no a menús,
     // diálogos o la barra de búsqueda).
     if (m_splitMode && (now == m_editor || now == m_sourceEditor))
         updateActionsForFocus();
+}
+
+void SplitViewController::clearSourceDirty()
+{
+    if (!m_sourceDirty)
+        return;
+    m_sourceDirty = false;
+    // Los avisos que dio el documento al cambiar salieron con el fuente aún por volcar.
+    emit documentModified();
 }
 
 void SplitViewController::commitSourceToDocument()
@@ -305,21 +340,104 @@ void SplitViewController::commitSourceToDocument()
     // se serializa al guardar/exportar. El re-render lo hace m_renderBody, que deja
     // el modelo al día. Funciona tanto en modo fuente como en vista dividida (el
     // disparador es m_sourceDirty, no el modo).
-    if (m_sourceDirty) {
-        if (m_renderBody)
-            m_renderBody(m_sourceEditor->toPlainText());
-        m_sourceDirty = false;
+    if (!m_sourceDirty)
+        return;
+    QString body = sourceText();
+    QString frontMatter;
+    if (takeFrontMatter(&body, &frontMatter) || m_frontMatterInSource) {
+        m_documentIo->setFrontMatter(frontMatter);
+        m_frontMatterInSource = !frontMatter.isEmpty();
     }
+
+    // Se rehace el documento entero: el cursor y la vista vuelven a donde estaban.
+    const QString before = m_editor->document()->toRawText();
+    const int anchor = m_editor->textCursor().anchor();
+    const int position = m_editor->textCursor().position();
+    const QRect caret = m_editor->cursorRect();
+    const bool caretShown = m_editor->viewport()->rect().intersects(caret);
+    const int scroll = m_editor->verticalScrollBar()->value();
+
+    const bool wasSyncing = beginProgrammaticChange();
+    m_undoableText = m_splitMode ? m_undoableText + before.size() + body.size() : 0;
+    if (m_splitMode && m_replaceBody && m_undoableText < kMaxUndoableText) {
+        m_replaceBody(body);
+    } else {
+        m_undoableText = 0;
+        if (m_renderBody)
+            m_renderBody(body);
+    }
+    const QString after = m_editor->document()->toRawText();
+    const int last = m_editor->document()->characterCount() - 1;
+    QTextCursor cursor(m_editor->document());
+    cursor.setPosition(qBound(0, mdmoveline::movedPosition(before, after, anchor), last));
+    cursor.setPosition(qBound(0, mdmoveline::movedPosition(before, after, position), last),
+                       QTextCursor::KeepAnchor);
+    m_editor->setTextCursor(cursor);
+    m_editor->verticalScrollBar()->setValue(scroll);
+    if (caretShown)  // lo que se estaba viendo no se mueve, aunque cambie lo de encima
+        m_editor->verticalScrollBar()->setValue(scroll + m_editor->cursorRect().top() - caret.top());
+    endProgrammaticChange(wasSyncing);
+
+    m_syncedMarkdown = mdtable::documentMarkdown(m_editor->document());
+    clearSourceDirty();
+}
+
+QString SplitViewController::sourceText() const
+{
+    // textOf y no toPlainText, que cambia los espacios duros por normales.
+    return mdliteral::textOf(m_sourceEditor->document())
+        .replace(QChar(QChar::LineSeparator), QLatin1Char('\n'));
+}
+
+bool SplitViewController::takeFrontMatter(QString *text, QString *frontMatter) const
+{
+    // Si el documento ya traía uno, no se ve en el panel: lo que haya en él es texto.
+    if (!m_documentIo || (m_documentIo->hasFrontMatter() && !m_frontMatterInSource))
+        return false;
+    *frontMatter = DocumentIo::takeFrontMatter(*text);
+    return !frontMatter->isEmpty();
+}
+
+QString SplitViewController::sourceWithFrontMatter() const
+{
+    const QString text = sourceText();
+    return m_documentIo && !m_frontMatterInSource ? m_documentIo->withFrontMatter(text) : text;
+}
+
+QList<mdsource::Syntax> SplitViewController::sourceSyntax() const
+{
+    if (m_literal)
+        return {};
+    QString body = sourceText();
+    const qsizetype size = body.size();
+    QString frontMatter;
+    takeFrontMatter(&body, &frontMatter);
+    const qsizetype offset = size - body.size();
+    QList<mdsource::Syntax> found = mdsource::syntaxIn(body);
+    for (mdsource::Syntax &syntax : found) {
+        syntax.start += offset;
+        syntax.end += offset;
+    }
+    if (offset > 0)
+        found << mdsource::Syntax{0, offset, false};
+    return found;
+}
+
+void SplitViewController::fillSource()
+{
+    m_syncing = true;
+    m_syncedMarkdown = mdtable::documentMarkdown(m_editor->document());
+    m_sourceEditor->setPlainText(m_syncedMarkdown);
+    m_syncing = false;
+    m_frontMatterInSource = false;
+    clearSourceDirty();
 }
 
 void SplitViewController::refreshSourceFromDocument()
 {
-    if (!m_literal && (m_sourceMode || m_splitMode)) {
-        m_syncing = true;
-        m_sourceEditor->setPlainText(mdtable::documentMarkdown(m_editor->document()));
-        m_syncing = false;
-        m_sourceDirty = false;
-    }
+    m_undoableText = 0;
+    if (!m_literal && (m_sourceMode || m_splitMode))
+        fillSource();
 }
 
 void SplitViewController::toggleSourceMode(bool on)
@@ -333,9 +451,7 @@ void SplitViewController::toggleSourceMode(bool on)
             toggleSplitView(false);
         // Entrar: vuelca el Markdown actual al editor de fuente (con la alineación
         // de tablas preservada, igual que al guardar).
-        m_syncing = true;
-        m_sourceEditor->setPlainText(mdtable::documentMarkdown(m_editor->document()));
-        m_syncing = false;
+        fillSource();
         m_findBar->setEditor(m_sourceEditor);
     } else {
         // Salir: aplica los cambios del fuente y vuelve al WYSIWYG.
@@ -343,12 +459,16 @@ void SplitViewController::toggleSourceMode(bool on)
         m_findBar->setEditor(m_editor);
     }
     m_sourceMode = on;
-    m_sourceDirty = false;
+    clearSourceDirty();
+    const int scroll = m_editor->verticalScrollBar()->value();
     updateEditorVisibility();
+    m_editor->verticalScrollBar()->setValue(scroll);
 
     // Las acciones de formato/inserción no aplican al texto plano: se desactivan
     // (también sus atajos) en modo fuente.
     setWysiwygActionsEnabled(!on);
+    if (!on)
+        emit formatActionsShouldUpdate();  // refina lo que se acaba de habilitar, y las marcas
     emit tableActionsShouldUpdate();  // y las de tabla (en fuente, siempre inhabilitadas)
 
     // El índice se nutre de la estructura del documento WYSIWYG, no del texto
@@ -378,15 +498,13 @@ void SplitViewController::toggleSplitView(bool on)
         if (m_sourceMode)
             toggleSourceMode(false);
         // Rellena el panel de fuente con el Markdown actual del documento.
-        m_syncing = true;
-        m_sourceEditor->setPlainText(mdtable::documentMarkdown(m_editor->document()));
-        m_syncing = false;
-        m_sourceDirty = false;
+        fillSource();
     } else {
         // Salir: vuelca cualquier edición pendiente del fuente al documento.
         commitSourceToDocument();
     }
     m_splitMode = on;
+    m_sourceActive = false;
     updateEditorVisibility();
 
     if (on) {
@@ -419,27 +537,21 @@ void SplitViewController::syncSourceFromDocument()
     // justo antes de que el usuario lo edite.
     if (!m_splitMode)
         return;
+    // El documento avisa también de lo que no cambia su Markdown (el tema, el interlineado, la
+    // imagen de un diagrama): rehacer el panel borraría lo que aún no tiene sitio en el documento,
+    // como una definición de enlace sin usar.
+    const QString markdown = mdtable::documentMarkdown(m_editor->document());
+    if (markdown == m_syncedMarkdown)
+        return;
+    m_syncedMarkdown = markdown;
     m_syncing = true;
-    // Preserva cursor/selección y scroll: setPlainText los reinicia, y al cambiar
-    // de panel el usuario espera encontrar el cursor donde lo dejó. Se guarda por
-    // offset y se reajusta (clamp) al nuevo tamaño, porque el round-trip puede
-    // normalizar ligeramente el Markdown.
-    const QTextCursor before = m_sourceEditor->textCursor();
-    const int anchor = before.anchor();
-    const int pos = before.position();
     const int scroll = m_sourceEditor->verticalScrollBar()->value();
-
-    m_sourceEditor->setPlainText(mdtable::documentMarkdown(m_editor->document()));
-
-    const int last = m_sourceEditor->document()->characterCount() - 1;
-    QTextCursor restored = m_sourceEditor->textCursor();
-    restored.setPosition(qBound(0, anchor, last));
-    restored.setPosition(qBound(0, pos, last),
-                         pos == anchor ? QTextCursor::MoveAnchor : QTextCursor::KeepAnchor);
-    m_sourceEditor->setTextCursor(restored);
+    const QString text = mdliteral::textOf(m_sourceEditor->document());
+    replaceText(m_sourceEditor->document(), text,
+                m_frontMatterInSource ? m_documentIo->withFrontMatter(markdown) : markdown);
     m_sourceEditor->verticalScrollBar()->setValue(scroll);  // no saltar la vista
     m_syncing = false;
-    m_sourceDirty = false;  // el fuente acaba de igualarse al documento
+    clearSourceDirty();  // el fuente acaba de igualarse al documento
 }
 
 void SplitViewController::syncDocumentFromSource()
@@ -447,9 +559,7 @@ void SplitViewController::syncDocumentFromSource()
     // fuente -> WYSIWYG. Solo si seguimos en split y el WYSIWYG no tiene el foco.
     if (!m_splitMode || m_editor->hasFocus() || !m_sourceDirty)
         return;
-    const int scroll = m_editor->verticalScrollBar()->value();
-    commitSourceToDocument();  // gestiona m_syncing y re-renderiza
-    m_editor->verticalScrollBar()->setValue(scroll);  // no saltar la vista
+    commitSourceToDocument();
 }
 
 void SplitViewController::flushPendingSync(QWidget *losingFocus)
@@ -461,9 +571,7 @@ void SplitViewController::flushPendingSync(QWidget *losingFocus)
     // reemplaza en un panel sin dárselo.
     if (losingFocus != m_editor && m_syncToDocTimer->isActive()) {
         m_syncToDocTimer->stop();
-        const int scroll = m_editor->verticalScrollBar()->value();
         commitSourceToDocument();
-        m_editor->verticalScrollBar()->setValue(scroll);
     } else if (losingFocus != m_sourceEditor && m_syncToSourceTimer->isActive()) {
         m_syncToSourceTimer->stop();
         syncSourceFromDocument();

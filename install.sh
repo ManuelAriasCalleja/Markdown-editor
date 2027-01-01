@@ -96,7 +96,9 @@ if [ "$MINIMAL" -eq 1 ]; then
         -DSPELL_CHECK_REQUIRED="$SPELL_CHECK_REQUIRED" >/dev/null
 else
     echo "==> Configurando (build normal) en $BUILD_DIR/"
-    cmake -S . -B "$BUILD_DIR" -DSPELL_CHECK_REQUIRED="$SPELL_CHECK_REQUIRED" >/dev/null
+    # Release: sin tipo de build, CMake compila sin optimizar.
+    cmake -S . -B "$BUILD_DIR" -DCMAKE_BUILD_TYPE=Release \
+        -DSPELL_CHECK_REQUIRED="$SPELL_CHECK_REQUIRED" >/dev/null
 fi
 BIN="$BUILD_DIR/$TARGET"
 
@@ -127,7 +129,13 @@ fi
 #    del PATH) e iconos en el tema hicolor. Idempotente.
 echo "==> Instalando lanzador e iconos en $PREFIX/share..."
 desktop_tmp="$(mktemp)"
-sed "s|^Exec=.*|Exec=$DEST %F|" md-editor.desktop > "$desktop_tmp"
+# La ruta va entre comillas (puede llevar espacios) y con los escapes del formato
+# .desktop: dos barras ante " ` $, cuatro por cada barra y %% por cada %. Se pasa por
+# el entorno para que awk no interprete nada en ella.
+exec_path="$(printf '%s' "$DEST" \
+    | sed -e 's/\\/\\\\\\\\/g' -e 's/["`$]/\\\\&/g' -e 's/%/%%/g')"
+EXEC_PATH="$exec_path" awk '/^Exec=/ { print "Exec=\"" ENVIRON["EXEC_PATH"] "\" %F"; next } { print }' \
+    md-editor.desktop > "$desktop_tmp"
 $SUDO install -D -m 0644 "$desktop_tmp" "$APPS_DIR/md-editor.desktop"
 rm -f "$desktop_tmp"
 

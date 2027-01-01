@@ -8,7 +8,7 @@ dependencies), in 10 languages.
 It also edits **plain text files** (`.txt`), saved exactly as you write them, and
 **simple HTML pages** (`.html`), with highlighted source and a live preview.
 
-![Version](https://img.shields.io/badge/version-2.13.1-blue)
+![Version](https://img.shields.io/badge/version-2.14.0-blue)
 ![License](https://img.shields.io/badge/license-GPL--3.0-blue)
 ![Platforms](https://img.shields.io/badge/platforms-Linux%20%7C%20Windows%20%7C%20macOS-green)
 
@@ -20,9 +20,9 @@ It also edits **plain text files** (`.txt`), saved exactly as you write them, an
 
 | System | File | Notes |
 |--------|------|-------|
-| **Linux** (x86_64) | [`md-editor-2.13.1-x86_64.AppImage`](https://github.com/ManuelAriasCalleja/Markdown-editor/releases/latest) | Single-file executable. `chmod +x` and double-click. |
-| **Windows** (x64) | [`md-editor-2.13.1-windows-x64.zip`](https://github.com/ManuelAriasCalleja/Markdown-editor/releases/latest) | Portable: unzip and run `md-editor.exe`. |
-| **macOS** (Apple Silicon + Intel) | [`md-editor-2.13.1-macos-universal.dmg`](https://github.com/ManuelAriasCalleja/Markdown-editor/releases/latest) | First launch: Ctrl-click → *Open* (binary not signed). |
+| **Linux** (x86_64) | [`md-editor-2.14.0-x86_64.AppImage`](https://github.com/ManuelAriasCalleja/Markdown-editor/releases/latest) | Single-file executable. `chmod +x` and double-click. |
+| **Windows** (x64) | [`md-editor-2.14.0-windows-x64.zip`](https://github.com/ManuelAriasCalleja/Markdown-editor/releases/latest) | Portable: unzip and run `md-editor.exe`. |
+| **macOS** (Apple Silicon + Intel) | [`md-editor-2.14.0-macos-universal.dmg`](https://github.com/ManuelAriasCalleja/Markdown-editor/releases/latest) | First launch: Ctrl-click → *Open* (binary not signed). |
 
 > All downloads, including previous versions, on the
 > [releases page](https://github.com/ManuelAriasCalleja/Markdown-editor/releases).
@@ -123,7 +123,8 @@ Privacy & Security* and click **Open anyway**.
   nested lists, task lists, footnotes, code blocks with syntax highlighting,
   `==highlight==` and `^super^` / `~sub~` script.
 - **Type Markdown and it formats itself**: `# `, `> `, `- `, `1. ` at the start of
-  a line become the heading, quote or list in place, marker included.
+  a line become the heading, quote or list in place, marker included (and `[ ] `
+  in a list, a task checkbox).
 - **TeX formulas** `$…$` and `$$…$$` with real super- and subscripts and a
   live preview — no external dependencies. Double-click to edit.
 - **Diagrams**: `mermaid` and `plantuml` code blocks are previewed as an image
@@ -131,8 +132,8 @@ Privacy & Security* and click **Open anyway**.
   gracefully with an install hint if it is missing).
 - **Admonitions / callouts** (`> [!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`,
   `[!CAUTION]`) shown as coloured boxes, round-trip compatible with GitHub.
-- **Tables without the syntax**: a floating bar appears over the table to add or
-  remove rows and columns and set the column alignment; `Tab` walks the cells and
+- **Tables without the syntax**: a row of buttons appears above the editor to
+  add or remove rows and columns and set the column alignment; `Tab` walks the cells and
   adds a row at the end; rows can be sorted by a column.
 - **Code blocks**: hovering shows the language (click to change it) and a button
   that copies the block.
@@ -215,10 +216,12 @@ sudo apt-get install cmake g++ qt6-base-dev qt6-base-private-dev libhunspell-dev
 ### Linux / macOS
 
 ```bash
-cmake -S . -B build
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build
 ./build/md-editor [file.md]
 ```
+
+On macOS the program is a bundle: `open build/md-editor.app`.
 
 Shortcut: `./build.sh -x example.md` configures, builds and runs.
 

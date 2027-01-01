@@ -29,6 +29,9 @@ namespace mdfootnote {
 constexpr int IsFootnoteRefProperty = QTextFormat::UserProperty + 10;
 /// Propiedad de carácter con el identificador de la referencia renderizada.
 constexpr int FootnoteIdProperty    = QTextFormat::UserProperty + 11;
+/// Propiedad de carácter: el archivo traía marcas de énfasis en el identificador (`[^_a_]`). Al
+/// guardar se escriben donde estaban, o no sería el de la definición.
+constexpr int MarkedIdProperty      = QTextFormat::UserProperty + 12;
 
 /// Una referencia o definición localizada en un texto Markdown.
 struct Footnote {
@@ -44,6 +47,11 @@ QList<Footnote> references(const QString &text);
 /// Definiciones `[^id]:` al principio de línea (admite hasta 3 espacios de
 /// sangría). Posiciones relativas a `text`.
 QList<Footnote> definitions(const QString &text);
+
+/// \brief Carga, lo primero: aparta del párrafo de una nota lo que no va con su sangría. Una viñeta
+/// empieza una lista aunque esté sola, tres guiones son una raya y otros, texto: nada de eso es el
+/// subrayado de un título.
+QString separateEdges(const QString &markdown);
 
 /// Protege las definiciones antes de setMarkdown(). Una línea `[^id]: destino`
 /// con un destino de una sola palabra (p. ej. `[^1]: Ibíd.`) la tomaría md4c por

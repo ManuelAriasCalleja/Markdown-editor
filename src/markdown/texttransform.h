@@ -17,9 +17,16 @@ QString toUpper(const QString &s);
 /// \brief Devuelve `s` en minúsculas.
 QString toLower(const QString &s);
 
+/// Sin tildes ni mayúsculas, para comparar con lo que alguien teclea: «Código» y «codigo».
+QString folded(const QString &s);
+
 /// Pone en mayúscula la primera letra de cada palabra y el resto en minúscula
 /// (title case). La frontera de palabra es cualquier carácter no alfabético.
 QString capitalize(const QString &s);
+
+/// El texto de un menú o de una pestaña para que `s` se vea tal cual: un «&» suelto no sale, y
+/// subraya la letra siguiente.
+QString escapeMnemonic(const QString &s);
 
 /// Ordena las líneas (separadas por '\n') de forma sensible al locale. `ascending`
 /// false invierte el orden. El orden es estable (las líneas iguales conservan su

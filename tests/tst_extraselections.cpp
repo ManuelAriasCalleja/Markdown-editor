@@ -1,5 +1,6 @@
 #include <QtTest>
 
+#include <QElapsedTimer>
 #include <QApplication>
 #include <QCoreApplication>
 #include <QImage>
@@ -7,7 +8,10 @@
 #include <QScrollBar>
 #include <QSettings>
 #include <QTextCursor>
+#include <QTextBlock>
 #include <QTextEdit>
+#include <QTextTable>
+#include <QToolButton>
 
 #include "editorstack.h"
 #include "find.h"
@@ -15,6 +19,7 @@
 #include "focuseditor.h"
 #include "mainwindow.h"
 #include "splitviewcontroller.h"
+#include "tabletoolbar.h"
 #include "themecontroller.h"
 #include "themespec.h"
 
@@ -27,6 +32,7 @@ class TestExtraSelections : public QObject
 {
     Q_OBJECT
 private slots:
+    void manyMatchesDoNotSlowEditsDown();
     void initTestCase();
     void cleanup();
 
@@ -57,12 +63,28 @@ private slots:
     void splitViewHighlightsThePanelSearched();
     void sourceModeHighlightsTheSource();
 
+    // Modo foco: centrado y atenuado.
+    void clickInFocusModeSelectsNothing();
+    void focusModeCentersTheLastLine();
+    void focusModeStaysCentered();
+    void focusModeKeepsTheCellClear();
+
+    // Las tablas y su barra, con el tema.
+    void tablesHaveAGridOfTheTheme();
+    void tableIconsFollowTheTheme();
+
 private:
     // Píxeles de `ed` de ese color exacto (los del texto, suavizado, no lo son).
     static int pixels(QTextEdit *ed, const QColor &color);
     // Abre la barra y teclea el término, como el usuario.
     static void search(MainWindow &w, const QString &term);
     static const mdtheme::SearchColors &searchColors(const MainWindow &w);
+    // Un documento de `count` párrafos, con el modo foco puesto.
+    static FocusEditor *longDocument(MainWindow &w, int count);
+    static int distanceToCenter(const QTextEdit *ed)
+    {
+        return qAbs(ed->cursorRect().center().y() - ed->viewport()->height() / 2);
+    }
 
     // ¿Hay alguna ExtraSelection con FullWidthSelection (la de la línea actual)?
     static bool hasFullWidth(const QList<QTextEdit::ExtraSelection> &sels);
@@ -440,6 +462,220 @@ void TestExtraSelections::sourceModeHighlightsTheSource()
     QCOMPARE(source->extraSelections().size(), 2);
     QCOMPARE(source->extraSelections().constFirst().cursor.selectedText(),
              QStringLiteral("uno"));
+}
+
+void TestExtraSelections::manyMatchesDoNotSlowEditsDown()
+{
+    // El documento recoloca en cada edición todos los cursores que ha llegado a tener: con uno
+    // por coincidencia, las mismas sustituciones tardaban decenas de veces más.
+    const auto edits = [](bool searched) {
+        MainWindow w;
+        QTextEdit *ed = w.m_stack->editor();
+        ed->setPlainText(QStringLiteral("a b\n").repeated(10000));
+        if (searched) {
+            w.m_stack->setSearchMatches(mdfind::findAll(ed->document()->toRawText(),
+                                                        QStringLiteral("a"), false, false, false));
+            w.m_stack->setSearchMatches({});
+        }
+        QElapsedTimer timer;
+        timer.start();
+        QTextCursor group(ed->document());
+        group.beginEditBlock();
+        for (int i = 9999; i >= 0; --i) {
+            QTextCursor c(ed->document());
+            c.setPosition(i * 4);
+            c.setPosition(i * 4 + 1, QTextCursor::KeepAnchor);
+            c.insertText(QStringLiteral("e"));
+        }
+        const qint64 spent = timer.nsecsElapsed();
+        group.endEditBlock();
+        return spent;
+    };
+    const qint64 plain = edits(false);
+    const qint64 searched = edits(true);
+    QVERIFY2(searched < 5 * plain,
+             qPrintable(QStringLiteral("%1 %2").arg(plain).arg(searched)));
+}
+
+FocusEditor *TestExtraSelections::longDocument(MainWindow &w, int count)
+{
+    w.resize(800, 600);
+    w.show();
+    FocusEditor *ed = w.m_stack->editor();
+    QString md;
+    for (int i = 0; i < count; ++i)
+        md += QStringLiteral("linea %1\n\n").arg(i);
+    ed->setMarkdown(md);
+    w.m_stack->setTypewriterMode(true);
+    QCoreApplication::processEvents();
+    return ed;
+}
+
+void TestExtraSelections::clickInFocusModeSelectsNothing()
+{
+    MainWindow w;
+    FocusEditor *ed = longDocument(w, 80);
+    placeCursorInBlock(ed, 30);
+    const QPoint at(20, ed->viewport()->height() - 40);
+    const int block = ed->cursorForPosition(at).blockNumber();
+    QVERIFY(block > 30);
+    // Un clic de verdad, con el ratón moviéndose un píxel antes de soltar.
+    QTest::mousePress(ed->viewport(), Qt::LeftButton, {}, at);
+    QMouseEvent move(QEvent::MouseMove, at + QPoint(0, 1), ed->viewport()->mapToGlobal(at + QPoint(0, 1)),
+                     Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
+    QCoreApplication::sendEvent(ed->viewport(), &move);
+    QTest::mouseRelease(ed->viewport(), Qt::LeftButton, {}, at + QPoint(0, 1));
+    QVERIFY(!ed->textCursor().hasSelection());
+    QCOMPARE(ed->textCursor().blockNumber(), block);
+    // Se centra, pero cuando ya no puede ser un doble clic.
+    QVERIFY(distanceToCenter(ed) > 50);
+    QTRY_VERIFY(distanceToCenter(ed) < 20);
+
+    const int other = ed->cursorForPosition(at).blockNumber();
+    QTest::mouseClick(ed->viewport(), Qt::LeftButton, {}, at);
+    QTest::mouseDClick(ed->viewport(), Qt::LeftButton, {}, at);
+    QCOMPARE(ed->textCursor().blockNumber(), other);
+    QCOMPARE(ed->textCursor().selectedText(), QStringLiteral("linea"));
+}
+
+void TestExtraSelections::focusModeCentersTheLastLine()
+{
+    MainWindow w;
+    FocusEditor *ed = longDocument(w, 80);
+    ed->moveCursor(QTextCursor::End);
+    for (int i = 0; i < 3; ++i) {
+        QTest::keyClick(ed, Qt::Key_Return);
+        QTest::keyClicks(ed, QStringLiteral("x"));
+        QVERIFY2(distanceToCenter(ed) < 20, qPrintable(QString::number(distanceToCenter(ed))));
+    }
+    // También en uno que cabe entero pero pasa de la mitad.
+    FocusEditor *code = w.m_stack->split()->sourceEditor();
+    w.m_stack->split()->toggleSourceMode(true);
+    code->clear();
+    while (code->document()->size().height() < code->viewport()->height() * 0.8)
+        QTest::keyClick(code, Qt::Key_Return);
+    QVERIFY(distanceToCenter(code) < 20);
+    w.m_stack->split()->toggleSourceMode(false);
+
+    // Al quitarlo, el recorrido vuelve a acabar con el texto.
+    ed->moveCursor(QTextCursor::End);
+    w.m_stack->setTypewriterMode(false);
+    QCOMPARE(ed->verticalScrollBar()->maximum(),
+             qMax(0, qRound(ed->document()->size().height()) - ed->viewport()->height()));
+}
+
+void TestExtraSelections::focusModeStaysCentered()
+{
+    MainWindow w;
+    FocusEditor *ed = longDocument(w, 200);
+    placeCursorInBlock(ed, 100);
+    QVERIFY(distanceToCenter(ed) < 20);
+    w.resize(800, 900);
+    QCoreApplication::processEvents();
+    QVERIFY(distanceToCenter(ed) < 20);
+    for (int i = 0; i < 8; ++i)
+        w.zoomInText();
+    QCoreApplication::processEvents();
+    QVERIFY(distanceToCenter(ed) < 30);
+}
+
+void TestExtraSelections::focusModeKeepsTheCellClear()
+{
+    MainWindow w;
+    w.resize(800, 600);
+    w.show();
+    w.m_theme->applyTheme(mdtheme::ThemeId::HighContrast);
+    QCoreApplication::processEvents();
+    FocusEditor *ed = w.m_stack->editor();
+    ed->setMarkdown(QStringLiteral("HHH\n\n|a|b|c|\n|---|---|---|\n|d|HHHH|f|\n|g|h|i|\n\nHHH\n"));
+    QFont font = ed->font();
+    font.setStyleStrategy(QFont::NoAntialias);  // para que haya píxeles de blanco puro
+    ed->setFont(font);
+    QTextCursor cell = ed->document()->find(QStringLiteral("HHHH"));
+    cell.setPosition(cell.selectionStart());
+    ed->setTextCursor(cell);
+    w.m_stack->setTypewriterMode(true);
+    ed->setCursorWidth(0);
+
+    const QTextTable *table = cell.currentTable();
+    QRect rect = ed->cursorRect(table->cellAt(1, 1).firstCursorPosition());
+    rect.setRight(ed->cursorRect(table->cellAt(1, 1).lastCursorPosition()).right());
+    const QImage image = ed->viewport()->grab().toImage();
+    // Nítida la celda del cursor, y nada más: el borde de este tema también es blanco, así que se
+    // mira cada texto por dentro.
+    const auto white = [&](const QRect &area) {
+        int count = 0;
+        for (int y = area.top(); y <= area.bottom(); ++y)
+            for (int x = area.left(); x <= area.right(); ++x)
+                count += image.pixelColor(x, y) == QColor(Qt::white);
+        return count;
+    };
+    QVERIFY(white(rect) > 0);
+    for (int row = 0; row < 3; ++row)
+        for (int column = 0; column < 3; ++column) {
+            if (row == 1 && column == 1)
+                continue;
+            QRect other = ed->cursorRect(table->cellAt(row, column).firstCursorPosition());
+            other.setRight(ed->cursorRect(table->cellAt(row, column).lastCursorPosition()).right());
+            QCOMPARE(white(other), 0);
+        }
+    for (const QTextBlock &block : {ed->document()->begin(), ed->document()->lastBlock()}) {
+        QRect outside = ed->cursorRect(QTextCursor(block));
+        outside.setWidth(60);
+        QCOMPARE(white(outside), 0);
+    }
+}
+
+void TestExtraSelections::tablesHaveAGridOfTheTheme()
+{
+    MainWindow w;
+    w.show();
+    w.m_theme->applyTheme(mdtheme::ThemeId::Light);
+    FocusEditor *ed = w.m_stack->editor();
+    ed->setMarkdown(QStringLiteral("|a|b|\n|---|---|\n|1|2|\n"));
+    for (const mdtheme::ThemeId id : {mdtheme::ThemeId::Light, mdtheme::ThemeId::HighContrast,
+                                      mdtheme::ThemeId::SolarizedDark}) {
+        w.m_theme->applyTheme(id);
+        QCoreApplication::processEvents();
+        const QColor border = QApplication::palette().color(QPalette::Mid);
+        const QImage image = ed->viewport()->grab().toImage();
+        const QTextTable *table = qobject_cast<QTextTable *>(
+            ed->document()->rootFrame()->childFrames().constFirst());
+        QVERIFY(table);
+        // Un trazo de un píxel a cada lado de cada celda, y no dos.
+        const QRect first = ed->cursorRect(table->cellAt(0, 0).firstCursorPosition());
+        QList<int> columns;
+        for (int x = 0; x < image.width(); ++x)
+            if (image.pixelColor(x, first.top()) == border)
+                columns << x;
+        QCOMPARE(columns.size(), 3);
+        QVERIFY(columns.at(1) - columns.at(0) > 5);
+        QVERIFY(columns.at(2) - columns.at(1) > 5);
+    }
+}
+
+void TestExtraSelections::tableIconsFollowTheTheme()
+{
+    MainWindow w;
+    w.show();
+    w.m_theme->applyTheme(mdtheme::ThemeId::Light);
+    FocusEditor *ed = w.m_stack->editor();
+    ed->setMarkdown(QStringLiteral("|a|b|\n|---|---|\n|1|2|\n"));
+    ed->setTextCursor(ed->document()->find(QStringLiteral("1")));
+    const auto *button = w.m_stack->findChild<TableToolbar *>()->findChild<QToolButton *>();
+    QVERIFY(button->isVisible());
+    const auto darkest = [button] {
+        const QImage image = button->icon().pixmap(32).toImage();
+        int lightness = 255;
+        for (int y = 0; y < image.height(); ++y)
+            for (int x = 0; x < image.width(); ++x)
+                if (image.pixelColor(x, y).alpha() > 150)
+                    lightness = qMin(lightness, image.pixelColor(x, y).lightness());
+        return lightness;
+    };
+    QVERIFY(darkest() < 100);
+    w.m_theme->applyTheme(mdtheme::ThemeId::Dark);
+    QVERIFY(darkest() > 150);
 }
 
 QTEST_MAIN(TestExtraSelections)

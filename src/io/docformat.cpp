@@ -20,7 +20,7 @@ const QList<Format> &all()
          Syntax::Html, Check::None, Preview::Page, Charset::Html, /*webPage=*/true},
         {Id::Xhtml, {QStringLiteral("xhtml")},
          QT_TRANSLATE_NOOP("MainWindow", "Páginas XHTML (%1)"), /*literal=*/true, /*prose=*/false,
-         Syntax::Html, Check::Xml, Preview::Page, Charset::Html, /*webPage=*/true},
+         Syntax::Xhtml, Check::Xml, Preview::Page, Charset::Html, /*webPage=*/true},
         {Id::Svg, {QStringLiteral("svg")},
          QT_TRANSLATE_NOOP("MainWindow", "Dibujos SVG (%1)"), /*literal=*/true, /*prose=*/false,
          Syntax::Xml, Check::Xml, Preview::Image, Charset::Xml},
@@ -43,7 +43,8 @@ const QList<Format> &all()
          QT_TRANSLATE_NOOP("MainWindow", "Configuración (%1)"), /*literal=*/true, /*prose=*/false,
          Syntax::Ini},
         {Id::OtherText, {},
-         QT_TRANSLATE_NOOP("MainWindow", "Texto plano (%1)"), /*literal=*/true, /*prose=*/false},
+         QT_TRANSLATE_NOOP("MainWindow", "Texto plano (%1)"), /*literal=*/true, /*prose=*/false,
+         Syntax::None, Check::None, Preview::None, Charset::Source},
     };
     return formats;
 }

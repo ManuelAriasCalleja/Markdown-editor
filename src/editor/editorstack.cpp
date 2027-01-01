@@ -22,6 +22,7 @@
 #include <QTextFragment>
 #include <QTextTable>
 #include <QTextFrame>
+#include <QTextList>
 #include <QTextTable>
 #include <QTimer>
 #include <QUrl>
@@ -42,6 +43,7 @@
 #include "datacheck.h"
 #include "datalayout.h"
 #include "dataoutline.h"
+#include "quotes.h"
 #include "sourcehighlighter.h"
 #include "htmlpreview.h"
 #include "insertcontroller.h"
@@ -60,8 +62,10 @@
 #include "typewriter.h"
 #include "webbrowser.h"
 #include "outlinepanel.h"
+#include "rawhtml.h"
 #include "recoverymanager.h"
 #include "spellcontroller.h"
+#include "docclipboard.h"
 #include "richpaste.h"
 #include "splitviewcontroller.h"
 #include "imageobject.h"
@@ -89,6 +93,9 @@ EditorStack::EditorStack(FindReplaceBar *findBar, OutlinePanel *outline,
         tr("Empieza a escribir. Da formato con la barra o tecleando Markdown."));
     // Resaltado de sintaxis de los bloques de código.
     m_highlighter = new CodeBlockHighlighter(m_editor->document());
+    // Lo que entre en el documento, por donde sea, con el interlineado y el borde de tabla del
+    // resto. Qt avisa antes de colocar el texto, así que no hay que colocarlo dos veces.
+    connect(m_editor->document(), &QTextDocument::contentsChange, this, [this] { styleDocument(); });
 
     // Handler de imágenes: las dimensiona al zoom (nativo · factor) sustituyendo al de
     // Qt. El documento del editor es estable (setMarkdown no lo reemplaza), así que
@@ -109,6 +116,7 @@ EditorStack::EditorStack(FindReplaceBar *findBar, OutlinePanel *outline,
                 mdcodeblock::groupText(m_editor->document(), g));
     });
     connect(m_codeOverlay, &CodeBlockOverlay::languageRequested, this, [this] {
+        m_editor->setFocus();  // ver la barra de tabla
         // Sitúa el cursor en el grupo bajo el ratón y reusa el diálogo de lenguaje.
         const QTextBlock b = m_editor->document()->findBlockByNumber(m_codeOverlayFirstBlock);
         if (b.isValid())
@@ -129,6 +137,9 @@ EditorStack::EditorStack(FindReplaceBar *findBar, OutlinePanel *outline,
     m_tableBar = new TableToolbar(this);
     m_tableBar->hide();
     connect(m_tableBar, &TableToolbar::operationRequested, this, [this](TableToolbar::Op op) {
+        // Con el foco en el panel de código, lo siguiente que se teclee allí borraría el cambio.
+        // Al quitárselo, además, se vuelca antes lo que tenga pendiente.
+        m_editor->setFocus();
         switch (op) {
         case TableToolbar::RowInsert:   m_table->insertRow(true); break;
         case TableToolbar::RowDelete:   m_table->deleteRow(); break;
@@ -161,6 +172,9 @@ EditorStack::EditorStack(FindReplaceBar *findBar, OutlinePanel *outline,
     connect(m_theme, &ThemeController::themeChanged, this, [this] {
         rebuildExtraSelections(m_editor);
         rebuildExtraSelections(m_split->sourceEditor());
+        updateTableToolbar();
+        if (styleDocument())
+            m_editor->viewport()->update();
     });
 
     // Corrector ortográfico: posee el motor (lo enchufa al highlighter) y el menú
@@ -168,20 +182,22 @@ EditorStack::EditorStack(FindReplaceBar *findBar, OutlinePanel *outline,
     m_spell = new SpellController(m_editor, m_highlighter, m_documentIo, this);
     connect(m_spell, &SpellController::statusMessage, this, &EditorStack::statusMessage);
 
+    m_editor->setBeforeInsertHandler([this] { m_diagrams->prepareInsertion(); });
     // Al pegar/soltar una imagen, guardarla a disco e insertar `![](ruta)` en vez
     // de incrustarla (el lambda consulta m_insert en tiempo de pegado).
     m_editor->setMimeInsertHandler([this](const QMimeData *src) {
-        if (m_insert->handlePastedImage(src) || m_insert->handlePastedUrl(src))
-            return true;
-        if (!mdrichpaste::prefersPlainText(src))
-            return false;
-        m_editor->insertPlainText(src->text());
-        return true;
+        return (!mdrichpaste::prefersHtml(src) && m_insert->handlePastedImage(src))
+               || m_insert->handlePastedUrl(src);
     });
 
     // Vista de código fuente / dividida (posee el editor de fuente y el QSplitter
     // central). Usa la barra de búsqueda y el esquema compartidos de la ventana.
     m_split = new SplitViewController(m_editor, m_findBar, m_outline, this);
+    // Una imagen, también en el código; en un documento de texto no hay dónde ponerla.
+    m_split->sourceEditor()->setMimeInsertHandler([this](const QMimeData *src) {
+        return !m_documentIo->format().literal && !src->hasText()
+               && m_insert->handlePastedImage(src, m_split->sourceEditor());
+    });
     connect(m_split->sourceEditor(), &QTextEdit::cursorPositionChanged,
             this, &EditorStack::wordCountShouldUpdate);
     connect(m_split->sourceEditor(), &QTextEdit::cursorPositionChanged,
@@ -194,11 +210,11 @@ EditorStack::EditorStack(FindReplaceBar *findBar, OutlinePanel *outline,
     connect(m_split, &SplitViewController::wordCountShouldUpdate,
             this, &EditorStack::wordCountShouldUpdate);
     connect(m_split, &SplitViewController::formatActionsShouldUpdate,
-            this, [this] { m_format->updateActions(); });
+            this, &EditorStack::refreshFormatActions);
     connect(m_split, &SplitViewController::documentModified, this, [this] {
         // En un literal se compara de verdad (deshacer hasta el principio lo deja
-        // limpio); el fuente de un Markdown aún no se ha volcado y cuenta como cambio.
-        emit windowModifiedChanged(!m_documentIo->isLiteral() || m_documentIo->isModified());
+        // limpio); el fuente de un Markdown cuenta como cambio hasta que se vuelca.
+        emit windowModifiedChanged(hasChanges());
     });
     // Los formatos literales (texto plano) viven en el editor de fuente.
     m_documentIo->setLiteralEditor(m_split->sourceEditor());
@@ -226,6 +242,8 @@ EditorStack::EditorStack(FindReplaceBar *findBar, OutlinePanel *outline,
     m_literalHighlighter = new LiteralHighlighter(this);
     m_spell->setLiteralEditor(m_split->sourceEditor(), m_literalHighlighter);
     m_split->setRenderBody([this](const QString &body) { setBodyMarkdown(body); });
+    m_split->setReplaceBody([this](const QString &body) { replaceBody(body); });
+    m_split->setDocumentIo(m_documentIo);
 
     // La vista (QSplitter con WYSIWYG + fuente) es el contenido de este widget, con la
     // fila de herramientas de tabla encima (oculta salvo dentro de una tabla).
@@ -264,7 +282,10 @@ EditorStack::EditorStack(FindReplaceBar *findBar, OutlinePanel *outline,
         if (!m_preview->isHidden())
             m_previewTimer->start();
     });
+    connect(m_documentIo, &DocumentIo::folderChanged, this, &EditorStack::refreshPreview,
+            Qt::QueuedConnection);  // cuando ya conozca la ruta nueva
     connect(m_documentIo, &DocumentIo::documentLoaded, this, [this] {
+        ++m_contentRevision;
         m_preview->clear();  // que no quede el dibujo del documento anterior
         refreshPreview();
     });
@@ -280,7 +301,7 @@ EditorStack::EditorStack(FindReplaceBar *findBar, OutlinePanel *outline,
     // Edición de tablas (contextual).
     m_table = new TableController(m_editor, m_split, m_documentIo, this);
     connect(m_split, &SplitViewController::tableActionsShouldUpdate,
-            m_table, &TableController::updateActions);
+            this, &EditorStack::refreshTableActions);
     // Al pasar a modo fuente el cursor del WYSIWYG no se mueve, así que su
     // cursorPositionChanged no llega: sin esto, la fila se quedaría visible sobre un
     // editor de código donde no pinta nada.
@@ -289,17 +310,19 @@ EditorStack::EditorStack(FindReplaceBar *findBar, OutlinePanel *outline,
     connect(m_table, &TableController::modifiedChanged,
             this, &EditorStack::windowModifiedChanged);
     connect(m_format, &FormatController::actionsUpdated,
-            m_table, &TableController::updateActions);
+            this, &EditorStack::refreshTableActions);
 
     // Fórmulas TeX (insertar/editar/proteger).
     m_formula = new FormulaController(m_editor, this);
     connect(m_formula, &FormulaController::statusMessage, this, &EditorStack::statusMessage);
+    connect(m_formula, &FormulaController::aboutToInsert,
+            m_diagrams, &DiagramController::prepareInsertion);
 
     // Inserción (enlaces, imágenes, tablas, regla).
     m_insert = new InsertController(m_editor, m_documentIo, this);
     connect(m_insert, &InsertController::formatActionsShouldRefresh,
             m_format, &FormatController::updateActions);
-    connect(m_insert, &InsertController::tableInserted, this, [this] { styleTables(); });
+    connect(m_insert, &InsertController::aboutToInsert, this, &EditorStack::prepareInsertion);
 
     // Exportación e impresión.
     m_export = new ExportController(m_editor, m_documentIo, m_split, this);
@@ -330,8 +353,13 @@ EditorStack::EditorStack(FindReplaceBar *findBar, OutlinePanel *outline,
     connect(m_editor, &QTextEdit::cursorPositionChanged,
             this, [this] { centerCursorLine(m_editor); rebuildExtraSelections(m_editor); });
     // Marca «modificado» comparando con la línea base (DocumentIo).
-    connect(m_editor->document(), &QTextDocument::contentsChanged, this,
-            [this] { emit windowModifiedChanged(m_documentIo->isModified()); });
+    m_modifiedTimer = new QTimer(this);
+    m_modifiedTimer->setSingleShot(true);
+    connect(m_modifiedTimer, &QTimer::timeout, this, &EditorStack::checkModified);
+    connect(m_editor->document(), &QTextDocument::contentsChanged,
+            this, &EditorStack::scheduleModifiedCheck);
+    connect(this, &EditorStack::windowModifiedChanged, this,
+            [this](bool modified) { m_shownModified = modified; });
     // Contador al día con el contenido y la selección.
     connect(m_editor, &QTextEdit::textChanged, this, &EditorStack::wordCountShouldUpdate);
     connect(m_editor, &QTextEdit::selectionChanged, this, &EditorStack::wordCountShouldUpdate);
@@ -344,31 +372,59 @@ EditorStack::EditorStack(FindReplaceBar *findBar, OutlinePanel *outline,
         const auto refresh = [this, ed] { refreshVisibleMatches(ed); };
         connect(ed->verticalScrollBar(), &QScrollBar::valueChanged, this, refresh);
         connect(ed->verticalScrollBar(), &QScrollBar::rangeChanged, this, refresh);
-        ed->setResizeHandler(refresh);
+        ed->setResizeHandler([this, ed, refresh] {
+            refresh();
+            if (ed == activeEditor())
+                centerCursorLine(ed);
+        });
+        ed->viewport()->installEventFilter(this);
     }
+
+    m_centerTimer = new QTimer(this);
+    m_centerTimer->setSingleShot(true);
+    connect(m_centerTimer, &QTimer::timeout, this, [this] {
+        if (!activeEditor()->textCursor().hasSelection())
+            centerCursorLine(activeEditor());
+    });
 
     // El archivo actual sube a la ventana (título + recientes + vigilancia).
     connect(m_documentIo, &DocumentIo::currentFileChanged,
             this, &EditorStack::currentFileChanged);
+    // Un documento nuevo no pasa por documentLoaded, y vaciarlo quita el interlineado.
+    connect(m_documentIo, &DocumentIo::currentFileChanged, this, [this](const QString &path) {
+        m_shownModified = false;  // recién abierto, guardado o nuevo
+        if (!path.isEmpty())
+            return;
+        styleDocument();
+        m_editor->document()->clearUndoRedoStacks();
+    });
 
     // Vigilancia de cambios externos del archivo abierto.
     m_diskWatcher = new DiskWatcher(this);
-    connect(m_documentIo, &DocumentIo::currentFileChanged,
-            m_diskWatcher, &DiskWatcher::watch);
+    connect(m_documentIo, &DocumentIo::currentFileChanged, m_diskWatcher,
+            [this](const QString &path) { m_diskWatcher->watch(path, m_documentIo->diskBytes()); });
     connect(m_diskWatcher, &DiskWatcher::externalChange,
             this, &EditorStack::diskExternalChange);
-    connect(m_diskWatcher, &DiskWatcher::vanished, this, &EditorStack::diskVanished);
+    const auto setMissing = [this](bool missing) {
+        m_documentIo->setMissingOnDisk(missing);
+        m_file->markDirty();  // pone o quita la copia de recuperación
+        emit windowModifiedChanged(hasChanges());
+    };
+    connect(m_diskWatcher, &DiskWatcher::vanished, this, [this, setMissing] {
+        setMissing(true);
+        emit diskVanished();
+    });
+    connect(m_diskWatcher, &DiskWatcher::returned, this, [setMissing] { setMissing(false); });
 
-    // Al cargar: avisar a la ventana (reconstruye el esquema), dar borde a las tablas,
-    // aplicar interlineado y tipografía, y reajustar el idioma del corrector. El orden
-    // importa (esquema › tablas › interlineado › tipografía › corrector), por eso van en
-    // esta secuencia.
+    // Al cargar: avisar a la ventana (reconstruye el esquema), aplicar la tipografía y reajustar
+    // el idioma del corrector. El orden importa, por eso van en esta secuencia.
     connect(m_documentIo, &DocumentIo::documentLoaded, this, &EditorStack::documentLoaded);
-    connect(m_documentIo, &DocumentIo::documentLoaded, this, [this] { styleTables(); });
-    connect(m_documentIo, &DocumentIo::documentLoaded, this,
-            [this] { applyLineSpacing(m_editor); });
     connect(m_documentIo, &DocumentIo::documentLoaded, this,
             [this] { mdtypography::apply(m_editor->document()); });
+    // Con el foco en el código la sincronización no lo toca: seguiría enseñando el documento
+    // anterior, y al teclear en él se guardaría encima del recién abierto.
+    connect(m_documentIo, &DocumentIo::documentLoaded,
+            m_split, &SplitViewController::refreshSourceFromDocument);
     connect(m_documentIo, &DocumentIo::documentLoaded,
             m_spell, &SpellController::applyLanguage);
     // Tras cargar, reaplica el foco de línea: setTypewriterMode pudo correr con el
@@ -379,14 +435,50 @@ EditorStack::EditorStack(FindReplaceBar *findBar, OutlinePanel *outline,
         // Cargar no es una edición: sin esto, Ctrl+Z nada más abrir un archivo deshacía la
         // carga, y el documento se quedaba en blanco.
         m_editor->document()->clearUndoRedoStacks();
+        checkModified();  // una sola vez, por todos los cambios de la carga
     });
+}
+
+bool EditorStack::hasChanges() const
+{
+    return m_split->isSourceDirty() || m_documentIo->isModified();
+}
+
+void EditorStack::scheduleModifiedCheck()
+{
+    // Comparar es escribir el documento entero, y esto pasa con cada tecla: con uno pequeño no se
+    // nota, pero con los demás se escribía a saltos.
+    constexpr int kSmall = 4000;
+    if (m_editor->document()->characterCount() < kSmall)
+        checkModified();
+    else if (m_shownModified)
+        m_modifiedTimer->start(m_modifiedPause);  // falta saber si se ha vuelto a lo guardado
+    else if (!m_modifiedTimer->isActive())
+        m_modifiedTimer->start(250);
+}
+
+void EditorStack::checkModified()
+{
+    m_modifiedTimer->stop();
+    QElapsedTimer spent;
+    spent.start();
+    const bool modified = m_documentIo->isModified();
+    m_modifiedPause = int(qBound(qint64(400), spent.elapsed() * 4, qint64(3000)));
+    emit windowModifiedChanged(modified);
+}
+
+void EditorStack::refreshTableActions()
+{
+    if (m_active)
+        m_table->updateActions();
 }
 
 void EditorStack::refreshFormatActions()
 {
-    // Con el WYSIWYG oculto sus acciones están deshabilitadas: updateActions() las
-    // volvería a habilitar y actuarían sobre un editor que no se ve.
-    if (!m_split->sourceMode())
+    // Con el WYSIWYG oculto, o escribiendo en el código de al lado, sus acciones están
+    // deshabilitadas: updateActions() las volvería a habilitar y actuarían sobre el otro editor.
+    // De otra pestaña, son las de la que se está viendo.
+    if (m_active && activeEditor() == m_editor)
         m_format->updateActions();
 }
 
@@ -641,33 +733,11 @@ QTextEdit *EditorStack::activeEditor() const
     return m_split->activeEditor();
 }
 
-void EditorStack::styleTables()
+bool EditorStack::styleDocument()
 {
-    QTextDocument *doc = m_editor->document();
-    const QColor borderColor = m_editor->palette().color(QPalette::Mid);
-
-    // El borde es presentación pura: no lo serializa toMarkdown(), así que ni el
-    // round-trip ni el estado «modificado» se ven afectados. Aun así preservamos
-    // la marca de modificado de Qt, como hace recolorLinks().
-    const bool wasModified = doc->isModified();
-    QTextCursor cursor(doc);
-    cursor.beginEditBlock();
-    const QList<QTextFrame *> frames = doc->rootFrame()->childFrames();
-    for (QTextFrame *frame : frames) {
-        auto *table = qobject_cast<QTextTable *>(frame);
-        if (!table)
-            continue;
-        QTextTableFormat fmt = table->format();
-        fmt.setBorder(1);
-        fmt.setBorderStyle(QTextFrameFormat::BorderStyle_Solid);
-        fmt.setBorderBrush(borderColor);
-        fmt.setBorderCollapse(true);  // un solo trazo entre celdas, no doble
-        fmt.setCellPadding(4);
-        fmt.setCellSpacing(0);
-        table->setFormat(fmt);
-    }
-    cursor.endEditBlock();
-    doc->setModified(wasModified);
+    // De la paleta de la aplicación: al cambiar de tema, a la del editor aún no le ha llegado.
+    return mdtypography::styleFormats(m_editor->document(), m_lineSpacing,
+                                      QApplication::palette().color(QPalette::Mid));
 }
 
 void EditorStack::updateCodeBlockOverlay(const QPoint &viewportPos)
@@ -712,7 +782,7 @@ void EditorStack::updateTableToolbar()
     // permanece visible mientras se recorre la tabla, así que no basta con hacerlo al
     // aparecer (se quedaría con el color o el tamaño anteriores), ni conviene rehacerlo
     // en cada movimiento del cursor.
-    const QColor ink = m_editor->viewport()->palette().color(QPalette::Text);
+    const QColor ink = QApplication::palette().color(QPalette::Text);  // ver styleDocument
     const int px = qMax(12, int(m_editor->fontMetrics().height() * 0.85));
     if (ink != m_tableBarInk || px != m_tableBarIconPx) {
         m_tableBarInk = ink;
@@ -751,7 +821,7 @@ bool EditorStack::navigateTableCell(bool forward)
             if (++index >= total) {
                 // Última celda: añade una fila y baja a su primera celda.
                 const int newRow = table->rows();
-                table->appendRows(1);
+                mdtable::insertRow(table, newRow);
                 selectCell(table->cellAt(newRow, 0));
                 return true;
             }
@@ -774,29 +844,14 @@ bool EditorStack::navigateTableCell(bool forward)
     }
 }
 
-void EditorStack::applyLineSpacing(QTextEdit *ed)
-{
-    QTextDocument *doc = ed->document();
-    // Presentación pura: el interlineado no lo serializa toMarkdown(), así que ni
-    // el round-trip ni «modificado» se ven afectados. Preservamos la marca de Qt
-    // como en styleTables()/recolorLinks().
-    const bool wasModified = doc->isModified();
-    QTextCursor cursor(doc);
-    cursor.beginEditBlock();
-    QTextBlockFormat fmt;
-    fmt.setLineHeight(m_lineSpacing, QTextBlockFormat::ProportionalHeight);
-    cursor.select(QTextCursor::Document);
-    cursor.mergeBlockFormat(fmt);
-    cursor.endEditBlock();
-    doc->setModified(wasModified);
-}
-
 void EditorStack::setLineSpacing(int percent)
 {
     // Solo el editor WYSIWYG: el de fuente repuebla su texto plano en cada
     // sincronización de la vista dividida y perdería el formato de bloque.
     m_lineSpacing = percent;
-    applyLineSpacing(m_editor);
+    QTextDocument *doc = m_editor->document();
+    if (styleDocument())
+        doc->markContentsDirty(0, doc->characterCount());  // solo recoloca el texto
 }
 
 void EditorStack::setContentScale(qreal scale)
@@ -816,10 +871,12 @@ void EditorStack::setContentScale(qreal scale)
     // quedarían al tamaño anterior hasta el siguiente movimiento del cursor.
     if (m_tableBar && m_tableBar->isVisible())
         updateTableToolbar();
+    centerCursorLine(activeEditor());
 }
 
 void EditorStack::setBodyMarkdown(const QString &body)
 {
+    ++m_contentRevision;
     // El flag anti-bucle del controlador envuelve la sustitución para que los
     // contentsChanged que provoca no realimenten la
     // sincronización de la vista dividida. Se guarda/restaura por reentrancia.
@@ -830,8 +887,6 @@ void EditorStack::setBodyMarkdown(const QString &body)
     const bool wasUpdating = m_editor->updatesEnabled();
     m_editor->setUpdatesEnabled(false);
     mdrender::setMarkdownWithExtensions(m_editor, body);
-    styleTables();
-    applyLineSpacing(m_editor);
     mdtypography::apply(m_editor->document());
     m_editor->document()->clearUndoRedoStacks();  // como al cargar: ver documentLoaded
     m_editor->setUpdatesEnabled(wasUpdating);
@@ -841,16 +896,36 @@ void EditorStack::setBodyMarkdown(const QString &body)
 
 void EditorStack::replaceBody(const QString &body)
 {
+    ++m_contentRevision;
     QTextDocument fresh;
     fresh.setBaseUrl(m_editor->document()->baseUrl());
-    fresh.setMarkdown(mdrender::protect(body), mdrender::kMarkdownFeatures);
-    mdrender::renderPasses(&fresh);
+    mdrender::load(&fresh, body);
     const QString wanted = mdtable::documentMarkdown(&fresh);
+    const QTextBlock head = fresh.begin();
+    QTextBlockFormat first = head.blockFormat();
+    first.setObjectIndex(-1);
+    // Qt no inserta un elemento de lista sin texto si es lo primero: va detrás de una línea que luego
+    // se quita.
+    const bool emptyItem = head.textList() && head.length() == 1;
+    if (emptyItem) {
+        QTextCursor line(&fresh);
+        line.insertBlock();
+        line.movePosition(QTextCursor::Start);
+        line.setBlockFormat(QTextBlockFormat());
+        line.insertText(QStringLiteral("x"));
+    }
 
     const bool wasUpdating = m_editor->updatesEnabled();
     m_editor->setUpdatesEnabled(false);
     QTextDocument *doc = m_editor->document();
-    QTextCursor c(doc);
+    const QString before = doc->toRawText();
+    const QTextCursor place = m_editor->textCursor();
+    const int anchor = place.anchor();
+    const int position = place.position();
+    const QRect caret = m_editor->cursorRect();
+    const bool caretShown = m_editor->viewport()->rect().intersects(caret);
+    const int scroll = m_editor->verticalScrollBar()->value();
+    QTextCursor c = place;  // con el del usuario, el cursor vuelve a su sitio al deshacer
     c.beginEditBlock();
     c.select(QTextCursor::Document);
     c.removeSelectedText();
@@ -858,17 +933,33 @@ void EditorStack::replaceBody(const QString &body)
     c.setBlockCharFormat(QTextCharFormat());
     c.insertFragment(QTextDocumentFragment(&fresh));
     // Al insertar, el primer párrafo pierde su formato: se junta con el que había.
-    QTextBlockFormat first = fresh.begin().blockFormat();
-    first.setObjectIndex(-1);
-    QTextCursor(doc->begin()).mergeBlockFormat(first);
-    styleTables();
-    applyLineSpacing(m_editor);
+    QTextCursor start(doc->begin());
+    if (emptyItem) {
+        start.movePosition(QTextCursor::NextBlock, QTextCursor::KeepAnchor);
+        start.removeSelectedText();
+    } else {
+        start.mergeBlockFormat(first);
+    }
     mdtypography::apply(doc);
     c.endEditBlock();
     const bool faithful = mdtable::documentMarkdown(doc) == wanted;
-    m_editor->setUpdatesEnabled(wasUpdating);
     if (!faithful)
         setBodyMarkdown(body);  // sin deshacer, pero sin cambiar nada más
+
+    // Se ha rehecho entero, pero se sigue en el mismo sitio.
+    const QString after = doc->toRawText();
+    const int last = doc->characterCount() - 1;
+    c.setPosition(qBound(0, mdmoveline::movedPosition(before, after, anchor), last));
+    c.setPosition(qBound(0, mdmoveline::movedPosition(before, after, position), last),
+                  QTextCursor::KeepAnchor);
+    m_editor->setTextCursor(c);
+    m_editor->verticalScrollBar()->setValue(scroll);
+    if (caretShown) {
+        m_editor->verticalScrollBar()->setValue(scroll + m_editor->cursorRect().top() - caret.top());
+        m_editor->ensureCursorVisible();
+    }
+    centerCursorLine(m_editor);
+    m_editor->setUpdatesEnabled(wasUpdating);
 }
 
 QString EditorStack::formulaAtCursor(int *start) const
@@ -928,21 +1019,46 @@ QList<QTextEdit::ExtraSelection> EditorStack::focusDimSelections(QTextEdit *ed) 
 
     const QTextCursor cur = ed->textCursor();
     const QTextBlock block = cur.block();
+    const auto add = [&](int from, int to) {
+        if (from >= to)
+            return;
+        QTextEdit::ExtraSelection sel;
+        sel.cursor = QTextCursor(ed->document());
+        sel.cursor.setPosition(from);
+        sel.cursor.setPosition(to, QTextCursor::KeepAnchor);
+        sel.format.setForeground(dim);
+        selections.append(sel);
+    };
     // El total es la última posición de cursor VÁLIDA: characterCount() incluye el
     // separador final de bloque, pero setPosition(characterCount()) está fuera de
     // rango (la posición máxima es characterCount()-1). Pasarlo entero dejaría el
     // último tramo con un setPosition fallido → selección vacía → sin atenuar.
     const int lastPos = ed->document()->characterCount() - 1;
-    for (const mdtypewriter::Range &r :
-         mdtypewriter::dimRanges(lastPos,
-                                 block.position(), block.position() + block.length())) {
-        QTextEdit::ExtraSelection sel;
-        sel.cursor = QTextCursor(ed->document());
-        sel.cursor.setPosition(r.start);
-        sel.cursor.setPosition(r.start + r.length, QTextCursor::KeepAnchor);
-        sel.format.setForeground(dim);
-        selections.append(sel);
+    const QTextTable *table = cur.currentTable();
+    int focusStart = block.position();
+    int focusEnd = block.position() + block.length();
+    if (table) {
+        // Qt extiende a la tabla entera lo que empiece fuera de ella y acabe dentro: se atenúan
+        // aparte lo de fuera y, dentro, las filas y las celdas de alrededor.
+        focusStart = table->firstPosition() - 1;
+        focusEnd = table->lastPosition() + 1;
+        const QTextTableCell cell = table->cellAt(cur);
+        const auto addCells = [&](int row, int column, int lastRow, int lastColumn) {
+            if (row > lastRow || column > lastColumn)
+                return;
+            add(table->cellAt(row, column).firstPosition(),
+                table->cellAt(lastRow, lastColumn).lastPosition());
+        };
+        const int row = cell.row();
+        const int column = cell.column();
+        const int lastColumn = table->columns() - 1;
+        addCells(0, 0, row - 1, lastColumn);
+        addCells(row, 0, row, column - 1);
+        addCells(row, column + 1, row, lastColumn);
+        addCells(row + 1, 0, table->rows() - 1, lastColumn);
     }
+    for (const mdtypewriter::Range &r : mdtypewriter::dimRanges(lastPos, focusStart, focusEnd))
+        add(r.start, r.start + r.length);
     return selections;
 }
 
@@ -1009,12 +1125,18 @@ QList<QTextEdit::ExtraSelection> EditorStack::matchSelections(QTextEdit *ed)
     m_drawnMatches = visibleRange(ed, ed->viewport()->height());
     const auto [from, to] = m_drawnMatches;
     auto it = std::lower_bound(m_searchMatches.cbegin(), m_searchMatches.cend(), from,
-                               [](const QTextCursor &match, int position) {
-                                   return match.selectionEnd() < position;
+                               [](const mdfind::Match &match, int position) {
+                                   return match.start + match.length < position;
                                });
-    for (; it != m_searchMatches.cend() && it->selectionStart() <= to; ++it)
-        if (it->hasSelection())  // vacía si se ha borrado su texto
-            selections.append({*it, format});
+    const int lastPos = ed->document()->characterCount() - 1;
+    QTextCursor cursor(ed->document());
+    for (; it != m_searchMatches.cend() && it->start <= to; ++it) {
+        if (it->length <= 0 || it->start + it->length > lastPos)
+            continue;  // vacía si se ha borrado su texto
+        cursor.setPosition(it->start);
+        cursor.setPosition(it->start + it->length, QTextCursor::KeepAnchor);
+        selections.append({cursor, format});
+    }
     return selections;
 }
 
@@ -1024,9 +1146,9 @@ void EditorStack::updateSelectionColors(FocusEditor *ed)
     const bool current =
         ed == m_matchEditor && cursor.hasSelection()
         && std::any_of(m_searchMatches.cbegin(), m_searchMatches.cend(),
-                       [&cursor](const QTextCursor &match) {
-                           return match.selectionStart() == cursor.selectionStart()
-                                  && match.selectionEnd() == cursor.selectionEnd();
+                       [&cursor](const mdfind::Match &match) {
+                           return match.start == cursor.selectionStart()
+                                  && match.start + match.length == cursor.selectionEnd();
                        });
     if (current) {
         const mdtheme::SearchColors &colors =
@@ -1060,6 +1182,8 @@ void EditorStack::rebuildExtraSelections(FocusEditor *ed)
 void EditorStack::setTypewriterMode(bool on)
 {
     m_typewriter = on;
+    m_editor->setRoomBelow(on);
+    m_split->sourceEditor()->setRoomBelow(on);
     centerCursorLine(activeEditor());  // centra ya, sin esperar a moverse
     // Aplica/limpia la atenuación en ambos editores (cualquiera puede estar visible
     // en la vista dividida).
@@ -1079,37 +1203,54 @@ void EditorStack::setSearchMatches(const QList<mdfind::Match> &matches, QTextEdi
 {
     // Las posiciones son del editor donde se ha buscado; solo ahí se pintan.
     m_matchEditor = editor ? editor : activeEditor();
-    m_searchMatches.clear();
-    m_searchMatches.reserve(matches.size());
-    QTextCursor cursor(m_matchEditor->document());
-    const int lastPos = m_matchEditor->document()->characterCount() - 1;
-    for (const mdfind::Match &m : matches) {
-        if (m.start < 0 || m.length <= 0 || m.start + m.length > lastPos)
-            continue;  // defensivo: el documento pudo cambiar desde el cálculo
-        cursor.setPosition(m.start);
-        cursor.setPosition(m.start + m.length, QTextCursor::KeepAnchor);
-        m_searchMatches.append(cursor);
-    }
+    // Posiciones y no cursores: el documento recoloca en cada edición todos los que ha
+    // llegado a tener, y con miles «Reemplazar todo» tardaba segundos.
+    m_searchMatches = matches;
+    disconnect(m_matchEdits);
+    if (!matches.isEmpty())
+        m_matchEdits = connect(m_matchEditor->document(), &QTextDocument::contentsChange, this,
+                               [this](int position, int removed, int added) {
+                                   mdfind::shift(m_searchMatches, position, removed, added);
+                               });
     rebuildExtraSelections(m_editor);
     rebuildExtraSelections(m_split->sourceEditor());
+}
+
+// Cambia el texto de `ed`, que es `from`, por `to`, tocando solo lo que difiere, y deja el cursor en
+// `position`. Al deshacer vuelve a donde está ahora.
+static void replaceText(QTextEdit *ed, const QString &from, const QString &to, int position)
+{
+    const mdmoveline::Change change = mdmoveline::difference(from, to);
+    QTextCursor cursor = ed->textCursor();
+    cursor.beginEditBlock();
+    cursor.setPosition(change.position);
+    cursor.setPosition(change.position + change.removed, QTextCursor::KeepAnchor);
+    cursor.insertText(change.added);
+    cursor.endEditBlock();
+    cursor.setPosition(qBound(0, position, ed->document()->characterCount() - 1));
+    ed->setTextCursor(cursor);
+    ed->ensureCursorVisible();
 }
 
 void EditorStack::cleanMarkdown()
 {
     QTextEdit *active = activeEditor();
     if (active == m_split->sourceEditor()) {
-        const QString cleaned = mdtidy::tidy(active->toPlainText());
-        if (cleaned == active->toPlainText())
-            return;
-        QTextCursor c = active->textCursor();
-        c.beginEditBlock();
-        c.select(QTextCursor::Document);
-        c.insertText(cleaned);
-        c.endEditBlock();
+        const QString source = m_split->sourceText();
+        const QString cleaned = mdtidy::tidy(source);
+        if (cleaned != source)
+            replaceText(active, source, cleaned,
+                        mdmoveline::tidiedPosition(source, cleaned,
+                                                   active->textCursor().position()));
     } else {
         const QString md = mdtable::documentMarkdown(m_editor->document());
         const QString cleaned = mdtidy::tidy(md);
-        if (cleaned != md)
+        // El texto casi siempre cambia, porque Qt deja líneas en blanco de más. Lo que importa es
+        // si, al leerlo, sale otro documento.
+        QTextDocument fresh;
+        fresh.setBaseUrl(m_editor->document()->baseUrl());
+        mdrender::load(&fresh, cleaned);
+        if (mdtable::documentMarkdown(&fresh) != md)
             replaceBody(cleaned);  // re-render desde el Markdown normalizado
     }
 }
@@ -1121,27 +1262,20 @@ void EditorStack::applyLineOp(mdmoveline::Result (*op)(const QStringList &, int)
         return;  // los comandos de línea solo tienen sentido en la vista de código
     // textOf y no toPlainText: esta orden reescribe el documento entero, y cambiaría
     // de paso los espacios duros por normales.
-    const QStringList lines = mdliteral::textOf(ed->document()).split(QLatin1Char('\n'));
+    const QString text = mdliteral::textOf(ed->document());
+    const QStringList lines = text.split(QLatin1Char('\n'));
     const QTextCursor cur = ed->textCursor();
-    const int line = cur.blockNumber();
-    const int col = cur.positionInBlock();
 
-    const mdmoveline::Result r = op(lines, line);
+    const mdmoveline::Result r = op(lines, cur.blockNumber());
     if (r.lines == lines)
         return;  // sin cambios (borde): no ensuciar el documento
 
-    QTextCursor edit(ed->document());
-    edit.beginEditBlock();
-    edit.select(QTextCursor::Document);
-    edit.insertText(r.lines.join(QLatin1Char('\n')));
-    edit.endEditBlock();
-
-    // Restaura el cursor en la línea resultante, con la misma columna (acotada).
-    const int target = qBound(0, r.line, ed->document()->blockCount() - 1);
-    const QTextBlock nb = ed->document()->findBlockByNumber(target);
-    QTextCursor nc(nb);
-    nc.setPosition(nb.position() + qMin(col, qMax(0, nb.length() - 1)));
-    ed->setTextCursor(nc);
+    // El cursor queda en la línea resultante, con la misma columna (acotada).
+    const int target = qBound(0, r.line, int(r.lines.size()) - 1);
+    qsizetype position = qMin(qsizetype(cur.positionInBlock()), r.lines.at(target).size());
+    for (int i = 0; i < target; ++i)
+        position += r.lines.at(i).size() + 1;
+    replaceText(ed, text, r.lines.join(QLatin1Char('\n')), int(position));
     ed->setFocus();
 }
 
@@ -1151,6 +1285,28 @@ void EditorStack::duplicateLine() { applyLineOp(mdmoveline::duplicate); }
 void EditorStack::deleteLine() { applyLineOp(mdmoveline::removeLine); }
 void EditorStack::joinLines() { applyLineOp(mdmoveline::joinNext); }
 
+void EditorStack::prepareInsertion()
+{
+    m_diagrams->prepareInsertion();
+    // Partida en dos, una fórmula se guardaba dos veces; con algo dentro, se guardaba sin ello.
+    const QTextCursor cursor = m_editor->textCursor();
+    const QTextCursor whole = mdmath::wholeFormulas(cursor);
+    if (whole.anchor() != cursor.anchor() || whole.position() != cursor.position())
+        m_editor->setTextCursor(whole);
+}
+
+void EditorStack::insertPlainText(const QString &text)
+{
+    if (activeEditor() != m_editor) {
+        activeEditor()->insertPlainText(text);
+        return;
+    }
+    prepareInsertion();
+    QTextCursor cursor = m_editor->textCursor();
+    mdclip::insertText(cursor, text);
+    m_editor->setTextCursor(cursor);
+}
+
 void EditorStack::insertMarkdown(const QString &markdown)
 {
     if (markdown.isEmpty())
@@ -1159,10 +1315,18 @@ void EditorStack::insertMarkdown(const QString &markdown)
     if (ed == m_split->sourceEditor()) {
         ed->insertPlainText(markdown);  // la fuente es Markdown literal
     } else {
+        prepareInsertion();
         QTextCursor cursor = ed->textCursor();
-        cursor.beginEditBlock();
-        cursor.insertFragment(QTextDocumentFragment::fromMarkdown(markdown));
-        cursor.endEditBlock();
+        const mdclip::Piece beside = mdclip::besideHtml(cursor, markdown);
+        mdclip::Piece piece = beside.doc ? beside : mdclip::fromMarkdown(markdown);
+        piece.ownBlock = true;
+        if (mdclip::isLiteral(cursor) && !beside.doc)
+            mdclip::insertLiteral(cursor, markdown);
+        else if (cursor.currentTable() && mdrichpaste::hasBlocks(*piece.doc))
+            mdrichpaste::insertInline(cursor, *piece.doc);
+        else
+            mdclip::insert(cursor, piece, m_editor->justEmptied());
+        ed->setTextCursor(cursor);
     }
     ed->setFocus();
 }
@@ -1172,12 +1336,31 @@ void EditorStack::insertSnippet(const QString &body)
     insertMarkdown(body);  // un snippet es Markdown insertado en el editor activo
 }
 
+bool EditorStack::eventFilter(QObject *watched, QEvent *event)
+{
+    // Un clic centra su línea, pero cuando ya no puede ser la mitad de un doble clic: el segundo
+    // caería en otra.
+    if (event->type() == QEvent::MouseButtonRelease) {
+        m_mousePressed = false;
+        m_centerTimer->start(QApplication::doubleClickInterval());
+    } else if (event->type() == QEvent::MouseButtonPress
+               || event->type() == QEvent::MouseButtonDblClick) {
+        m_mousePressed = true;
+        m_centerTimer->stop();
+    }
+    return QWidget::eventFilter(watched, event);
+}
+
 void EditorStack::centerCursorLine(QTextEdit *ed)
 {
     if (!m_typewriter || !ed)
         return;
     QScrollBar *vbar = ed->verticalScrollBar();
     if (!vbar)
+        return;
+    // Con el botón pulsado, mover el texto bajo el ratón selecciona lo que pasa por debajo. Lo
+    // segundo, porque de un arrastre no llega el final.
+    if (m_mousePressed && QApplication::mouseButtons() != Qt::NoButton)
         return;
     const int centerY = ed->cursorRect().center().y();
     vbar->setValue(mdtypewriter::centeredScrollValue(
@@ -1187,6 +1370,8 @@ void EditorStack::centerCursorLine(QTextEdit *ed)
 
 void EditorStack::announceFormulaUnderCursor()
 {
+    if (!m_active)
+        return;
     int start = -1;
     const QString tex = formulaAtCursor(&start);
     if (tex.isEmpty()) {

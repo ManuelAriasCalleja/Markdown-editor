@@ -20,7 +20,6 @@ private slots:
     void removeQuoteStripsPrefix();
     void removeQuoteHandlesBareGreaterThan();
     void quoteRoundTripsAtTextLevel();
-    void fenceWrapsInBackticks();
 
     // --- Alternado sobre el editor ---
     void toggleBlockquoteWrapsAndUnwraps();
@@ -58,12 +57,6 @@ void TestBlockConstructs::quoteRoundTripsAtTextLevel()
     QCOMPARE(mdblock::removeBlockquoteMarkers(
                  mdblock::addBlockquoteMarkers(original)),
              original);
-}
-
-void TestBlockConstructs::fenceWrapsInBackticks()
-{
-    QCOMPARE(mdblock::fenceCode(QStringLiteral("int x;")),
-             QStringLiteral("```\nint x;\n```"));
 }
 
 void TestBlockConstructs::toggleBlockquoteWrapsAndUnwraps()

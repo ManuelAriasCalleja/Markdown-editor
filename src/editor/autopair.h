@@ -33,7 +33,8 @@ const QList<Pair> &defaultPairs();
 ///   - con selección y apertura: envuelve la selección (open+sel+close) y la deja
 ///     re-seleccionada por dentro;
 ///   - sin selección y apertura: auto-cierra (open+close, cursor en medio), salvo
-///     que lo siguiente sea una letra/dígito (evita «()palabra»);
+///     que lo siguiente sea una letra/dígito (evita «()palabra») o que sea un acento
+///     grave detrás de otro (una valla ``` ``` ```);
 ///   - un cierre tecleado justo delante de su gemelo: lo salta sin duplicar.
 /// \param cursor cursor del editor (puede traer selección); se modifica in situ.
 /// \param typed carácter recién tecleado.

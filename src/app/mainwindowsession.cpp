@@ -6,7 +6,7 @@
 // cambio de idioma, y la vigilancia del archivo en disco (recarga silenciosa o
 // pregunta si hay cambios locales). Son métodos de MainWindow, separados de
 // mainwindow.cpp para aligerarlo. La gestión de pestañas en sí (addTab/closeTab/
-// openPathInTab/setActiveStack) vive en mainwindow.cpp, el shell.
+// setActiveStack) vive en mainwindow.cpp, el shell.
 
 #include "mainwindow.h"
 
@@ -15,12 +15,14 @@
 #include <QFileInfo>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QScrollBar>
 #include <QTextCursor>
 #include <QTextEdit>
 #include <QTimer>
 
 #include "appsettings.h"
 #include "doctemplates.h"
+#include "diskfile.h"
 #include "diskwatcher.h"
 #include "documentio.h"
 #include "editorstack.h"
@@ -33,25 +35,81 @@
 #include "recoverymanager.h"
 #include "splitviewcontroller.h"
 
-void MainWindow::relaunchSession(const QString &reopenPath)
+// Cuenta unos archivos entre los abiertos mientras se abren. Con uno grande la ventana no atiende a nada
+// más, y otra podría abrirlo también.
+class MainWindow::Opening
 {
-    normalizeOutlineWidth();
-    // El estado lo decidió la ventana anterior: sin recuperación de borrador. Se
-    // reabren todas las pestañas que estaban abiertas (sesión guardada en
-    // setLanguage); a falta de sesión, el `reopenPath` suelto (compatibilidad).
-    QStringList session = AppSettings::openFiles();
-    if (session.isEmpty() && !reopenPath.isEmpty())
-        session << reopenPath;
-    for (const QString &path : session)
-        if (QFileInfo::exists(path))
-            openPathInTab(path);
+public:
+    Opening(MainWindow *window, const QStringList &paths)
+        : m_window(window), m_before(window->m_opening)
+    {
+        window->m_opening += paths;
+        emit window->openFilesChanged();
+    }
+    ~Opening()
+    {
+        m_window->m_opening = m_before;
+        emit m_window->openFilesChanged();
+    }
+    Q_DISABLE_COPY_MOVE(Opening)
+
+private:
+    MainWindow *m_window;
+    QStringList m_before;
+};
+
+void MainWindow::startAutosave()
+{
+    m_autosaving = true;
     for (int i = 0; i < m_tabs->count(); ++i)
         if (EditorStack *s = stackAt(i))
             s->file()->startAutosave();
 }
 
+void MainWindow::relaunchSession(const QString &reopenPath, const QStringList &openFiles,
+                                 bool keepSession)
+{
+    normalizeOutlineWidth();
+    // El estado lo decidió la ventana anterior: sin recuperación de borrador. Se
+    // reabren todas las pestañas que estaban abiertas, que no siempre son las de la sesión
+    // guardada: esa puede ser de otra ventana.
+    m_keepSessionIfEmpty = keepSession;
+    const Opening opening(this, openFiles);
+    for (const QString &path : openFiles)
+        if (QFileInfo::exists(path))
+            openPathInTab(path);
+    if (hasOpenFile(reopenPath))
+        openPathInTab(reopenPath);  // la que se estaba viendo, no la última abierta
+    startAutosave();
+}
+
+void MainWindow::openPathInTab(const QString &path)
+{
+    // Si ya está abierto, salta a esa pestaña.
+    if (const int open = indexOfFile(path); open >= 0) {
+        m_tabs->setCurrentIndex(open);
+        return;
+    }
+    // Reusa la pestaña actual si es un documento nuevo vacío y sin cambios; si no,
+    // abre en una pestaña nueva.
+    const bool reuse = m_stack->documentIo()->currentFile().isEmpty()
+                       && !m_stack->hasChanges();
+    const Opening opening(this, {path});
+    QWidget *const previous = m_tabs->currentWidget();
+    EditorStack *target = reuse ? m_stack : addTab();
+    m_tabs->setCurrentWidget(target);
+    if (!target->file()->openFile(path) && !reuse) {
+        // La carga falló en una pestaña recién creada: no dejar una pestaña vacía
+        // huérfana (activa y sin documento). Se vuelve a la que se estaba viendo.
+        m_tabs->setCurrentWidget(previous);
+        m_tabs->removeTab(m_tabs->indexOf(target));
+        target->deleteLater();
+    }
+}
+
 void MainWindow::openExternalPaths(const QStringList &paths)
 {
+    const Opening opening(this, paths);
     for (const QString &path : paths)
         openPathInTab(path);
     setWindowState(windowState() & ~Qt::WindowMinimized);
@@ -60,46 +118,60 @@ void MainWindow::openExternalPaths(const QStringList &paths)
     activateWindow();
 }
 
+bool MainWindow::isOpenElsewhere(const QString &path, const EditorStack *self) const
+{
+    for (int i = 0; i < m_tabs->count(); ++i)
+        if (const EditorStack *s = stackAt(i);
+            s && s != self && mdfile::sameFile(s->documentIo()->currentFile(), path))
+            return true;
+    return !m_instanceName.isEmpty() && SingleInstance::isOpenInAnother(path, m_instanceName);
+}
+
+int MainWindow::indexOfFile(const QString &path) const
+{
+    for (int i = 0; i < m_tabs->count(); ++i)
+        if (const EditorStack *s = stackAt(i);
+            s && mdfile::sameFile(s->documentIo()->currentFile(), path))
+            return i;
+    return -1;
+}
+
 bool MainWindow::hasOpenFile(const QString &path) const
 {
-    const QString wanted = QFileInfo(path).absoluteFilePath();
-    for (int i = 0; i < m_tabs->count(); ++i) {
-        const EditorStack *s = stackAt(i);
-        const QString file = s ? s->documentIo()->currentFile() : QString();
-        if (!file.isEmpty() && QFileInfo(file).absoluteFilePath() == wanted)
-            return true;
-    }
-    return false;
+    return indexOfFile(path) >= 0;
+}
+
+QStringList MainWindow::openFiles() const
+{
+    QStringList files = m_opening;
+    for (int i = 0; i < m_tabs->count(); ++i)
+        if (const EditorStack *s = stackAt(i); s && !s->documentIo()->currentFile().isEmpty())
+            files << s->documentIo()->currentFile();
+    return files;
 }
 
 void MainWindow::closeTabForPath(const QString &path)
 {
-    const QString wanted = QFileInfo(path).absoluteFilePath();
-    for (int i = 0; i < m_tabs->count(); ++i) {
-        const EditorStack *s = stackAt(i);
-        const QString file = s ? s->documentIo()->currentFile() : QString();
-        if (!file.isEmpty() && QFileInfo(file).absoluteFilePath() == wanted) {
-            closeTabImpl(i, false);
-            // closeTab deja un documento nuevo si era la última pestaña. Una ventana
-            // que solo tiene eso (y sin tocar) ya no pinta nada: se cierra. Si el
-            // cierre de la pestaña se canceló (cambios nuevos), el documento sigue
-            // abierto y la ventana también.
-            if (m_tabs->count() == 1 && !hasOpenFile(path)) {
-                const EditorStack *rest = stackAt(0);
-                if (rest && rest->documentIo()->currentFile().isEmpty()
-                    && !rest->documentIo()->isModified()) {
-                    // Durante un arrastre, destruir la ventana tumbaría el QDrag que
-                    // la espera en exec(): se cierra cuando éste termine.
-                    m_skipSessionSave = true;
-                    if (m_draggingTab)
-                        m_closeWhenDragEnds = true;
-                    else
-                        QTimer::singleShot(0, this, &QWidget::close);
-                }
-            }
-            return;
-        }
-    }
+    const int index = indexOfFile(path);
+    if (index < 0)
+        return;
+    closeTabImpl(index, false);
+    // closeTab deja un documento nuevo si era la última pestaña. Una ventana
+    // que solo tiene eso (y sin tocar) ya no pinta nada: se cierra. Si el
+    // cierre de la pestaña se canceló (cambios nuevos), el documento sigue
+    // abierto y la ventana también.
+    if (m_tabs->count() != 1 || hasOpenFile(path))
+        return;
+    const EditorStack *rest = stackAt(0);
+    if (!rest || !rest->documentIo()->currentFile().isEmpty() || rest->hasChanges())
+        return;
+    // Durante un arrastre, destruir la ventana tumbaría el QDrag que
+    // la espera en exec(): se cierra cuando éste termine.
+    m_keepSessionIfEmpty = true;
+    if (m_draggingTab)
+        m_closeWhenDragEnds = true;
+    else
+        QTimer::singleShot(0, this, &QWidget::close);
 }
 
 void MainWindow::setCursorPosition(int position)
@@ -128,14 +200,17 @@ void MainWindow::startSession(const QString &cmdLineFile)
     // o con --new-window sin ruta), sus borradores de autoguardado y su sesión no son
     // «de una sesión anterior»: ofrecerlos y BORRARLOS se llevaría por delante el
     // trabajo sin guardar de esa ventana, y reabrir sus pestañas duplicaría los
-    // documentos. Esta ventana empieza en blanco.
+    // documentos. Esta ventana empieza en blanco. Cuentan las anteriores a esta: de dos
+    // arrancadas a la vez, la primera se encarga de la sesión.
     const bool othersAlive =
-        !m_instanceName.isEmpty() && SingleInstance::otherInstancesAlive(m_instanceName);
+        !m_instanceName.isEmpty() && SingleInstance::earlierInstancesAlive(m_instanceName);
+    m_keepSessionIfEmpty = othersAlive;
 
     // Prioridad: archivo de la línea de comandos > recuperar borradores > reabrir
     // la sesión. Sin returns prematuros: todas las ramas confluyen en el arranque
     // del autoguardado al final.
     if (!cmdLineFile.isEmpty()) {
+        const Opening opening(this, {cmdLineFile});
         m_stack->file()->openFile(cmdLineFile);
     } else if (const QList<RecoveryManager::Draft> drafts =
                    othersAlive ? QList<RecoveryManager::Draft>() : RecoveryManager::leftoverDrafts();
@@ -143,9 +218,13 @@ void MainWindow::startSession(const QString &cmdLineFile)
         // Quedaron borradores de un cierre anómalo (uno por pestaña con cambios sin
         // guardar): ofrecer recuperarlos TODOS, no solo el último.
         QStringList names;
-        for (const RecoveryManager::Draft &d : drafts)
-            names << (d.originalPath.isEmpty() ? tr("(sin título)")
-                                               : QFileInfo(d.originalPath).fileName());
+        for (const RecoveryManager::Draft &d : drafts) {
+            const QString name = d.originalPath.isEmpty() ? tr("(sin título)")
+                                                          : QFileInfo(d.originalPath).fileName();
+            names << (d.outdated ? tr("%1 (el archivo se ha guardado después: lo recuperado se "
+                                      "abrirá aparte, sin título)").arg(name)
+                                 : name);
+        }
         QMessageBox box(this);
         box.setIcon(QMessageBox::Question);
         box.setWindowTitle(tr("Recuperar documentos"));
@@ -155,19 +234,27 @@ void MainWindow::startSession(const QString &cmdLineFile)
         QPushButton *recoverBtn = box.addButton(tr("Recuperar"), QMessageBox::AcceptRole);
         box.addButton(tr("Descartar"), QMessageBox::DestructiveRole);
         box.exec();
-        if (box.clickedButton() == recoverBtn) {
+        const bool recover = box.clickedButton() == recoverBtn;
+        QList<bool> done(drafts.size(), true);
+        if (recover) {
+            QStringList paths;
+            for (const RecoveryManager::Draft &d : drafts)
+                paths << d.originalPath;
+            const Opening opening(this, paths);
             // El primero reusa la pestaña inicial; los demás, una pestaña nueva.
             for (int i = 0; i < drafts.size(); ++i) {
                 EditorStack *s = (i == 0) ? m_stack : addTab();
-                s->file()->loadRecoveredDraft(drafts[i].originalPath, drafts[i].body,
-                                              drafts[i].untitledText);
+                done[i] = s->file()->loadRecoveredDraft(
+                    drafts[i].originalPath, drafts[i].body, drafts[i].untitledText,
+                    drafts[i].outdated, drafts[i].whole);
                 s->spell()->applyLanguage();  // sin título no hay documentLoaded que lo haga
             }
         }
-        // Recuperados o descartados, los borradores viejos salen del disco (los
-        // recuperados se re-autoguardan ya bajo el slot nuevo de su pestaña).
-        for (const RecoveryManager::Draft &d : drafts)
-            RecoveryManager::removeDraft(d);
+        // Descartados, o recuperados y guardados ya bajo el slot nuevo de su pestaña, los
+        // borradores viejos salen del disco.
+        for (int i = 0; i < drafts.size(); ++i)
+            if (done.at(i))
+                RecoveryManager::removeDraft(drafts.at(i));
     }
 
     // Reabrir la sesión de pestañas anterior (documentos guardados). openPathInTab
@@ -181,6 +268,7 @@ void MainWindow::startSession(const QString &cmdLineFile)
             if (!last.isEmpty())
                 session << last;
         }
+        const Opening opening(this, session);
         for (const QString &path : session)
             if (QFileInfo::exists(path))
                 openPathInTab(path);
@@ -200,14 +288,13 @@ void MainWindow::startSession(const QString &cmdLineFile)
     // Decidida la sesión inicial, ya es seguro autoguardar borradores en cada
     // pestaña (no antes: correría durante el diálogo de recuperación con el
     // documento aún vacío).
-    for (int i = 0; i < m_tabs->count(); ++i)
-        if (EditorStack *s = stackAt(i))
-            s->file()->startAutosave();
+    startAutosave();
 }
 
 void MainWindow::onCurrentFileChanged(const QString &path)
 {
     auto *stack = qobject_cast<EditorStack *>(sender());
+    emit openFilesChanged();
 
     // Registra el archivo en recientes y recuerda el último real (para reabrirlo al
     // arrancar; sobrevive a un cierre inesperado). addFile/lastFile ignoran la ruta
@@ -218,7 +305,7 @@ void MainWindow::onCurrentFileChanged(const QString &path)
         AppSettings::setLastFile(path);
 
     if (stack)
-        updateTabLabel(stack);
+        updateTabLabel(stack, false);  // lo mismo que el título, abajo
 
     // Título e indicador [*]: solo manda el documento activo (o una llamada directa
     // sin remitente). Acaba de cargarse/guardarse, así que está limpio.
@@ -232,17 +319,18 @@ void MainWindow::onCurrentFileChanged(const QString &path)
 
 void MainWindow::onDiskExternalChange(const QByteArray &diskBytes)
 {
+    EditorStack *const stack = m_stack;
+    DiskWatcher *const watcher = stack->diskWatcher();
     // Con un diálogo abierto (buscar un archivo, insertar una fórmula) no se cambia el
     // documento por debajo: se vuelve a mirar después.
     if (QApplication::activeModalWidget()) {
-        DiskWatcher *watcher = m_stack->diskWatcher();
         QTimer::singleShot(500, watcher, [watcher] { watcher->recheck(); });
         return;
     }
 
-    const QString path = m_stack->documentIo()->currentFile();
+    const QString path = stack->documentIo()->currentFile();
     const bool locallyModified =
-        m_stack->documentIo()->isModified() || m_stack->split()->isSourceDirty();
+        stack->documentIo()->hasUserChanges() || stack->split()->isSourceDirty();
 
     if (!locallyModified) {
         // Sin cambios locales: se recarga sin molestar.
@@ -265,17 +353,23 @@ void MainWindow::onDiskExternalChange(const QByteArray &diskBytes)
     box.setDefaultButton(keepButton);
     // Mientras el diálogo modal está abierto, suspende la comprobación (su exec
     // corre un bucle anidado y el watcher podría volver a dispararse).
-    m_stack->diskWatcher()->setSuspended(true);
+    watcher->setSuspended(true);
     box.exec();
-    m_stack->diskWatcher()->setSuspended(false);
 
     if (box.clickedButton() == reloadButton) {
         reloadFromDisk(diskBytes);
     } else {
         // Conserva lo del usuario; recuerda el contenido del disco como referencia
         // para no volver a preguntar por este mismo cambio externo.
-        m_stack->diskWatcher()->setSnapshot(diskBytes);
+        watcher->setSnapshot(diskBytes);
+        // Aunque deshaga hasta lo que abrió, eso ya no está en el disco.
+        stack->documentIo()->markDifferentFromDisk();
+        setWindowModified(true);
+        updateTabLabel(stack, true);
     }
+    // Lo último: si el archivo ha vuelto a cambiar entretanto, aquí mismo sale otro aviso, y su
+    // respuesta tiene que valer más que esta.
+    watcher->setSuspended(false);
 }
 
 bool MainWindow::reloadFromDisk(const QByteArray &seen)
@@ -284,8 +378,12 @@ bool MainWindow::reloadFromDisk(const QByteArray &seen)
     if (path.isEmpty())
         return false;
 
-    // Conserva aproximadamente la posición del cursor del editor activo.
-    const int caret = m_stack->activeEditor()->textCursor().position();
+    // Lo que se estaba viendo y dónde estaba el cursor, en los dos paneles.
+    struct Place { QTextEdit *editor; int caret; int scroll; };
+    QList<Place> places;
+    for (QTextEdit *ed : {static_cast<QTextEdit *>(m_stack->editor()),
+                          static_cast<QTextEdit *>(m_stack->split()->sourceEditor())})
+        places << Place{ed, ed->textCursor().position(), ed->verticalScrollBar()->value()};
 
     // Puede abrir un diálogo (ver onDiskExternalChange): sin suspender, cada cambio nuevo
     // del archivo abriría otro encima.
@@ -299,18 +397,16 @@ bool MainWindow::reloadFromDisk(const QByteArray &seen)
             stack->diskWatcher()->setSnapshot(seen);
         stack->documentIo()->markDifferentFromDisk();
         setWindowModified(true);
-        updateTabLabel(stack);
+        updateTabLabel(stack, true);
         stack->diskWatcher()->setSuspended(false);
         return false;
     }
-    // Si el panel de fuente está visible (modo fuente o vista dividida), su texto
-    // plano hay que refrescarlo con lo recargado (load() solo toca el documento
-    // WYSIWYG).
-    m_stack->split()->refreshSourceFromDocument();
-    QTextEdit *ed = m_stack->activeEditor();
-    QTextCursor cursor = ed->textCursor();
-    cursor.setPosition(qMin(caret, ed->document()->characterCount() - 1));
-    ed->setTextCursor(cursor);
+    for (const Place &place : std::as_const(places)) {
+        QTextCursor cursor = place.editor->textCursor();
+        cursor.setPosition(qMin(place.caret, place.editor->document()->characterCount() - 1));
+        place.editor->setTextCursor(cursor);
+        place.editor->verticalScrollBar()->setValue(place.scroll);
+    }
     stack->diskWatcher()->setSuspended(false);
     return true;
 }
@@ -323,8 +419,7 @@ void MainWindow::revertToSaved()
     if (path.isEmpty())
         return;  // sin archivo no hay nada a lo que revertir
 
-    const bool dirty =
-        m_stack->documentIo()->isModified() || m_stack->split()->isSourceDirty();
+    const bool dirty = m_stack->hasChanges();
     if (dirty) {
         const auto answer = QMessageBox::question(
             this, tr("Revertir a lo guardado"),

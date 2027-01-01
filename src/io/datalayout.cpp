@@ -5,8 +5,11 @@
 
 #include "xmlmarkup.h"
 
+#include <QHash>
 #include <QList>
 #include <QRegularExpression>
+
+#include <utility>
 
 namespace mdlayout {
 
@@ -116,26 +119,60 @@ struct XmlToken {
     bool hasElements = false; // Start: tiene algún elemento dentro
 };
 
+// Qué prefijos (el vacío, el de por defecto) son XHTML en cada sitio.
+class XhtmlPrefixes
+{
+public:
+    // Una hoja XSLT no es XHTML aunque lo genere, y sus espacios sueltos no cuentan: ahí solo
+    // vale lo que declare la propia etiqueta.
+    explicit XhtmlPrefixes(const QString &text)
+        : m_xslt(text.contains(QLatin1String("http://www.w3.org/1999/XSL/Transform"))) {}
+
+    // `depth`: cuántos elementos hay abiertos fuera de este.
+    bool isXhtml(QStringView tag, const QString &prefix, qsizetype depth)
+    {
+        static const QRegularExpression declaration(QStringLiteral(
+            "\\sxmlns(?::([^\\s=]+))?\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)')"));
+        bool own = false;
+        while (!m_declared.isEmpty() && m_declared.last().first >= depth)
+            m_bound[m_declared.takeLast().second].removeLast();
+        if (tag.contains(QLatin1String("xmlns"))) {
+            for (auto it = declaration.globalMatchView(tag); it.hasNext();) {
+                const QRegularExpressionMatch m = it.next();
+                const QString name = m.captured(1);
+                m_bound[name].append(m.captured(2) + m.captured(3)
+                                     == QLatin1String("http://www.w3.org/1999/xhtml"));
+                m_declared.append({depth, name});
+                own = own || name == prefix;
+            }
+        }
+        const QList<bool> bound = m_bound.value(prefix);
+        return !bound.isEmpty() && bound.last() && (own || !m_xslt);
+    }
+
+private:
+    QHash<QString, QList<bool>> m_bound;
+    QList<std::pair<qsizetype, QString>> m_declared;
+    bool m_xslt;
+};
+
 // ¿Dice la propia etiqueta que los espacios de dentro son contenido?
-bool keepsSpaces(QStringView tag, bool svg)
+bool keepsSpaces(QStringView tag, bool svg, XhtmlPrefixes &prefixes, qsizetype depth)
 {
     static const QRegularExpression name(QStringLiteral("^<(?:([^\\s/>:]+):)?([^\\s/>]+)"));
     static const QRegularExpression preserve(
         QStringLiteral("\\sxml:space\\s*=\\s*[\"']preserve[\"']"));
-    static const QRegularExpression xhtml(
-        QStringLiteral("\\sxmlns\\s*=\\s*[\"']http://www\\.w3\\.org/1999/xhtml[\"']"));
-    if (preserve.matchView(tag).hasMatch())
-        return true;
     const QRegularExpressionMatch m = name.matchView(tag);
-    if (svg && m.capturedView(2) == QLatin1String("text"))
+    const bool xhtml = prefixes.isXhtml(tag, m.captured(1), depth);
+    if (xhtml || preserve.matchView(tag).hasMatch())
         return true;
-    // Con prefijo, ese espacio de nombres no es el suyo: una hoja XSLT que genera XHTML.
-    return m.capturedView(1).isEmpty() && xhtml.matchView(tag).hasMatch();
+    return svg && m.capturedView(2) == QLatin1String("text");
 }
 
 QList<XmlToken> xmlTokens(const QString &text)
 {
     const bool svg = text.contains(QLatin1String("http://www.w3.org/2000/svg"));
+    XhtmlPrefixes prefixes(text);
     QList<XmlToken> tokens;
     QList<qsizetype> open;
     const auto markAsIs = [&] {
@@ -173,15 +210,28 @@ QList<XmlToken> xmlTokens(const QString &text)
             }
         } else if (!raw.startsWith(QLatin1String("<?")) && !raw.startsWith(QLatin1String("<!"))) {
             token.kind = raw.endsWith(QLatin1String("/>")) ? XmlToken::Empty : XmlToken::Start;
-            token.asIs = keepsSpaces(raw, svg);
+            token.asIs = keepsSpaces(raw, svg, prefixes, open.size());
             if (!open.isEmpty())
                 tokens[open.last()].hasElements = true;
-            // Dos elementos separados por un espacio en la misma línea.
+            // Dos elementos separados por un espacio en la misma línea, aunque haya entre ellos
+            // comentarios o instrucciones.
             const qsizetype n = tokens.size();
-            if (n >= 2 && tokens.at(n - 1).kind == XmlToken::Blank
-                && (tokens.at(n - 2).kind == XmlToken::End || tokens.at(n - 2).kind == XmlToken::Empty)
-                && !QStringView(text).mid(tokens.at(n - 1).start, at - tokens.at(n - 1).start)
-                        .contains(QLatin1Char('\n')))
+            qsizetype before = n - 1;
+            bool spaced = false;
+            bool sameLine = true;
+            for (; before >= 0; --before) {
+                const XmlToken &t = tokens.at(before);
+                if (t.kind == XmlToken::Blank) {
+                    spaced = true;
+                    sameLine = sameLine && !QStringView(text).mid(t.start, t.end - t.start)
+                                                .contains(QLatin1Char('\n'));
+                } else if (t.kind != XmlToken::Comment && t.kind != XmlToken::Other) {
+                    break;
+                }
+            }
+            if (spaced && sameLine && before >= 0
+                && (tokens.at(before).kind == XmlToken::End
+                    || tokens.at(before).kind == XmlToken::Empty))
                 markAsIs();
             if (token.kind == XmlToken::Start)
                 open.append(n);

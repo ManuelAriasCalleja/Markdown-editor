@@ -8,6 +8,7 @@
 
 #include <QList>
 #include <QString>
+#include <QStringList>
 
 class QAction;
 class QMenuBar;
@@ -33,7 +34,7 @@ struct Command
 QList<Command> collectCommands(const QMenuBar *menuBar);
 
 /// Coincidencia difusa: ¿aparecen los caracteres de `query` como subsecuencia
-/// (sin distinguir mayúsculas) dentro de `text`? Una `query` vacía siempre casa.
+/// (sin distinguir mayúsculas ni tildes) dentro de `text`? Una `query` vacía siempre casa.
 /// Si `score` no es nulo, escribe una puntuación (mayor = mejor: bonifica los
 /// tramos contiguos y las coincidencias a inicio de palabra).
 bool fuzzyMatch(const QString &text, const QString &query, int *score = nullptr);
@@ -42,6 +43,14 @@ bool fuzzyMatch(const QString &text, const QString &query, int *score = nullptr)
 /// puntuación descendente; los empates conservan el orden original (estable).
 /// Una `query` vacía devuelve todos los comandos sin reordenar.
 QList<Command> filterCommands(const QList<Command> &commands, const QString &query);
+
+/// Los mismos textos de un menú (con su `&`) sin letras de acceso repetidas: con dos iguales, la
+/// tecla solo selecciona. Se queda la letra el primero que la pide y los demás toman otra suya, o
+/// ninguna. En «文件(&F)», donde la letra no es del texto, se pone cualquiera que quede libre.
+QStringList uniqueMnemonics(const QStringList &texts);
+
+/// `uniqueMnemonics` sobre las acciones de un menú o de la barra.
+void makeMnemonicsUnique(const QList<QAction *> &actions);
 
 }  // namespace mdcommands
 

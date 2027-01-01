@@ -117,7 +117,7 @@ menú **Formato**:
 - **Resaltar** (Ctrl+Shift+H): envuelve la selección en `==marca==`; el texto se
   muestra con fondo de resaltado. Como `==` no es sintaxis Markdown estándar, se
   guarda como texto literal.
-- **Superíndice** (Ctrl+Shift++) y **Subíndice** (Ctrl+Shift+-): elevan o bajan el
+- **Superíndice** (Ctrl+Shift+E) y **Subíndice** (Ctrl+Shift+-): elevan o bajan el
   texto seleccionado; se guardan como `^texto^` y `~texto~` (estilo Pandoc).
 
 Los botones de la barra reflejan el formato activo bajo el cursor.
@@ -130,10 +130,11 @@ justo delante de su pareja, el editor lo «salta» en vez de duplicarlo.
 bloque seguido de un espacio lo transforma en el sitio (sin dejar el marcador):
 `#` … `######` + espacio → encabezado H1…H6; `>` → cita; `-`, `*` o `+` → lista de
 viñetas; `1.` (o `1)`) → lista numerada. Produce el mismo formato que la barra.
+Y dentro de una lista, `[ ]` o `[x]` + espacio → casilla de tarea.
 
 ## Encabezados, listas y bloques
 
-- **Encabezados** H1–H6 desde **Formato → Encabezado** o con
+- **Encabezados** H1–H6 desde **Formato → H1** … **H6** o con
   Ctrl+1 … Ctrl+6. **Promover/degradar** el encabezado del cursor un nivel con
   Ctrl+Shift+[ / Ctrl+Shift+].
 - **Listas**: viñetas (Ctrl+Shift+U), numeradas (Ctrl+Shift+O) y de tareas
@@ -147,7 +148,7 @@ viñetas; `1.` (o `1)`) → lista numerada. Produce el mismo formato que la barr
   Lenguaje del bloque…** eliges el lenguaje de un bloque de código (estando el
   cursor dentro) para que se le resalte la sintaxis.
 - Al **pasar el ratón** por un bloque de código, arriba a la derecha aparecen su **lenguaje** (clic para cambiarlo) y un botón para **copiar** el código.
-- **Sangría**: **Formato → Aumentar/Disminuir sangría** (Ctrl+] / Ctrl+[) anida
+- **Sangría**: **Formato → Aumentar sangría** y **Disminuir sangría** (Ctrl+] / Ctrl+[) anida
   listas y citas.
 
 ## Transformar texto y portapapeles
@@ -172,7 +173,7 @@ viñetas; `1.` (o `1)`) → lista numerada. Produce el mismo formato que la barr
 - **Editar → Limpiar Markdown** normaliza todo el documento de una pasada:
   uniforma las viñetas a `-`, recorta los espacios al final de cada línea, colapsa
   las líneas en blanco de más y ajusta el espacio tras los `#` de los encabezados.
-  Es conservador: no toca el interior de los bloques de código.
+  Es conservador: no toca los bloques de código, las fórmulas ni el HTML.
 
 ## Enlaces e imágenes
 
@@ -239,12 +240,12 @@ a menudo…
 
 ## Tablas
 
-- Con el cursor **dentro de una tabla** aparece una **barra flotante** sobre ella con botones para insertar/eliminar fila y columna y alinear la columna.
+- Con el cursor **dentro de una tabla** aparece una **fila de botones** encima del editor para insertar/eliminar fila y columna y alinear la columna.
 - **Tab** salta a la celda siguiente y **Mayús+Tab** a la anterior; **Tab** en la última celda añade una fila.
 - **Insertar → Tabla…** pide filas y columnas y crea la tabla donde está el
   cursor.
 - **Insertar → Tabla desde el portapapeles** convierte en una tabla los datos
-  TSV/CSV (columnas separadas por tabuladores o comas) copiados de una hoja de
+  TSV/CSV (columnas separadas por tabuladores, comas o punto y coma) copiados de una hoja de
   cálculo o un archivo CSV.
 - Las acciones del menú **Tabla** (añadir/quitar fila o columna, alinear
   columna, ordenar filas) sólo se activan cuando el cursor está dentro de una tabla.
@@ -452,7 +453,7 @@ página en el pie (`N / M`) al imprimir y al exportar a PDF.
 - **Ver → Tema** ofrece Claro, Oscuro, GitHub Light, GitHub Dark, Monokai,
   Alto contraste, Solarized Light y Solarized Dark. **Seguir el sistema** ajusta
   el tema claro/oscuro al del SO.
-- **Ver → Luz cálida nocturna** atenúa los azules del fondo según la hora.
+- **Ver → Tema → Luz cálida nocturna** atenúa los azules del fondo según la hora.
 - **Ver → Interlineado** ajusta la altura de línea del editor: Sencillo, 1,5
   líneas o Doble.
 - **Ver → Resaltar la línea actual** marca con un fondo sutil la línea del cursor.
@@ -492,7 +493,7 @@ ofrece recuperar lo que estabas escribiendo.
 | Código en línea           | Ctrl+E           |
 | Enlace                    | Ctrl+K           |
 | Resaltar (==marca==)      | Ctrl+Shift+H     |
-| Superíndice / Subíndice   | Ctrl+Shift++ / Ctrl+Shift+- |
+| Superíndice / Subíndice   | Ctrl+Shift+E / Ctrl+Shift+- |
 | Pegar como texto plano    | Ctrl+Shift+V     |
 | Pegar como Markdown       | Ctrl+Alt+V       |
 | Buscar / Reemplazar       | Ctrl+F / Ctrl+H  |

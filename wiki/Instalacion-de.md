@@ -35,7 +35,7 @@ und/oder `plantuml` (PlantUML) installiert sein.
 ### Kompilieren
 
 ```bash
-cmake -S . -B build && cmake --build build
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build
 ./build/md-editor [archivo.md]
 ```
 
@@ -43,11 +43,12 @@ Unter Windows kannst du den Generator *Visual Studio 17 2022* verwenden.
 
 ### Unter Linux installieren
 
-Das Skript `install.sh` kompiliert einen Build minimaler Größe und installiert die
+Das Skript `install.sh` kompiliert das Programm und installiert die
 Binärdatei, den `.desktop`-Starter und die Desktop-Symbole:
 
 ```bash
 sudo ./install.sh                    # nach /usr/local
+sudo ./install.sh -m                 # Build minimaler Größe
 PREFIX="$HOME/.local" ./install.sh   # Installation im Benutzerverzeichnis, ohne sudo
 ```
 

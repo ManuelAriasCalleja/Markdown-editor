@@ -27,6 +27,7 @@ private slots:
 
     void outline_data();
     void outline();
+    void longNames();
     void places();
     void neverJumpsLevels();
     void tooMany();
@@ -101,6 +102,9 @@ void TestPlainText::outline_data()
         "l\n  [1] · El Quijote\n    t\n    u\n  [2] · 3\n    v\nm\n  [0]\n    [0] · 1\n      w\n  [1]\n    x");
     row("yaml, textos", Syntax::Yaml,
         "a: |\n  no: 1\n  - no: 2\n\n  no: 3\nb: \"x\n  no: 4\"\nc: 5\n", "a\nb\nc");
+    row("yaml, claves con signos", Syntax::Yaml,
+        "paths:\n  /users:\n    get: 1\n  /users/{id}:\n    delete: 1\nc#: 1\n${{ if x }}:\n  z: 1\na, b[0]: 1\n",
+        "paths\n  /users\n    get\n  /users/{id}\n    delete\nc#\n${{ if x }}\n  z\na, b[0]");
     row("yaml, documentos", Syntax::Yaml, "a:\n  b: 1\n---\n  c: 2\n", "a\n  b\nc");
 
     row("toml", Syntax::Ini,
@@ -109,6 +113,11 @@ void TestPlainText::outline_data()
     row("toml, lista de varias líneas", Syntax::Ini,
         "a = [\n  [1, 2],\n  [3, 4]\n]\nb = [\n  { c = 1 },\n  \"]\", # ]\n]\nd = 1\n", "a\nb\nd");
     row("toml, lista sin cerrar", Syntax::Ini, "a = [\n  1,\n[s]\nb = 1\n", "a\ns\n  b");
+    row("ini con corchetes", Syntax::Ini,
+        "[a]\nformato=[%H:%M\notra=1\nmas=2\n[b] ; [c]\nName[es]=x\nuser[www] = www\n", "a\n  formato\n  otra\n  mas\nb\n  Name[es]\n  user[www]");
+    row("toml, tabla en línea partida", Syntax::Ini, "a = [\n  {\n    c = 1\n  }\n]\nb = 1\n", "a\nb");
+    row("toml, horas en una lista", Syntax::Ini,
+        "[a]\nh = [\n08:30:00,\n1979-05-27 07:32:00\n]\ny = 2\n[b]\n", "a\n  h\n  y\nb");
     row("ini", Syntax::Ini, "; c\n[remote \"origin\"]\n\turl = x\n[vacía]\n", "remote \"origin\"\n  url\nvacía");
 
     for (const auto &[name, syntax] : {std::pair("json", Syntax::Json), std::pair("xml", Syntax::Xml),
@@ -124,6 +133,26 @@ void TestPlainText::outline()
     const auto result = mddataoutline::outlineOf(text, syntax);
     QCOMPARE(drawn(result), expected);
     QVERIFY(!result.partial);
+}
+
+// Ni una clave larga desaparece, ni al recortarla queda medio emoji.
+void TestPlainText::longNames()
+{
+    const QString key = QString(210, QLatin1Char('k'));
+    const QString emoji = QString(59, QLatin1Char('a')) + QString::fromUtf8("😀b");
+    const QString kept = QString(59, QLatin1Char('a')) + QChar(0x2026);
+    for (const auto &[syntax, text] :
+         {std::pair(Syntax::Yaml, QStringLiteral("%1:\n  b: 1\n%2: 1")),
+          std::pair(Syntax::Ini, QStringLiteral("[%1]\nb=1\n[%2]"))}) {
+        const auto items = mddataoutline::outlineOf(text.arg(key, emoji), syntax).items;
+        QCOMPARE(items.size(), 3);
+        QCOMPARE(items.at(0).text, key.left(60) + QChar(0x2026));
+        QCOMPARE(items.at(1).level, 2);
+        QCOMPARE(items.at(2).text, kept);
+    }
+    const QString json = QStringLiteral("[{\"%1\": \"%1\"}]").arg(emoji);
+    QCOMPARE(drawn(mddataoutline::outlineOf(json, Syntax::Json)),
+             QStringLiteral("[0] · %1\n  %1").arg(kept));
 }
 
 // Cada entrada lleva a donde está escrita.

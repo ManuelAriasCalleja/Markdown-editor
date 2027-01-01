@@ -7,6 +7,7 @@
 
 #include <QPoint>
 
+class QTextDocument;
 class QTextEdit;
 
 /// Casillas de tarea interactivas (`- [ ]` / `- [x]`). Qt renderiza los ítems de
@@ -29,6 +30,10 @@ bool isCheckboxAt(QTextEdit *editor, const QPoint &viewportPos);
 /// bloque no es una tarea o el clic cae sobre el texto del ítem, no hace nada y
 /// devuelve false (para que el clic siga su curso normal: colocar el cursor).
 bool toggleCheckboxAt(QTextEdit *editor, const QPoint &viewportPos);
+
+/// Quita la casilla a los bloques que no son de una lista. Qt se la deja puesta al párrafo que va
+/// detrás de una tarea; no se ve, pero al convertirlo en elemento de lista aparecería.
+void clearStrayMarkers(QTextDocument *doc);
 
 }  // namespace mdtask
 

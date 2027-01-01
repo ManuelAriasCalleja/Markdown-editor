@@ -124,7 +124,7 @@ Symbolleiste oder das Menü **Format** an:
 - **Hervorheben** (Strg+Umschalt+H): umschließt die Auswahl mit `==Markierung==`; der
   Text erscheint mit Hervorhebungshintergrund. Da `==` keine Standard-Markdown-Syntax
   ist, wird es als literaler Text gespeichert.
-- **Hochgestellt** (Strg+Umschalt++) und **Tiefgestellt** (Strg+Umschalt+-): heben
+- **Hochgestellt** (Strg+Umschalt+E) und **Tiefgestellt** (Strg+Umschalt+-): heben
   oder senken den ausgewählten Text; werden als `^Text^` und `~Text~` (Pandoc-Stil)
   gespeichert.
 
@@ -140,10 +140,11 @@ seinem Gegenstück, „überspringt“ der Editor es, statt es zu verdoppeln.
 einem Leerzeichen die Zeile an Ort und Stelle (ohne den Marker): `#` … `######` +
 Leerzeichen → Überschrift H1…H6; `>` → Zitat; `-`, `*` oder `+` → Aufzählung;
 `1.` (oder `1)`) → nummerierte Liste. Ergibt dasselbe Format wie die Leiste.
+In einer Liste: `[ ]` oder `[x]` + Leerzeichen → Aufgabenkästchen.
 
 ## Überschriften, Listen und Blöcke
 
-- **Überschriften** H1–H6 über **Format → Überschrift** oder mit Strg+1 … Strg+6.
+- **Überschriften** H1–H6 über **Format → H1** … **H6** oder mit Strg+1 … Strg+6.
   **Höher-/Tieferstufen** der Überschrift am Cursor um eine Ebene mit
   Strg+Umschalt+[ / Strg+Umschalt+].
 - **Listen**: Aufzählungen (Strg+Umschalt+U), nummerierte (Strg+Umschalt+O) und
@@ -154,23 +155,23 @@ Leerzeichen → Überschrift H1…H6; `>` → Zitat; `-`, `*` oder `+` → Aufz�
 - **Zitat** (Strg+Umschalt+Q, `>` am Anfang eines Absatzes) und **Codeblock**
   (Strg+Umschalt+K) werden über die
   Symbolleiste angewendet; beide werden korrekt nach Markdown zurückgewandelt.
-  Mit **Format → Sprache des Blocks…** wählen Sie die Sprache eines Codeblocks
+  Mit **Format → Blocksprache…** wählen Sie die Sprache eines Codeblocks
   (mit dem Cursor darin), damit dessen Syntax hervorgehoben wird.
 - Wenn du mit dem Mauszeiger über einen Codeblock fährst, erscheinen oben rechts seine **Sprache** (zum Ändern anklicken) und eine Schaltfläche zum **Kopieren**.
-- **Einrückung**: **Format → Einzug vergrößern/verkleinern** (Strg+] / Strg+[)
-  verschachtelt Listen und Zitate.
+- **Einrückung**: **Format → Einzug vergrößern** und **Einzug verkleinern** (Strg+] / Strg+[)
+  verschachteln Listen und Zitate.
 
 ## Text umwandeln und Zwischenablage
 
 - **Bearbeiten → Text umwandeln** ändert die Groß-/Kleinschreibung:
-  **GROSSBUCHSTABEN**, **kleinbuchstaben** und **Großschreibung**. Es wirkt auf
+  **GROSSBUCHSTABEN**, **kleinbuchstaben** und **Wörter großschreiben**. Es wirkt auf
   die Auswahl oder, wenn nichts ausgewählt ist, auf das Wort unter dem Cursor.
 - **Bearbeiten → Zeilen sortieren** sortiert die ausgewählten Zeilen
   alphabetisch. Hier ist eine Auswahl nötig: ohne sie passiert nichts.
 - **Intelligente Typografie** (im selben Menü) wandelt in der Auswahl die
   Bindestriche `--`/`---` in `–`/`—`, `...` in `…` und gerade Anführungszeichen
   je nach Kontext in typografische um.
-- **Als Klartext einfügen** (Strg+Umschalt+V) fügt ohne Formatierung ein. **Als
+- **Als unformatierten Text einfügen** (Strg+Umschalt+V) fügt ohne Formatierung ein. **Als
   Markdown einfügen** (Strg+Alt+V) wandelt den Rich-Inhalt der Zwischenablage
   (HTML) in Markdown um, statt die Formatierung der Quelle einzubetten.
 - **Als HTML kopieren** kopiert die Auswahl (oder das Dokument) als HTML, zum
@@ -219,7 +220,7 @@ Leerzeichen → Überschrift H1…H6; `>` → Zitat; `-`, `*` oder `+` → Aufz�
 
 ## Hinweise, Symbole und Textkürzel
 
-- **Einfügen → Hinweis** erstellt ein Callout im GitHub-Stil: ein Zitat, dessen
+- **Einfügen → Hinweisblock** erstellt ein Callout im GitHub-Stil: ein Zitat, dessen
   erste Zeile `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]` oder `[!CAUTION]`
   ist. Es wird mit getöntem Hintergrund und farbigem Titel angezeigt und als
   GitHub-kompatibles Markdown gespeichert.
@@ -250,12 +251,12 @@ ein Hinweis, den Sie oft wiederholen…
 
 ## Tabellen
 
-- Wenn der Cursor **in einer Tabelle** steht, erscheint darüber eine **schwebende Leiste** mit Schaltflächen zum Einfügen/Löschen von Zeilen und Spalten und zum Ausrichten der Spalte.
+- Wenn der Cursor **in einer Tabelle** steht, erscheint über dem Editor eine **Reihe von Schaltflächen** zum Einfügen/Löschen von Zeilen und Spalten und zum Ausrichten der Spalte.
 - **Tab** springt zur nächsten Zelle und **Umschalt+Tab** zur vorherigen; **Tab** in der letzten Zelle fügt eine Zeile hinzu.
 - **Einfügen → Tabelle…** fragt nach Zeilen und Spalten und erstellt die Tabelle
   an der Cursorposition.
 - **Einfügen → Tabelle aus Zwischenablage** wandelt aus einer Tabellenkalkulation
-  oder einer CSV-Datei kopierte TSV/CSV-Daten (durch Tabulatoren oder Kommas
+  oder einer CSV-Datei kopierte TSV/CSV-Daten (durch Tabulatoren, Kommas oder Semikolons
   getrennte Spalten) in eine Tabelle um.
 - Die Aktionen des Menüs **Tabelle** (Zeile/Spalte hinzufügen/entfernen, Spalte
   ausrichten) sind nur aktiv, wenn der Cursor in einer Tabelle steht.
@@ -315,7 +316,7 @@ gespeicherte Markdown zu verändern.
   Installationsbefehl für Ihr Betriebssystem; der Block bleibt als Code.
 - Das Bild dient nur der Darstellung: Es wird nicht ins Markdown geschrieben und
   zählt nicht als ungespeicherte Änderung.
-- **Ansicht → Diagramme vorschauen** schaltet diese automatische Vorschau ein
+- **Ansicht → Diagrammvorschau** schaltet diese automatische Vorschau ein
   oder aus (standardmäßig ein). Schalten Sie sie aus, wenn Sie die Blöcke lieber
   als Code belassen — etwa wenn Sie selbst bereits ein vorgerendertes Bild unter
   den Block setzen und es nicht doppelt sehen möchten.
@@ -373,7 +374,7 @@ Sie können einen Gliederungseintrag **ziehen**, um diesen Abschnitt —seine
 Überschrift, seinen Inhalt und seine Unterabschnitte— im Dokument **umzuordnen**,
 ohne die Ebene zu ändern. Außerdem schreibt **Einfügen → Inhaltsverzeichnis (TOC)**
 eine verschachtelte Liste der Überschriften ins Dokument. **Ansicht → Zu
-Überschrift gehen…** (Strg+G) springt zu einer Überschrift durch Eingabe eines
+Überschrift springen…** (Strg+G) springt zu einer Überschrift durch Eingabe eines
 Teils ihres Textes, und **Zu Zeile springen…** (Strg+L) bewegt den Cursor zu
 einer Zeilennummer (in der Quelltextansicht zur Zeile des Markdowns). Die
 **Befehlspalette** (Strg+Umschalt+P) findet und führt jede Menüaktion aus, indem
@@ -391,7 +392,7 @@ Sie einen Teil ihres Namens eingeben.
 
 ## Ablenkungsfreier Modus
 
-**Ansicht → Ablenkungsfrei** (F11) wechselt in den Vollbildmodus mit
+**Ansicht → Ablenkungsfreier Modus** (F11) wechselt in den Vollbildmodus mit
 ausgeblendetem Menü und Leisten und dem Text zentriert in einer Lesespalte. Die
 Gliederung bleibt, falls sichtbar, am zentralen Block. ESC oder F11 beenden.
 
@@ -466,9 +467,9 @@ der Fußzeile (`N / M`) beim Drucken und beim PDF-Export hinzu.
 ## Themes und Aussehen
 
 - **Bearbeiten → Einstellungen…** (Strg+,) fasst die häufigsten Einstellungen (Design, warmes Licht, Zeilenabstand, aktuelle Zeile hervorheben, Fokusmodus, Seitenzahlen) in einem Dialog mit Registerkarten zusammen.
-- **Ansicht → Theme** bietet Hell, Dunkel, GitHub Light, GitHub Dark, Monokai, Hoher Kontrast, Solarized Light und Solarized Dark. **Dem System folgen** passt das helle/dunkle Theme an das des
+- **Ansicht → Design** bietet Hell, Dunkel, GitHub Light, GitHub Dark, Monokai, Hoher Kontrast, Solarized Light und Solarized Dark. **Dem System folgen** passt das helle/dunkle Theme an das des
   Betriebssystems an.
-- **Ansicht → Nächtliches warmes Licht** dimmt die Blautöne des Hintergrunds je
+- **Ansicht → Design → Warmes Nachtlicht** dimmt die Blautöne des Hintergrunds je
   nach Uhrzeit.
 - **Ansicht → Zeilenabstand** stellt den Zeilenabstand des Editors ein: Einfach, 1,5 Zeilen oder Doppelt.
 - **Ansicht → Aktuelle Zeile hervorheben** hebt die Zeile des Cursors mit einem dezenten Hintergrund hervor.
@@ -509,8 +510,8 @@ automatisch gespeichert. Schließt die Anwendung unerwartet, bietet sie beim ern
 | Inline-Code               | Strg+E           |
 | Link                      | Strg+K           |
 | Hervorheben (==Markierung==) | Strg+Umschalt+H |
-| Hochgestellt / Tiefgestellt | Strg+Umschalt++ / Strg+Umschalt+- |
-| Als Klartext einfügen     | Strg+Umschalt+V  |
+| Hochgestellt / Tiefgestellt | Strg+Umschalt+E / Strg+Umschalt+- |
+| Als unformatierten Text einfügen | Strg+Umschalt+V  |
 | Als Markdown einfügen     | Strg+Alt+V       |
 | Suchen / Ersetzen         | Strg+F / Strg+H  |
 | Weiter-/Rückwärtssuchen   | F3 / Umschalt+F3 |

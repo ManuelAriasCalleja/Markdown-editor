@@ -1,9 +1,11 @@
 #include <QtTest>
 
+#include <QTextList>
 #include <QTextBlock>
 #include <QTextDocument>
 #include <QTextEdit>
 
+#include "insertcontroller.h"
 #include "markdownrender.h"
 #include "outline.h"
 #include "tableedit.h"
@@ -16,7 +18,12 @@ class TestOutline : public QObject
     Q_OBJECT
 
 private slots:
+    void headingsThatAreOnlyAnObject();
+    void tocKeepsTheTitlesAsText_data();
+    void tocKeepsTheTitlesAsText();
+    void filterIgnoresAccents();
     void nullDocReturnsEmpty();
+    void headingLinesAfterAnEmptyFirstItem();
     void emptyDocHasNoHeadings();
     void plainTextHasNoHeadings();
     void extractsHeadingsWithLevels();
@@ -43,6 +50,16 @@ private slots:
     void visibleOrdinalsMatchKeepsAncestors();
     void visibleOrdinalsNoMatchIsEmpty();
 };
+
+// La copia en la que se buscan perdía la lista del primer bloque, y todas las líneas se corrían.
+void TestOutline::headingLinesAfterAnEmptyFirstItem()
+{
+    QTextEdit edit;
+    mdrender::setMarkdownWithExtensions(&edit, QStringLiteral("1. - a\n   - b\n\n   c\n\n# A\n\n# B\n"));
+    const QStringList lines = mdtable::documentMarkdown(edit.document()).split(QLatin1Char('\n'));
+    QCOMPARE(mdoutline::headingLines(edit.document()),
+             QList<int>({int(lines.indexOf(QStringLiteral("# A"))), int(lines.indexOf(QStringLiteral("# B")))}));
+}
 
 void TestOutline::nullDocReturnsEmpty()
 {
@@ -282,6 +299,71 @@ void TestOutline::visibleOrdinalsNoMatchIsEmpty()
 {
     const QList<OutlineHeading> hs{{1, "A", 0}, {2, "B", 1}};
     QVERIFY(mdoutline::visibleOrdinals(hs, QStringLiteral("zzz")).isEmpty());
+}
+
+void TestOutline::headingsThatAreOnlyAnObject()
+{
+    QTextEdit edit;
+    mdrender::setMarkdownWithExtensions(&edit, QStringLiteral(
+        "# $\\frac{a}{b}$\n\n# ![logo](x.png)\n\n# Con $\\frac{a}{b}$ dentro\n\n# <a id=\"x\"></a>Uno\n\n"
+        "# [![Build](a.svg)](https://x.es)\n"));
+    QStringList titles;
+    for (const OutlineHeading &h : mdoutline::headingsOf(edit.document()))
+        titles << h.text;
+    QCOMPARE(titles, (QStringList{QStringLiteral("a⁄b"), QStringLiteral("logo"),
+                                  QStringLiteral("Con a⁄b dentro"), QStringLiteral("Uno"),
+                                  QStringLiteral("Build")}));
+}
+
+void TestOutline::tocKeepsTheTitlesAsText_data()
+{
+    QTest::addColumn<QString>("title");
+    for (const char *title : {"1. Introducción", "2) Desarrollo", "vector<T> rápido", "[x] y", "- guion",
+                              "# almohadilla", "`código` y *a* _b_", "$5 y $6", "C:\\dir", "&lt; a &amp; b",
+                              "www.ejemplo.es y https://x.es", "a | b", "---", "~~no~~", "[a](b)", "![a](b)",
+                              "<div>", "<b>", "</b>", "<!-- a", "<br> y <i>x</i>", "$a$", "de $x^2$ a $$y$$", "\\$a$", "\\^2^"})
+        QTest::newRow(title) << QString::fromUtf8(title);
+}
+
+void TestOutline::tocKeepsTheTitlesAsText()
+{
+    QFETCH(QString, title);
+    QTextEdit edit;
+    edit.setPlainText(title + QStringLiteral("\nOtro\n"));
+    QTextCursor c(edit.document());
+    for (int level = 1; level <= 2; ++level) {
+        QTextBlockFormat format;
+        format.setHeadingLevel(level);
+        c.setBlockFormat(format);
+        c.movePosition(QTextCursor::NextBlock);
+    }
+    edit.moveCursor(QTextCursor::End);
+    InsertController insert(&edit, nullptr, nullptr);
+    insert.insertTableOfContents();
+    const auto listed = [](const QTextDocument *doc) {
+        QStringList out;
+        for (QTextBlock b = doc->begin(); b.isValid(); b = b.next())
+            if (b.textList())
+                out << QString::number(b.textList()->format().indent()) + b.text();
+        return out;
+    };
+    const QStringList expected{QLatin1Char('1') + title, QStringLiteral("2Otro")};
+    QCOMPARE(listed(edit.document()), expected);
+    for (QTextBlock b = edit.document()->begin(); b.isValid(); b = b.next())
+        QVERIFY(b.blockFormat().marker() == QTextBlockFormat::MarkerType::NoMarker);
+
+    // Y al guardar y reabrir.
+    QTextEdit again;
+    mdrender::setMarkdownWithExtensions(&again, mdtable::documentMarkdown(edit.document()));
+    QCOMPARE(listed(again.document()), expected);
+}
+
+void TestOutline::filterIgnoresAccents()
+{
+    const QList<OutlineHeading> headings{{1, QStringLiteral("Introducción"), 0},
+                                         {1, QStringLiteral("Otro"), 1}};
+    QCOMPARE(mdoutline::visibleOrdinals(headings, QStringLiteral("INTRODUCCION")), QSet<int>{0});
+    QCOMPARE(mdoutline::visibleOrdinals(headings, QStringLiteral("introducción")), QSet<int>{0});
 }
 
 QTEST_MAIN(TestOutline)

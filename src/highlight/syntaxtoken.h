@@ -26,6 +26,16 @@ struct Token {
     Kind kind = Kind::Tag;
 };
 
+/// \brief Los primeros `length` caracteres de `text`, o uno menos si el último queda partido:
+/// medio carácter no es texto válido.
+inline QStringView leftWhole(QStringView text, qsizetype length)
+{
+    QStringView piece = text.left(length);
+    if (piece.size() < text.size() && !piece.isEmpty() && piece.last().isHighSurrogate())
+        piece.chop(1);
+    return piece;
+}
+
 /// \brief Lo que `re` reconoce justo en `at`, mirando como mucho `limit` caracteres.
 ///
 /// Buscar en la línea entera la recorre cada vez (Qt valida todo el texto antes), y en un
@@ -34,9 +44,7 @@ struct Token {
 inline int matchAt(const QRegularExpression &re, const QString &line, qsizetype at,
                    qsizetype limit = 200)
 {
-    QStringView piece = QStringView(line).mid(at, limit);
-    if (!piece.isEmpty() && piece.last().isHighSurrogate())
-        piece.chop(1);  // medio carácter no es texto válido
+    const QStringView piece = leftWhole(QStringView(line).mid(at), limit);
     const QRegularExpressionMatch m = re.matchView(
         piece, 0, QRegularExpression::NormalMatch, QRegularExpression::AnchorAtOffsetMatchOption);
     return m.hasMatch() ? int(m.capturedLength()) : 0;

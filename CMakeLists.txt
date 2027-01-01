@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.16)
 
 project(md-editor
-    VERSION 2.13.1
+    VERSION 2.14.0
     DESCRIPTION "Editor/visor de archivos Markdown en Qt6"
     LANGUAGES CXX)
 
@@ -88,6 +88,7 @@ add_library(md-editor-core STATIC
     src/app/chromezoom.h
     src/app/commands.cpp
     src/app/commands.h
+    src/app/settingsmerge.h
     src/app/installcmd.cpp
     src/app/installcmd.h
     src/app/langtag.cpp
@@ -111,10 +112,14 @@ add_library(md-editor-core STATIC
     src/editor/blockconstructs.h
     src/editor/editorstack.cpp
     src/editor/editorstack.h
+    src/editor/docclipboard.cpp
+    src/editor/docclipboard.h
     src/editor/focuseditor.cpp
     src/editor/focuseditor.h
     src/editor/anchorobject.cpp
     src/editor/anchorobject.h
+    src/editor/imagefit.cpp
+    src/editor/imagefit.h
     src/editor/imageobject.cpp
     src/editor/imageobject.h
     src/editor/formatcontroller.cpp
@@ -127,6 +132,8 @@ add_library(md-editor-core STATIC
     src/editor/listcontinuation.h
     src/editor/tablecontroller.cpp
     src/editor/tablecontroller.h
+    src/editor/selectiontext.cpp
+    src/editor/selectiontext.h
     src/editor/typewriter.cpp
     src/editor/typewriter.h
     # --- view ---
@@ -140,6 +147,12 @@ add_library(md-editor-core STATIC
     src/view/htmlpage.h
     src/view/htmlpreview.cpp
     src/view/htmlpreview.h
+    src/view/localresource.cpp
+    src/view/localresource.h
+    src/view/gunzip.cpp
+    src/view/gunzip.h
+    src/view/svgcost.cpp
+    src/view/svgcost.h
     src/view/svgimage.cpp
     src/view/svgimage.h
     src/view/themecontroller.cpp
@@ -147,6 +160,8 @@ add_library(md-editor-core STATIC
     src/view/themespec.cpp
     src/view/themespec.h
     # --- io ---
+    src/io/diskfile.cpp
+    src/io/diskfile.h
     src/io/diskwatcher.cpp
     src/io/diskwatcher.h
     src/io/docformat.cpp
@@ -206,18 +221,29 @@ add_library(md-editor-core STATIC
     src/markdown/blockseparators.cpp
     src/markdown/blockseparators.h
     src/markdown/linewrap.cpp
+    src/markdown/linkscan.cpp
     src/markdown/linktargets.cpp
     src/markdown/linewrap.h
+    src/markdown/linkscan.h
     src/markdown/linktargets.h
     src/markdown/listprefix.cpp
     src/markdown/listprefix.h
+    src/markdown/htmlentities.cpp
+    src/markdown/htmlentities.h
     src/markdown/htmlanchors.cpp
     src/markdown/htmlanchors.h
     src/markdown/literalescapes.cpp
     src/markdown/literalescapes.h
     src/markdown/fencescan.cpp
     src/markdown/fencescan.h
+    src/markdown/memo.h
     src/markdown/sentinels.h
+    src/editor/headingedit.cpp
+    src/editor/headingedit.h
+    src/editor/hittest.cpp
+    src/editor/hittest.h
+    src/app/linksafety.cpp
+    src/app/linksafety.h
     src/markdown/inputrules.cpp
     src/markdown/inputrules.h
     src/markdown/mark.cpp
@@ -257,6 +283,8 @@ add_library(md-editor-core STATIC
     src/markdown/symbolcatalog.cpp
     src/markdown/symbolcatalog.h
     src/markdown/tableedit.cpp
+    src/markdown/sourcesyntax.cpp
+    src/markdown/sourcesyntax.h
     src/markdown/tableedit.h
     src/markdown/tasklist.cpp
     src/markdown/tasklist.h
@@ -271,6 +299,8 @@ add_library(md-editor-core STATIC
     # --- highlight ---
     src/highlight/codehighlighter.cpp
     src/highlight/codehighlighter.h
+    src/highlight/codescan.cpp
+    src/highlight/codescan.h
     src/highlight/languageregistry.cpp
     src/highlight/languageregistry.h
     src/highlight/htmlsyntax.cpp
@@ -278,6 +308,7 @@ add_library(md-editor-core STATIC
     src/highlight/datasyntax.cpp
     src/highlight/datasyntax.h
     src/highlight/syntaxtoken.h
+    src/highlight/rehighlight.h
     src/highlight/sourcehighlighter.cpp
     src/highlight/sourcehighlighter.h
     src/highlight/literalhighlighter.cpp
@@ -290,9 +321,7 @@ add_library(md-editor-core STATIC
     src/math/mathlayout.cpp
     src/math/mathlayout.h
     src/math/mathobject.cpp
-    src/math/mathclipboard.cpp
     src/math/mathobject.h
-    src/math/mathclipboard.h
     src/math/texparser.cpp
     # --- diagram ---
     src/diagram/diagramcontroller.cpp
@@ -309,6 +338,8 @@ add_library(md-editor-core STATIC
     src/spell/spellchecker.h
     src/spell/spellcontroller.cpp
     src/spell/spellcontroller.h
+    src/spell/spellblock.cpp
+    src/spell/spellblock.h
     src/spell/spellscan.cpp
     src/spell/spellscan.h
     # --- export ---
@@ -321,8 +352,11 @@ add_library(md-editor-core STATIC
     src/export/exporthtml.cpp
     src/export/exportlatex.cpp
     src/export/exportodf.cpp
+    src/export/exporttext.cpp
     src/export/exportutil.cpp
     src/export/exportutil.h
+    src/export/latextext.cpp
+    src/export/latextext.h
     # --- widgets ---
     src/widgets/commandpalettedialog.cpp
     src/widgets/commandpalettedialog.h
@@ -517,6 +551,17 @@ add_executable(md-editor WIN32 MACOSX_BUNDLE
     ${app_icon_sources})
 target_link_libraries(md-editor PRIVATE md-editor-core)
 
+# macOS: el código no usa QtSvg, solo su plugin de imágenes, pero macdeployqt no copia
+# ese plugin (imageformats/libqsvg) si el ejecutable no enlaza el módulo.
+if(APPLE)
+    find_package(Qt6 QUIET OPTIONAL_COMPONENTS Svg)
+    if(TARGET Qt6::Svg)
+        target_link_libraries(md-editor PRIVATE Qt6::Svg)
+    else()
+        message(WARNING "No se encuentra QtSvg: el programa no mostrará las imágenes SVG.")
+    endif()
+endif()
+
 # macOS: incluye el .icns dentro del bundle (carpeta Resources).
 if(APPLE)
     set_source_files_properties(src/icons/md-editor.icns PROPERTIES
@@ -549,6 +594,30 @@ qt_add_translations(md-editor
         translations/md-editor_zh_CN.ts
     RESOURCE_PREFIX "/i18n"
 )
+
+# Los textos del propio Qt (botones estándar, diálogo de archivos) también van dentro:
+# windeployqt los deja con otro nombre y macdeployqt no los copia, así que en esos
+# paquetes no se encontrarían. Qt no tiene rumano; el portugués es el de Brasil.
+set(_qtbase_dir "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_TRANSLATIONS}")
+set(_qtbase_qm "")
+foreach(_lang es de fr it pt_BR pl nl zh_CN)
+    if(EXISTS "${_qtbase_dir}/qtbase_${_lang}.qm")
+        list(APPEND _qtbase_qm "${_qtbase_dir}/qtbase_${_lang}.qm")
+    else()
+        message(WARNING "No está ${_qtbase_dir}/qtbase_${_lang}.qm: los diálogos de Qt "
+                        "saldrán en inglés en ese idioma si el sistema no lo tiene "
+                        "(Debian/Ubuntu: sudo apt install qt6-translations-l10n).")
+    endif()
+endforeach()
+function(embed_qt_translations target)
+    if(_qtbase_qm)
+        qt_add_resources(${target} "qtbase_i18n"
+            PREFIX "/i18n"
+            BASE "${_qtbase_dir}"
+            FILES ${_qtbase_qm})
+    endif()
+endfunction()
+embed_qt_translations(md-editor)
 
 # --- Empaquetado e instalación multiplataforma ---
 # El código es Qt6 puro y portable; aquí solo se añaden las reglas de instalación
@@ -644,18 +713,23 @@ if(Qt6Test_FOUND)
         tst_mathblocks
         tst_mathlayout
         tst_mathclipboard
+        tst_docclipboard
         tst_spellscan
         tst_spellchecker
+        tst_spellcontroller
+        tst_dictionaryinstaller
         tst_diagram
         tst_diagramrenderer
         tst_tableedit
         tst_exporters
+        tst_exportcontroller
         tst_markdownroundtrip
         tst_outline
         tst_docstats
         tst_langtag
         tst_installcmd
         tst_fileerrors
+        tst_diskfile
         tst_singleinstance
         tst_nav
         tst_csvtable
@@ -680,6 +754,7 @@ if(Qt6Test_FOUND)
         tst_linewrap
         tst_linktargets
         tst_htmlanchors
+        tst_htmlentities
         tst_tablescan
         tst_quotes
         tst_realdocuments
@@ -690,7 +765,10 @@ if(Qt6Test_FOUND)
         tst_docx
         tst_printdecor
         tst_inputrules
+        tst_linksafety
+        tst_blockediting
         tst_texttransform
+        tst_selectiontext
         tst_typewriter
         tst_snippets
         tst_usertemplate
@@ -727,7 +805,8 @@ if(Qt6Test_FOUND)
         tst_shortcuts
         tst_help
         tst_filecontroller
-        tst_formulacontroller)
+        tst_formulacontroller
+        tst_insertcontroller)
         add_executable(${test} tests/${test}.cpp)
         target_link_libraries(${test} PRIVATE md-editor-core Qt6::Test)
         add_test(NAME ${test} COMMAND ${test})
@@ -766,6 +845,10 @@ if(Qt6Test_FOUND)
     # así que se compila también dentro de este test.
     target_sources(tst_help PRIVATE src/resources.qrc)
     target_sources(tst_savefidelity PRIVATE src/resources.qrc)
+    embed_qt_translations(tst_langtag)
+    # tst_help compara además el manual con los menús traducidos (los .ts).
+    target_compile_definitions(tst_help PRIVATE
+        TRANSLATIONS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/translations")
 
     # Los golden tests necesitan la ruta a las referencias en el árbol fuente.
     target_compile_definitions(tst_goldenexport PRIVATE
@@ -809,5 +892,9 @@ if(Qt6Test_FOUND)
                          $<TARGET_FILE:Qt6::lupdate>
                          ${CMAKE_CURRENT_SOURCE_DIR}/src
                          ${CMAKE_CURRENT_SOURCE_DIR}/translations)
+        # Los guiones de compilar, instalar y empaquetar, con herramientas de pega.
+        add_test(NAME tst_scripts
+                 COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/tests/check-scripts.sh
+                         ${CMAKE_CURRENT_SOURCE_DIR})
     endif()
 endif()

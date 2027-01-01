@@ -58,6 +58,16 @@ void TestDataSyntax::lines_data()
     row("yaml anclas", scanYaml, {"a: &x 1", "b: *x"}, "A:a E:&x N:1 A:b E:*x");
     row("yaml cadena larga", scanYaml, {"a: \"x", "b: y\" # c"}, "A:a S:\"x S:b: y\" C:# c");
 
+    row("yaml claves con signos", scanYaml, {"/users/{id}:", "c#: 1", "- a[0], b: 2 # c: 1", "x #y: 1"},
+        "A:/users/{id} A:c# N:1 A:a[0], b N:2 C:# c: 1 C:#y: 1");
+    row("ini con corchetes", scanIni, {"[z] ; [viejo]", "[s.t] ; foo]", "a[es] = [%H", "[b]", "[\"x ;y\"]"},
+        "T:[z] C:; [viejo] T:[s.t] C:; foo] A:a[es] T:[b] T:[\"x ;y\"]");
+    row("toml lista de listas", scanIni, {"a = [", "  [1, 2],", "[\"x\", 3],", "  [4, 5]", "]", "[b]"},
+        "A:a N:1 N:2 S:\"x\" N:3 N:4 N:5 T:[b]");
+    row("toml texto largo en una lista", scanIni, {"a = [", "\"\"\"x", "y\"\"\", [1]", "]", "b = 1"},
+        "A:a S:\"\"\"x S:y\"\"\" N:1 A:b N:1");
+    row("toml horas en una lista", scanIni,
+        {"h = [", "08:30:00,", "1979-05-27T07:32:00Z,", "]", "08:30 = 1"}, "A:h A:08");
     row("ini", scanIni, {"[sec]", "; c", "a b = 12 ; d", "ruta=C:\\x;y"},
         "T:[sec] C:; c A:a b N:12 C:; d A:ruta");
     row("toml", scanIni, {"[[a.b]]", "k.\"x y\" = \"v\" # c", "l = [1, true]"},
@@ -68,6 +78,13 @@ void TestDataSyntax::lines_data()
 
     row("xml", scanXml, {"<?xml version=\"1.0\"?>", "<a><![CDATA[<b>", "]]><script>1<b/>"},
         "T:<?xml A:version S:\" S:1.0\" T:> T:<a T:> T:<![CDATA[ T:]]> T:<script T:> T:<b T:/ T:>");
+    row("xml doctype", scanXml,
+        {"<!DOCTYPE a [", "<!-- it's -->", "<!ELEMENT a (b|c)>", "]>", "<_a :x='1'/>"},
+        "T:<!DOCTYPE A:a C:<!-- C: it's --> T:<!ELEMENT A:a A:b A:c T:> T:<_a A::x S:' S:1' T:/ T:>");
+    row("dtd corchete en un comentario", scanDtd,
+        {"<!ATTLIST a", "b CDATA -- [+]n --", "c ID>", "<!DOCTYPE a [", "<!-- it's -->"},
+        "T:<!ATTLIST A:a A:b K:CDATA A:-- A:n A:-- A:c K:ID T:> T:<!DOCTYPE A:a C:<!-- C: it's -->");
+    row("xml instrucción", scanXml, {"<?p it's", "x?><a/>"}, "T:<?p T:?> T:<a T:/ T:>");
     row("dtd", scanDtd, {"<!ENTITY % e \"x\">", "<!ATTLIST a b CDATA #REQUIRED>", "%e;",
                          "<!ELEMENT a (#PCDATA|%e;)*>"},
         "T:<!ENTITY A:e S:\" S:x\" T:> T:<!ATTLIST A:a A:b K:CDATA K:#REQUIRED T:> E:%e; "
@@ -116,6 +133,9 @@ void TestDataSyntax::hugeLineIsLinear()
     const QList<std::pair<Scan, QString>> cases = {
         {&mddatasyntax::scanJson, QStringLiteral("{\"a\":[1,\"b\"]},")},
         {&mddatasyntax::scanCss, QStringLiteral("a:hover{color:red;top:1px}")},
+        {&mddatasyntax::scanCss, QStringLiteral("{b:c,")},
+        {&mddatasyntax::scanCss, QStringLiteral("{a:hover ,")},
+        {&mddatasyntax::scanYaml, QStringLiteral("a:b, c: d, ")},
         {&mddatasyntax::scanYaml, QStringLiteral("{a: 1, b: [x y, 2]},")},
         {&mddatasyntax::scanIni, QStringLiteral("[1, \"b\", x y],")},
         {&scanXml, QStringLiteral("<a b='1'>x&amp;</a>")},

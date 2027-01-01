@@ -5,19 +5,29 @@
 
 #include "exporters.h"
 
+#include "blockseparators.h"
+#include "codehighlighter.h"
+#include "diagramdoc.h"
 #include "exportutil.h"
 #include "htmlanchors.h"
+#include "imagefit.h"
 #include "langtag.h"
+#include "linktargets.h"
 #include "literalescapes.h"
+#include "localresource.h"
 #include "mathblocks.h"
 #include "printdecor.h"
+#include "rawhtml.h"
 #include "themespec.h"
+#include "typography.h"
 
 #include <QAbstractTextDocumentLayout>
 #include <QFile>
 #include <QFileInfo>
+#include <QGuiApplication>
+#include <QHash>
 #include <QImage>
-#include <QPixmap>
+#include <QPageRanges>
 #include <QTextImageFormat>
 #include <QUrl>
 #include <QVariant>
@@ -25,16 +35,24 @@
 #include <QFontMetricsF>
 #include <QPainter>
 #include <QPalette>
+#include <QPointer>
 #include <QPrinter>
 #include <QRegularExpression>
+#include <QScreen>
 #include <QTextBlock>
 #include <QTextCharFormat>
 #include <QTextCursor>
 #include <QTextDocument>
 #include <QTextFragment>
+#include <QTextDocumentFragment>
 #include <QTextLayout>
+#include <QTextList>
+#include <QTextOption>
+#include <QTextTable>
 
 #include <algorithm>
+#include <cmath>
+#include <utility>
 
 namespace mdexport {
 
@@ -148,20 +166,100 @@ CjkScripts cjkScriptsIn(const QTextDocument *doc)
     return doc ? cjkScriptsIn(doc->toPlainText()) : CjkScripts();
 }
 
+namespace {
+
+// El contenido de las comillas que se abren al principio de `text`, sin sus escapes. En TOML
+// pueden ser tres.
+QString unquoted(const QString &text, int count)
+{
+    const QChar quote = text.at(0);
+    QString value;
+    for (qsizetype i = count; i < text.size(); ++i) {
+        const QChar c = text.at(i);
+        if (count == 3 && c == quote) {
+            // Delante de las tres de cierre puede haber otra, que es del texto.
+            if (text.mid(i, 3) == QString(3, quote) && text.mid(i + 3, 1) != QString(quote))
+                break;
+        } else if (c == quote) {
+            if (quote == QLatin1Char('"') || text.mid(i + 1, 1) != QString(quote))
+                break;
+            ++i;  // dos comillas simples seguidas son una
+        } else if (c == QLatin1Char('\\') && quote == QLatin1Char('"') && i + 1 < text.size()) {
+            const QChar escaped = text.at(++i);
+            const int digits = escaped == QLatin1Char('u') ? 4
+                             : escaped == QLatin1Char('U') ? 8
+                             : escaped == QLatin1Char('x') ? 2 : 0;
+            bool ok = false;
+            const uint code = text.mid(i + 1, digits).toUInt(&ok, 16);
+            if (digits > 0 && ok && code <= 0x10FFFF) {
+                value += QString::fromUcs4(reinterpret_cast<const char32_t *>(&code), 1);
+                i += digits;
+            } else if (escaped.isSpace() || QStringLiteral("nrt").contains(escaped)) {
+                value += QLatin1Char(' ');
+            } else {
+                value += escaped;
+            }
+            continue;
+        }
+        value += c;
+    }
+    return value.simplified();
+}
+
+QString withoutComment(const QString &text)
+{
+    static const QRegularExpression comment(QStringLiteral("(^|\\s)#.*$"));
+    return QString(text).remove(comment).trimmed();
+}
+
+}  // namespace
+
 QString frontMatterValue(const QString &frontMatter, const QString &key)
 {
-    const QRegularExpression re(
-        QStringLiteral("(?im)^[ \\t]*%1[ \\t]*[:=][ \\t]*(.*)$").arg(key));
-    const QRegularExpressionMatch m = re.match(frontMatter);
-    if (!m.hasMatch())
-        return QString();
-    QString value = m.captured(1).trimmed();
-    // Quita comillas envolventes (YAML/TOML).
-    if (value.size() >= 2
-        && ((value.startsWith(QLatin1Char('"')) && value.endsWith(QLatin1Char('"')))
-            || (value.startsWith(QLatin1Char('\'')) && value.endsWith(QLatin1Char('\'')))))
-        value = value.mid(1, value.size() - 2);
-    return value;
+    // Solo a la izquierda del todo: sangrada es de otra clave (el cargo de un autor) o es texto
+    // de un resumen.
+    const QRegularExpression entry(QStringLiteral("^%1[ \\t]*[:=][ \\t]*(.*)$").arg(key),
+                                   QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression block(QStringLiteral("^[|>][-+0-9]*(?:\\s+#.*)?$"));
+    static const QRegularExpression nested(QStringLiteral(
+        "^(?:-|(?:\"[^\"]*\"|'[^']*'|[^\"'#\\s][^#]*?)\\s*:)(?:\\s|$)"));
+    const QStringList lines = frontMatter.split(QLatin1Char('\n'));
+    const bool toml = frontMatter.startsWith(QLatin1String("+++"));
+    for (qsizetype i = 0; i < lines.size(); ++i) {
+        if (toml && lines.at(i).startsWith(QLatin1Char('[')))
+            break;  // lo que sigue es de una sección
+        const QRegularExpressionMatch m = entry.match(lines.at(i).trimmed());
+        if (!m.hasMatch() || lines.at(i).at(0).isSpace())
+            continue;
+        // El valor puede seguir en las líneas sangradas de debajo.
+        QStringList more;
+        for (const QString &line : lines.sliced(i + 1)) {
+            const QString text = line.trimmed();
+            if (!text.isEmpty() && !line.at(0).isSpace())
+                break;
+            more << text;
+        }
+        QString value = m.captured(1);
+        if (toml && (value.startsWith(QLatin1String("\"\"\""))
+                     || value.startsWith(QLatin1String("'''"))))
+            return unquoted(value + QLatin1Char('\n')
+                                + lines.sliced(i + 1).join(QLatin1Char('\n')), 3);
+        // O empezar en ellas.
+        while (!toml && withoutComment(value).isEmpty() && !more.isEmpty()) {
+            value = more.takeFirst();
+            if (nested.match(value).hasMatch())
+                return QString();  // una lista u otras claves, no un texto
+        }
+        if (block.match(value).hasMatch())
+            return more.join(QLatin1Char(' ')).simplified();
+        if (value.startsWith(QLatin1Char('"')) || value.startsWith(QLatin1Char('\'')))
+            return unquoted(value + QLatin1Char(' ') + more.join(QLatin1Char(' ')), 1);
+        QString plain = withoutComment(value);
+        for (const QString &line : std::as_const(more))
+            plain += QLatin1Char(' ') + withoutComment(line);
+        return plain.simplified();
+    }
+    return QString();
 }
 
 PdfInfo pdfDocumentInfo(const QString &frontMatter)
@@ -175,32 +273,102 @@ PdfInfo pdfDocumentInfo(const QString &frontMatter)
 }
 
 namespace {
-// El resaltado de sintaxis lo pinta un QSyntaxHighlighter como overlay de la
-// maqueta (block.layout()->formats()), no como formato de carácter del documento,
-// así que clone() no lo copia y el código se exportaría sin color. Lo «horneamos»
-// en el clon copiando esos formatos como formato de carácter real, SOLO en los
-// bloques de código (BlockCodeFence): así no arrastramos el subrayado ortográfico
-// (que vive en la prosa) ni el color de las fórmulas (que se expanden aparte). Se
-// hace antes de las ediciones de math: solo cambia formatos, no longitudes, así
-// que las posiciones siguen coincidiendo con `src`.
-void bakeCodeHighlighting(const QTextDocument *src, QTextDocument *out)
+// El resaltado lo pinta un QSyntaxHighlighter como overlay de la maqueta
+// (block.layout()->formats()), no como formato de carácter del documento, así que
+// clone() no lo copia y el código se exportaría sin color. Se «hornea» en el clon como
+// formato de carácter real, pero no el que hay en pantalla: los colores de un tema oscuro no
+// se leen sobre papel, así que se resalta el clon con los del claro. Se hornean los bloques
+// de código (BlockCodeFence) y el fondo de las marcas `==texto==`; lo demás de la prosa (el
+// subrayado ortográfico, las fórmulas) no. Va antes de las ediciones de math: solo cambia
+// formatos, no longitudes.
+void bakeHighlighting(const QTextDocument *src, QTextDocument *out)
 {
-    QTextCursor cursor(out);
-    for (QTextBlock b = src->begin(); b.isValid(); b = b.next()) {
-        if (!b.blockFormat().hasProperty(QTextFormat::BlockCodeFence))
-            continue;
-        const QTextLayout *layout = b.layout();
-        if (!layout)
-            continue;
-        const int base = b.position();
-        const QList<QTextLayout::FormatRange> ranges = layout->formats();
-        for (const QTextLayout::FormatRange &r : ranges) {
-            if (r.length <= 0)
-                continue;
-            cursor.setPosition(base + r.start);
-            cursor.setPosition(base + r.start + r.length, QTextCursor::KeepAnchor);
-            cursor.mergeCharFormat(r.format);
+    // Solo lo que se resalta en pantalla: en un `.txt` o una página web, `==` no es una marca.
+    if (!src->findChild<CodeBlockHighlighter *>())
+        return;
+    struct Range { int start; int length; QTextCharFormat format; };
+    QList<Range> ranges;
+    {
+        CodeBlockHighlighter highlighter(out);
+        highlighter.setSyntaxColors(
+            mdtheme::highlighterColors(mdtheme::specFor(mdtheme::ThemeId::Light)));
+        for (QTextBlock b = out->begin(); b.isValid(); b = b.next()) {
+            const bool code = b.blockFormat().hasProperty(QTextFormat::BlockCodeFence);
+            const QList<QTextLayout::FormatRange> formats = b.layout()->formats();
+            for (const QTextLayout::FormatRange &r : formats) {
+                QTextCharFormat format = r.format;
+                if (!code) {
+                    format = QTextCharFormat();
+                    if (r.format.background().style() == Qt::NoBrush)
+                        continue;
+                    format.setBackground(r.format.background());
+                }
+                ranges.append({b.position() + r.start, r.length, format});
+            }
         }
+    }  // sin el resaltador, que volvería a pasar con cada cambio
+    QTextCursor cursor(out);
+    for (const Range &r : std::as_const(ranges)) {
+        cursor.setPosition(r.start);
+        cursor.setPosition(r.start + r.length, QTextCursor::KeepAnchor);
+        cursor.mergeCharFormat(r.format);
+    }
+}
+
+// Deja en `doc` (un clon) solo lo que hay entre `start` y `end`. Se recorta, y no se copia el
+// fragmento a un documento vacío, porque así cada bloque sigue siendo lo que era.
+void keepOnly(QTextDocument *doc, int start, int end)
+{
+    // Seleccionar líneas enteras deja el cursor al principio de la siguiente.
+    const QTextBlock last = doc->findBlock(end);
+    const bool wholeLines = end > start && last.position() == end && last.previous().isValid()
+        && doc->characterAt(end - 1) == QChar::ParagraphSeparator;
+    if (wholeLines)
+        --end;
+    const bool onlyText = !wholeLines && doc->findBlock(start) == last;
+
+    // El número que lleva en el documento lo primero que queda de cada lista.
+    QHash<QTextList *, std::pair<QPointer<QTextList>, int>> numbers;
+    for (QTextBlock b = doc->findBlock(start); b.isValid() && b.position() <= end; b = b.next())
+        if (QTextList *list = b.textList(); list && !numbers.contains(list))
+            numbers.insert(list, {list, list->format().start() + list->itemNumber(b)});
+
+    QTextCursor cursor(doc);
+    cursor.setPosition(end);
+    // Un bloque vacío se queda al juntarse con el formato del último: que sea ya el suyo, o saldría
+    // de su lista, y Qt la borraría si no tiene más elementos.
+    const QTextBlockFormat endFormat = cursor.blockFormat();
+    const QTextCharFormat endCharFormat = cursor.blockCharFormat();
+    QTextCursor(doc->lastBlock()).setBlockFormat(endFormat);
+    cursor.movePosition(QTextCursor::End, QTextCursor::KeepAnchor);
+    cursor.removeSelectedText();
+    cursor.setBlockFormat(endFormat);
+    cursor.setBlockCharFormat(endCharFormat);
+    cursor.setPosition(start);
+    const QTextBlockFormat format = cursor.blockFormat();
+    const QTextCharFormat charFormat = cursor.blockCharFormat();
+    if (onlyText) {
+        // Un trozo de un párrafo es solo su texto: una palabra de una lista no se lleva el número.
+        cursor.setPosition(0, QTextCursor::KeepAnchor);
+        cursor.removeSelectedText();
+        cursor.setBlockFormat(QTextBlockFormat());
+        return;
+    }
+    // Al juntarse se queda con el formato del primero. Y ha de tenerlo ya antes: si su lista se
+    // quedara un momento sin elementos, Qt la borraría.
+    QTextCursor first(doc);
+    first.setBlockFormat(format);
+    cursor.setPosition(0, QTextCursor::KeepAnchor);
+    cursor.removeSelectedText();
+    cursor.setBlockFormat(format);
+    cursor.setBlockCharFormat(charFormat);
+
+    for (const auto &[list, number] : std::as_const(numbers)) {
+        if (!list)
+            continue;
+        QTextListFormat listFormat = list->format();
+        listFormat.setStart(number);
+        list->setFormat(listFormat);
     }
 }
 
@@ -212,7 +380,7 @@ void bakeLinkColor(QTextDocument *out)
     QList<QPair<int, int>> links;
     for (QTextBlock b = out->begin(); b.isValid(); b = b.next())
         for (auto it = b.begin(); !it.atEnd(); ++it)
-            if (it.fragment().charFormat().isAnchor())
+            if (!it.fragment().charFormat().anchorHref().isEmpty())
                 links.append({it.fragment().position(), it.fragment().length()});
     QTextCharFormat fmt;
     fmt.setForeground(color);
@@ -225,7 +393,8 @@ void bakeLinkColor(QTextDocument *out)
 }
 } // namespace
 
-QTextDocument *cloneForExport(const QTextDocument *src, bool keepFontSizes)
+QTextDocument *cloneForExport(const QTextDocument *src, bool keepFontSizes,
+                              const QTextCursor &selection)
 {
     // Clon directo: preserva fragmentos, formatos y vertical-align (lo que
     // hace que HTML/PDF/ODF muestren los super/subíndices reales). Después:
@@ -238,11 +407,14 @@ QTextDocument *cloneForExport(const QTextDocument *src, bool keepFontSizes)
     // Recolectamos primero y aplicamos en orden descendente para no invalidar
     // posiciones (las expansiones cambian la longitud).
     QTextDocument *out = src->clone();
+    mdseparator::restoreFirstItem(src, out);
     // clone() NO copia la baseUrl (ni la caché de recursos): sin ella, las
     // imágenes de ruta relativa (`![](imagen.png)`) no se resuelven y desaparecen
     // del PDF, la impresión, la vista previa y el ODF. La copiamos para que
     // doc->resource() las cargue desde disco.
     out->setBaseUrl(src->baseUrl());
+    mddiagram::markHiddenPreviews(src, out);
+    mdmath::releaseStrays(out);  // lo que se haya escrito con el formato de una fórmula
 
     // Normaliza el TAMAÑO de la fuente por defecto a un cuerpo estándar. El zoom de
     // interfaz se aplica agrandando la fuente del editor (editor->setFont), y clone()
@@ -258,7 +430,40 @@ QTextDocument *cloneForExport(const QTextDocument *src, bool keepFontSizes)
     df.setPointSizeF(kExportBodyPointSize);
     out->setDefaultFont(df);
 
-    bakeCodeHighlighting(src, out);  // conserva el color del código (overlay -> char format)
+    bakeHighlighting(src, out);  // conserva el color del código (overlay -> char format)
+    if (selection.hasSelection()) {
+        const auto inTable = [out](int position) {
+            QTextCursor at(out);
+            at.setPosition(position);
+            return at.currentTable() != nullptr;
+        };
+        if (inTable(selection.anchor()) || inTable(selection.position())) {
+            // Unas celdas no se pueden recortar: Qt extiende a la tabla entera lo que se borre.
+            QTextCursor cells(out);
+            cells.setPosition(selection.anchor());
+            cells.setPosition(selection.position(), QTextCursor::KeepAnchor);
+            auto *part = new QTextDocument;
+            part->setBaseUrl(out->baseUrl());
+            part->setDefaultFont(out->defaultFont());
+            QTextCursor(part).insertFragment(cells.selection());
+            delete out;
+            out = part;
+        } else {
+            keepOnly(out, selection.selectionStart(), selection.selectionEnd());
+        }
+    }
+    mdhtml::removeDefinitions(out);
+    mdresource::guardImages(out);
+    // El borde de las tablas es del color del tema: con uno oscuro, en el papel no se vería.
+    const QList<QTextFrame *> frames = out->rootFrame()->childFrames();
+    for (QTextFrame *frame : frames)
+        if (auto *table = qobject_cast<QTextTable *>(frame);
+            table && table->format().cellSpacing() < 0) {
+            QTextTableFormat format = table->format();
+            format.setBorderBrush(mdtypography::paperBorder());
+            table->setFormat(format);
+        }
+    mddiagram::removePlaceholders(out);  // después de lo anterior, que va por posiciones
     bakeLinkColor(out);
     mdescape::clearMarks(out);
     // Los tabuladores del código, en espacios: cada formato los trata a su manera, o no los trata.
@@ -280,7 +485,7 @@ QTextDocument *cloneForExport(const QTextDocument *src, bool keepFontSizes)
                 continue;
             if (cf.objectType() == mdmath::MathObjectType) {
                 edits.append({frag.position(), frag.position() + frag.length(), true,
-                              cf.property(mdmath::MathTexProperty).toString(), {}});
+                              cf.property(mdmath::MathTexProperty).toString(), mdlink::linkOnly(cf)});
             } else {
                 cf.clearProperty(mdmath::IsMathProperty);
                 cf.clearProperty(mdmath::MathTexProperty);
@@ -304,10 +509,14 @@ QTextDocument *cloneForExport(const QTextDocument *src, bool keepFontSizes)
         QTextCharFormat base;
         base.setFontItalic(true);  // convención tipográfica de las matemáticas
         c.setPosition(e.start);
-        for (const mdmath::MathRun &r : mdmath::renderTexAsRuns(e.tex, base))
-            c.insertText(r.text, r.fmt);
+        for (const mdmath::MathRun &r : mdmath::renderTexAsRuns(mdmath::singleLine(e.tex), base)) {
+            QTextCharFormat format = r.fmt;
+            format.merge(e.cleared);  // el enlace en el que esté
+            c.insertText(r.text, format);
+        }
     }
 
+    mdanchor::exportLinkTargets(out);
     mdanchor::exportNames(out);
 
     if (keepFontSizes)
@@ -321,6 +530,10 @@ QTextDocument *cloneForExport(const QTextDocument *src, bool keepFontSizes)
     // cuerpo normalizado (conservando la familia monospace y el color). Es el único
     // formato con tamaño absoluto: los encabezados usan pasos relativos
     // (FontSizeAdjustment) y el resto hereda el defaultFont.
+    // Recogidos antes de cambiar nada: al quedar iguales, dos trozos se unen, y recorrerlos a la vez
+    // cerraba el programa.
+    struct Sized { int start; int end; QTextCharFormat cleared; };
+    QList<Sized> sized;
     for (QTextBlock b = out->begin(); b.isValid(); b = b.next()) {
         for (auto it = b.begin(); it != b.end(); ++it) {
             const QTextFragment frag = it.fragment();
@@ -328,10 +541,13 @@ QTextDocument *cloneForExport(const QTextDocument *src, bool keepFontSizes)
                 continue;
             QTextCharFormat cleared = frag.charFormat();
             cleared.clearProperty(QTextFormat::FontPointSize);
-            c.setPosition(frag.position());
-            c.setPosition(frag.position() + frag.length(), QTextCursor::KeepAnchor);
-            c.setCharFormat(cleared);
+            sized.append({frag.position(), frag.position() + frag.length(), cleared});
         }
+    }
+    for (const Sized &s : std::as_const(sized)) {
+        c.setPosition(s.start);
+        c.setPosition(s.end, QTextCursor::KeepAnchor);
+        c.setCharFormat(s.cleared);
     }
     return out;
 }
@@ -353,11 +569,17 @@ void bakeImageResources(QTextDocument *doc)
             const QVariant res = doc->resource(QTextDocument::ImageResource, QUrl(name));
             if (res.isValid())
                 doc->addResource(QTextDocument::ImageResource, QUrl(name), res);
+            // La que falta la busca Qt al pintar en el directorio de trabajo, y sale otra que se
+            // llame igual. Se le da el icono que pondría si tampoco estuviera ahí.
+            if (decodedImage(name, doc).isNull())
+                doc->addResource(QTextDocument::ImageResource, QUrl(name),
+                                 QImage(QStringLiteral(":/qt-project.org/styles/commonstyle/"
+                                                       "images/file-16.png")));
         }
     }
 }
 
-void clampImagesToWidth(QTextDocument *doc, qreal maxWidth, qreal dpiScale)
+void clampImagesToWidth(QTextDocument *doc, qreal maxWidth, qreal dpiScale, qreal maxHeight)
 {
     if (!doc || maxWidth <= 0 || dpiScale <= 0)
         return;
@@ -367,54 +589,63 @@ void clampImagesToWidth(QTextDocument *doc, qreal maxWidth, qreal dpiScale)
     // a unidades de formato; fijar aquí píxeles de dispositivo saldría re-escalado
     // otra vez y la imagen quedaría gigante.
     const qreal maxFormatWidth = maxWidth / dpiScale;
+    const qreal maxFormatHeight = maxHeight / dpiScale;
+    // Lo que va a medir, o nulo si no se puede saber (remota/ilegible). Con una sola medida
+    // fijada, la otra sale de la proporción.
+    const auto sizeOf = [doc](const QTextImageFormat &fmt) {
+        QSizeF size(fmt.width(), fmt.height());
+        if (size.width() > 0 && size.height() > 0)
+            return size;
+        const QSizeF own = decodedImage(fmt.name(), doc).size();
+        if (own.isEmpty())
+            return QSizeF(qMax(0.0, size.width()), qMax(0.0, size.height()));
+        if (size.width() > 0)
+            return QSizeF(size.width(), size.width() * own.height() / own.width());
+        if (size.height() > 0)
+            return QSizeF(size.height() * own.width() / own.height(), size.height());
+        return own;
+    };
     // Recoge primero y aplica después: cambiar formatos no mueve texto, pero no
     // conviene editar mientras se itera sobre los fragmentos.
     struct Clamp { int start; int length; QTextImageFormat fmt; };
     QList<Clamp> clamps;
+    mdimagefit::ColumnNeeds columns;
     for (QTextBlock b = doc->begin(); b.isValid(); b = b.next()) {
         for (auto it = b.begin(); it != b.end(); ++it) {
             const QTextFragment frag = it.fragment();
             if (!frag.isValid() || !frag.charFormat().isImageFormat())
                 continue;
             QTextImageFormat fmt = frag.charFormat().toImageFormat();
-
-            // Anchura con la que la maqueta va a pintarla: la fijada en el formato
-            // (unidades de documento, tal cual) o, si no hay, la intrínseca del
-            // recurso escalada al dpi del dispositivo.
-            // Anchura en unidades de formato: la explícita, o la intrínseca del
-            // recurso (que la maqueta usa tal cual como base antes del re-escalado).
-            qreal width = fmt.width();
-            if (width <= 0) {
-                const QVariant res =
-                    doc->resource(QTextDocument::ImageResource, QUrl(fmt.name()));
-                QImage img = qvariant_cast<QImage>(res);
-                if (img.isNull()) {
-                    const QPixmap pm = qvariant_cast<QPixmap>(res);
-                    if (!pm.isNull())
-                        img = pm.toImage();
-                }
-                if (img.isNull())
-                    continue;  // no se puede medir (remota/ilegible): se deja estar
-                width = img.width();
-            }
-            if (width <= maxFormatWidth)
+            const QSizeF size = sizeOf(fmt);
+            if (size.width() <= 0)
+                continue;
+            const qreal room = mdimagefit::availableWidth(
+                b, maxFormatWidth, size.width(),
+                [&sizeOf](const QTextImageFormat &other) { return sizeOf(other).width(); },
+                &columns);
+            qreal scale = qMin(1.0, qMax(1.0, room) / size.width());
+            if (maxFormatHeight > 0 && size.height() * scale > maxFormatHeight)
+                scale = maxFormatHeight / size.height();
+            if (scale >= 1.0)
                 continue;
 
             // Solo la anchura: si la altura estaba en automático, sigue en
             // automático y la proporción se conserva sola; si estaba fijada, se
             // reescala con el mismo factor.
             if (fmt.height() > 0)
-                fmt.setHeight(fmt.height() * maxFormatWidth / width);
-            fmt.setWidth(maxFormatWidth);
+                fmt.setHeight(fmt.height() * scale);
+            fmt.setWidth(size.width() * scale);
             clamps.append({frag.position(), frag.length(), fmt});
         }
     }
+    QTextCursor cursor(doc);
+    cursor.beginEditBlock();  // una sola maqueta, no una por imagen
     for (const Clamp &c : clamps) {
-        QTextCursor cursor(doc);
         cursor.setPosition(c.start);
         cursor.setPosition(c.start + c.length, QTextCursor::KeepAnchor);
         cursor.setCharFormat(c.fmt);
     }
+    cursor.endEditBlock();
 }
 
 void paintDocumentPage(QPainter *painter, QTextDocument *doc, const QRectF &pageBody)
@@ -427,7 +658,10 @@ void paintDocumentPage(QPainter *painter, QTextDocument *doc, const QRectF &page
     // el color de texto del tema sobre el blanco del papel.
     QAbstractTextDocumentLayout::PaintContext ctx;
     ctx.palette.setColor(QPalette::Text, Qt::black);
-    ctx.clip = pageBody;
+    ctx.palette.setColor(QPalette::WindowText, Qt::black);  // el de las rayas
+    // Un punto menos: si no, se pintaría también lo que empieza justo en la hoja siguiente, y de
+    // una imagen queda una raya.
+    ctx.clip = pageBody.adjusted(0, 0, 0, -1);
     painter->save();
     painter->setClipRect(pageBody, Qt::IntersectClip);
     doc->documentLayout()->draw(painter, ctx);
@@ -444,47 +678,323 @@ bool isCompletePdf(const QString &path)
     return file.read(64).trimmed().endsWith("%%EOF");
 }
 
+namespace {
+
+// Lo que en pantalla se arregla desplazándose y en el papel no: las líneas de código y las
+// palabras muy largas se parten. Y Qt lleva a la resolución de la impresora las letras, las
+// listas y los márgenes de arriba y abajo, pero no los de los lados: a 1200 ppp se quedaban en
+// nada, y las citas perdían la sangría.
+void fitBlocksToPaper(QTextDocument *doc, qreal dpiScale)
+{
+    QTextOption option = doc->defaultTextOption();
+    option.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
+    doc->setDefaultTextOption(option);
+    for (QTextBlock b = doc->begin(); b.isValid(); b = b.next()) {
+        QTextBlockFormat format = b.blockFormat();
+        format.setNonBreakableLines(false);
+        format.setLeftMargin(format.leftMargin() * dpiScale);
+        format.setRightMargin(format.rightMargin() * dpiScale);
+        QTextCursor(b).setBlockFormat(format);
+    }
+}
+
+// El hueco del texto en el papel: 2 cm por cada lado, o los márgenes elegidos si son mayores.
+QRectF bodyOnPaper(const QPrinter &printer)
+{
+    const QRectF paper = printer.paperRect(QPrinter::DevicePixel);
+    const QRectF printable = printer.pageRect(QPrinter::DevicePixel);
+    // En una hoja muy pequeña, dos centímetros serían media hoja.
+    const qreal x = qMin(printer.logicalDpiX() * 2.0 / 2.54, paper.width() / 6);
+    const qreal y = qMin(printer.logicalDpiY() * 2.0 / 2.54, paper.height() / 6);
+    return printable.intersected(paper.adjusted(x, y, -x, -y));
+}
+
+// Una línea de texto del documento, con lo que ocupa a lo alto.
+struct PaperLine {
+    QTextBlock block;
+    qreal top;
+    qreal bottom;
+};
+
+// Las líneas con algo que ver, también las de las celdas.
+QList<PaperLine> visibleLines(const QTextDocument *doc)
+{
+    QList<PaperLine> out;
+    for (QTextBlock b = doc->begin(); b.isValid(); b = b.next()) {
+        const QTextLayout *layout = b.layout();
+        // Sin líneas no está colocado, y preguntar su sitio cerraría el programa: pasa a partir de unas
+        // 690 hojas, donde Qt deja de maquetar.
+        if (!b.isVisible() || layout->lineCount() == 0
+            || (b.length() <= 1 && !b.textList()
+                && !b.blockFormat().hasProperty(QTextFormat::BlockTrailingHorizontalRulerWidth)))
+            continue;
+        const qreal top = doc->documentLayout()->blockBoundingRect(b).top();
+        for (int i = 0; i < layout->lineCount(); ++i) {
+            const QTextLine line = layout->lineAt(i);
+            out.append({b, top + line.y(), top + line.y() + line.height()});
+        }
+    }
+    return out;
+}
+
+// ¿Quedaría la línea partida si una hoja empezara en `y`?
+bool isCutAt(const PaperLine &line, qreal y)
+{
+    return line.top < y - 1 && line.bottom > y + 1;
+}
+
+// Qt reparte las líneas de una celda entre las hojas como si estuviera alineada arriba, y luego la baja
+// para centrarla: las que caían al final de una hoja quedaban cortadas. Esas celdas van arriba,
+// que no cambia la altura de las filas.
+void raiseCutCells(QTextDocument *doc, qreal pageHeight)
+{
+    QList<std::pair<QTextTable *, int>> cut;  // la tabla y una posición de la celda
+    for (const PaperLine &line : visibleLines(doc)) {
+        if (!isCutAt(line, std::ceil((line.top + 1) / pageHeight) * pageHeight))
+            continue;
+        // También las celdas en las que esté su tabla, que la bajan con ellas.
+        const QTextCursor cursor(line.block);
+        for (QTextFrame *f = cursor.currentFrame(); f; f = f->parentFrame()) {
+            auto *table = qobject_cast<QTextTable *>(f);
+            if (!table)
+                continue;
+            const int at = table->cellAt(line.block.position()).firstPosition();
+            if (!cut.contains(std::pair(table, at)))
+                cut.append({table, at});
+        }
+    }
+    QTextCursor edit(doc);
+    edit.beginEditBlock();  // una sola maqueta, no una por celda
+    for (const auto &[table, at] : std::as_const(cut)) {
+        QTextTableCell cell = table->cellAt(at);
+        QTextCharFormat format = cell.format();
+        if (format.verticalAlignment() == QTextCharFormat::AlignMiddle
+            || format.verticalAlignment() == QTextCharFormat::AlignBottom) {
+            format.setVerticalAlignment(QTextCharFormat::AlignTop);
+            cell.setFormat(format);
+        }
+    }
+    edit.endEditBlock();
+}
+
+}  // namespace
+
+// A qué altura del documento empieza cada hoja, y al final, dónde acaba la última. Qt redondea la
+// hoja en la que está (QFixed solo tiene 64 partes), y a menos de 1/128 del final cree que ya es la
+// siguiente: el párrafo empieza ahí, con su primera línea cortada entre las dos. Esa línea va entera en la
+// segunda: su hoja empieza un poco antes, en el margen. No si así se cortara otra línea.
+QList<qreal> pageTops(const QTextDocument *doc, qreal pageHeight, int pages)
+{
+    QList<qreal> tops;
+    for (int page = 0; page <= pages; ++page)
+        tops << page * pageHeight;
+    const QList<PaperLine> lines = visibleLines(doc);
+    QHash<int, qreal> earlier;
+    for (const PaperLine &line : lines) {
+        // Una línea vacía no se ve, y la que Qt deja tras una tabla está encima de su última fila: no
+        // entran en `lines`.
+        const int next = int((line.top + 1) / pageHeight) + 1;
+        const qreal end = next * pageHeight;
+        if (next < pages && isCutAt(line, end) && end - line.top < pageHeight / 64
+            && !QTextCursor(line.block).currentTable())
+            earlier[next] = qMin(line.top, earlier.value(next, line.top));
+    }
+    for (const PaperLine &line : lines) {
+        const auto it = earlier.constFind(int((line.top + 1) / pageHeight) + 1);
+        if (it != earlier.cend() && isCutAt(line, *it))
+            earlier.erase(it);
+    }
+    for (auto it = earlier.cbegin(); it != earlier.cend(); ++it)
+        tops[it.key()] = it.value();
+    return tops;
+}
+
+namespace {
+
+// En qué hoja, desde 1, está una altura. Lo que queda a menos de un punto de la siguiente es ya de ella.
+int pageAt(qreal y, const QList<qreal> &tops)
+{
+    return int(std::upper_bound(tops.cbegin(), tops.cend(), y + 1) - tops.cbegin());
+}
+
+// Un párrafo que empieza en una hoja y sigue en otra.
+struct Continued {
+    QTextBlock block;
+    QPointF origin;       // el de su maqueta, en el documento
+    bool behind = false;  // ¿hay algún fondo detrás?
+};
+
+// Los párrafos que Qt pintaría en una hoja con líneas que son de la anterior, por hojas: al menos pinta la
+// última, tapada por el recorte, y en un PDF ese texto está dos veces para quien lo copia, lo
+// busca o lo escucha.
+QHash<int, QList<Continued>> continuedBlocks(const QTextDocument *doc, const QList<qreal> &tops)
+{
+    QHash<int, QList<Continued>> out;
+    for (QTextBlock b = doc->begin(); b.isValid(); b = b.next()) {
+        const QTextLayout *layout = b.layout();
+        if (!b.isVisible() || layout->lineCount() == 0
+            || b.blockFormat().hasProperty(QTextFormat::BlockTrailingHorizontalRulerWidth))
+            continue;
+        const QPointF origin = doc->documentLayout()->blockBoundingRect(b).topLeft();
+        const QRectF lines = layout->boundingRect().translated(origin);
+        // Donde acaba la primera línea: hasta ahí, el número o la viñeta los tiene que pintar Qt.
+        const QTextLine line = layout->lineAt(0);
+        const int first = pageAt(origin.y() + line.y() + line.height() - 2, tops);
+        const int last = pageAt(lines.bottom(), tops);
+        if (first >= last)
+            continue;
+        bool behind = doc->rootFrame()->frameFormat().background().style() != Qt::NoBrush;
+        bool repeated = false;
+        const QTextCursor cursor(b);
+        for (QTextFrame *f = cursor.currentFrame(); f && f != doc->rootFrame(); f = f->parentFrame()) {
+            behind = behind || f->frameFormat().background().style() != Qt::NoBrush;
+            if (auto *table = qobject_cast<QTextTable *>(f)) {
+                const QTextTableCell cell = table->cellAt(b.position());
+                behind = behind || cell.format().background().style() != Qt::NoBrush;
+                // La cabecera la repite Qt en cada hoja: ahí sí tiene que salir.
+                repeated = repeated || cell.row() < table->format().headerRowCount();
+            }
+        }
+        if (repeated)
+            continue;
+        for (int page = first + 1; page <= last; ++page)
+            out[page] << Continued{b, origin, behind};
+    }
+    return out;
+}
+
+// Lo que se ve de `part` en la franja `pageBody`. El número o la viñeta quedaron en la primera hoja.
+void paintContinued(QPainter *painter, const Continued &part, const QRectF &pageBody)
+{
+    const QTextLayout *layout = part.block.layout();
+    painter->save();
+    painter->setClipRect(pageBody, Qt::IntersectClip);
+    const QBrush background = part.block.blockFormat().background();
+    if (background.style() != Qt::NoBrush)
+        painter->fillRect(layout->boundingRect().translated(part.origin), background);
+    for (int i = 0; i < layout->lineCount(); ++i) {
+        const QTextLine line = layout->lineAt(i);
+        const qreal top = part.origin.y() + line.y();
+        if (top + line.height() > pageBody.top() + 1 && top < pageBody.bottom() - 1)
+            line.draw(painter, part.origin);
+    }
+    painter->restore();
+}
+
+// Qt deja de maquetar al llegar a esta altura (QFIXED_MAX), y lo que falte no sale: a 1200 ppp son unas
+// 690 hojas. Con menos resolución caben más, así que se baja antes de empezar, según lo que se calcula
+// que ocupará el documento. El texto y las líneas siguen siendo vectores: en un PDF no se nota.
+void fitResolution(QPrinter *printer, const QTextDocument *doc)
+{
+    constexpr qreal kMaxHeight = 8388607.0;
+    constexpr int kMinResolution = 150;
+    constexpr qreal kMargin = 2.0;  // interlineado, letra de los títulos, palabras que no parten
+    const QFontMetricsF fm(doc->defaultFont(), printer);
+    const QRectF body = bodyOnPaper(*printer);
+    const qreal charsPerLine = qMax<qreal>(1.0, body.width() / qMax<qreal>(1.0, fm.averageCharWidth()));
+    qreal height = 0.0;
+    for (QTextBlock block = doc->begin(); block.isValid(); block = block.next()) {
+        const QString text = block.text();
+        height += (std::floor(text.size() / charsPerLine) + 2.0 + text.count(QChar::LineSeparator))
+                  * fm.height() * kMargin;
+        height += text.count(QChar::ObjectReplacementCharacter) * body.height();
+    }
+    int resolution = printer->resolution();
+    while (height > kMaxHeight && resolution / 2 >= kMinResolution) {
+        resolution /= 2;
+        height /= 2.0;
+    }
+    if (resolution != printer->resolution())
+        printer->setResolution(resolution);
+}
+
+}  // namespace
+
 void paintPaginated(QPrinter *printer, QTextDocument *doc, bool footerPageNumbers)
 {
     if (!printer || !doc)
         return;
-    QPainter painter(printer);
-    if (!painter.isActive())
-        return;
+    fitResolution(printer, doc);
+    const QRectF printable = printer->pageRect(QPrinter::DevicePixel);
+    QRectF body = bodyOnPaper(*printer);
+    // Franja del pie: dos alturas de línea de la fuente por defecto (aire + texto). Va en el
+    // margen; solo le quita sitio al texto si ahí no cabe.
+    const QFontMetricsF fm(doc->defaultFont(), printer);
+    const qreal footerH = footerPageNumbers ? fm.height() * 2.0 : 0.0;
+    body.setBottom(qMin(body.bottom(), printable.bottom() - footerH));
+    body.setHeight(qMax<qreal>(1.0, body.height()));
+    body = body.toRect();  // con decimales asomaría en una hoja el borde de la siguiente
+
+    // La maqueta pinta una imagen sin tamaño explícito a razón de dpi del dispositivo / dpi
+    // lógico de la pantalla (el «96» de qt_defaultDpi, salvo escritorios con otra densidad).
+    const QScreen *screen = QGuiApplication::primaryScreen();
+    const qreal screenDpi = screen ? screen->logicalDotsPerInchX() : 96.0;
+    const qreal dpiScale = printer->logicalDpiX() / qMax<qreal>(1.0, screenDpi);
+    // En la línea de la imagen hace falta algo más que la imagen: si no cabe, Qt la trocea.
+    clampImagesToWidth(doc, body.width(), dpiScale,
+                       qMax<qreal>(1.0, body.height() - 2 * fm.height()));
+    fitBlocksToPaper(doc, dpiScale);
+
     // Métricas del dispositivo de impresión: la maqueta usa su DPI (como hace el
     // propio QTextDocument::print internamente).
     doc->documentLayout()->setPaintDevice(printer);
+    doc->setDocumentMargin(0);  // los márgenes son los de la hoja
+    doc->setPageSize(body.size());
 
-    const QRectF printable = printer->pageRect(QPrinter::DevicePixel);
-    // Franja del pie: dos alturas de línea de la fuente por defecto (aire + texto).
-    const QFontMetricsF fm(doc->defaultFont(), printer);
-    const qreal footerH = footerPageNumbers ? fm.height() * 2.0 : 0.0;
-    const QSizeF bodySize(printable.width(), qMax<qreal>(1.0, printable.height() - footerH));
-    doc->setPageSize(bodySize);
-
+    doc->pageCount();  // la maqueta entera, de una vez
+    raiseCutCells(doc, body.height());
     const int pages = qMax(1, doc->pageCount());
-    painter.translate(printable.topLeft());  // (0,0) = esquina de la zona imprimible
-    for (int i = 0; i < pages; ++i) {
-        if (i > 0)
+    const QPageRanges ranges = printer->pageRanges();
+    QList<int> wanted;
+    for (int page = 1; page <= pages; ++page)
+        if (ranges.isEmpty() || ranges.contains(page))
+            wanted << page;
+    if (wanted.isEmpty())
+        return;
+
+    const QList<qreal> tops = pageTops(doc, body.height(), pages);
+    QHash<int, QList<Continued>> continued = continuedBlocks(doc, tops);
+
+    QPainter painter(printer);
+    if (!painter.isActive())
+        return;
+    painter.translate(body.topLeft() - printable.topLeft());  // el pintor parte de lo imprimible
+    for (const int page : std::as_const(wanted)) {
+        if (page != wanted.first())
             printer->newPage();
-        // Contenido de la página i: se desplaza su franja al origen y se recorta a
-        // la altura del cuerpo (para que no invada el pie ni la página siguiente).
         painter.save();
-        const QRectF pageBody(0, bodySize.height() * i, bodySize.width(), bodySize.height());
-        painter.setClipRect(QRectF(0, 0, bodySize.width(), bodySize.height()));
-        painter.translate(0, -pageBody.top());
+        // La vista previa graba cada hoja y la repite en un pintor con la tinta del tema. El
+        // negro es la de partida y no se grabaría: hay que llegar a él desde otra.
+        painter.setPen(Qt::white);
+        painter.setPen(Qt::black);
+        // Contenido de la página: se desplaza su franja al origen y se recorta a
+        // la altura del cuerpo (para que no invada el pie ni la página siguiente).
+        const QRectF pageBody(0, tops.at(page - 1), body.width(), tops.at(page) - tops.at(page - 1));
+        painter.save();
+        painter.translate(0, -body.height() * (page - 1));
+        // Lo que viene de la hoja anterior se pinta aquí, sin las líneas que ya han salido. Va lo
+        // primero, para que el texto siga en orden, salvo que lo tapara el fondo de una tabla.
+        QList<Continued> &parts = continued[page];
+        for (Continued &part : parts) {
+            part.block.setVisible(false);  // solo lo mira el dibujo: no recoloca nada
+            if (!part.behind)
+                paintContinued(&painter, part, pageBody);
+        }
         paintDocumentPage(&painter, doc, pageBody);
+        for (Continued &part : parts) {
+            part.block.setVisible(true);
+            if (part.behind)
+                paintContinued(&painter, part, pageBody);
+        }
         painter.restore();
         // Pie con el número de página, centrado bajo el cuerpo.
         if (footerPageNumbers) {
-            painter.save();
             painter.setFont(doc->defaultFont());
-            painter.setPen(Qt::black);  // el pie es tinta, no color de tema
-            const QRectF footer(0, bodySize.height(), printable.width(), footerH);
-            painter.drawText(footer, Qt::AlignHCenter | Qt::AlignVCenter,
-                             mdprintdecor::pageNumberText(i + 1, pages));
-            painter.restore();
+            painter.drawText(QRectF(0, body.height(), body.width(), footerH),
+                             Qt::AlignHCenter | Qt::AlignVCenter,
+                             mdprintdecor::pageNumberText(page, pages));
         }
+        painter.restore();
     }
 }
 

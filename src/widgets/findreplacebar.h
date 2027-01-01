@@ -68,10 +68,15 @@ private:
     // Construye y valida la regex del campo de búsqueda (con la sensibilidad a
     // mayúsculas del checkbox). false y avisa por statusMessage si es inválida.
     bool buildRegex(QRegularExpression *re);
-    // ¿La selección de `c` es una de las coincidencias del término actual?
-    bool selectionMatches(const QTextCursor &c) const;
+    // Cuál de las coincidencias del término actual es la selección de `c`; -1 si ninguna.
+    qsizetype selectedMatch(const QTextCursor &c) const;
     // Todas las coincidencias del término actual en el editor (vacío si no hay término).
     QList<mdfind::Match> currentMatches() const;
+    // Las mismas, con las que caen en el aviso o la imagen de un diagrama.
+    QList<mdfind::Match> allMatches() const;
+    bool isInPreview(const mdfind::Match &match) const;
+    // Lo que va en el sitio de cada una, en el mismo orden.
+    QStringList currentReplacements() const;
     // Recalcula las coincidencias, actualiza el contador «N de M» y emite
     // highlightMatches. No mueve el cursor.
     void updateMatches();

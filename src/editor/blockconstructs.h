@@ -9,6 +9,7 @@
 #include <QTextCharFormat>
 #include <QTextDocumentFragment>
 
+class QTextBlock;
 class QTextEdit;
 class QTextCursor;
 
@@ -21,8 +22,12 @@ namespace mdblock {
 QString addBlockquoteMarkers(const QString &markdown);
 /// Quita el "> " (o ">") inicial de cada línea.
 QString removeBlockquoteMarkers(const QString &markdown);
-/// Envuelve el texto plano en una valla de código ```.
-QString fenceCode(const QString &plainText);
+/// ¿Puede ser `block` un encabezado, un elemento de lista, código…? En un bloque de código sus
+/// marcas serían texto, y una celda de Markdown es una sola línea.
+bool admitsBlocks(const QTextBlock &block);
+/// El texto de la selección, que son bloques enteros, tal como se escribiría: las fórmulas con su
+/// TeX y las imágenes con su ruta, que en el documento son un dibujo.
+QString literalText(const QTextCursor &selection);
 
 } // namespace mdblock
 
@@ -50,6 +55,9 @@ public:
     }
 
 protected:
+    /// ¿Se puede poner o quitar donde está el cursor?
+    virtual bool allowedAt(const QTextCursor &) const { return true; }
+
     /// Pone o quita el constructo en la selección (ya expandida) cambiando solo el formato.
     /// \return false si no puede: que se rehaga el texto.
     virtual bool toggleInPlace(const QTextCursor &, bool) const { return false; }
@@ -93,6 +101,7 @@ public:
     bool continues(const QTextBlockFormat &a, const QTextBlockFormat &b) const override;
 
 protected:
+    bool allowedAt(const QTextCursor &cursor) const override;
     QTextDocumentFragment buildReplacement(const QTextCursor &selection,
                                            bool removing) const override;
     QTextBlockFormat blockFormat() const override;

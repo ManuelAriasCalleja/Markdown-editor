@@ -4,7 +4,9 @@
 #include <QTextBlock>
 #include <QTextCursor>
 #include <QTextDocument>
+#include <QTextEdit>
 #include <QTextFragment>
+#include <QTextTable>
 
 #include "charformatfix.h"
 #include "markdownrender.h"
@@ -33,6 +35,9 @@ private slots:
     void isIdempotent();
     void nullSafe();
     void appliedByRenderPipeline();
+    void wholeTableHeaderIsBold();
+    void typingInAnEmptyHeading_data();
+    void typingInAnEmptyHeading();
 };
 
 namespace {
@@ -165,6 +170,9 @@ void TestCharFormatFix::codeFollowsDocumentFontSize()
 
     QVERIFY(!formatOf(doc, QStringLiteral("code")).hasProperty(QTextFormat::FontPointSize));
     QVERIFY(!formatOf(doc, QStringLiteral("bloque")).hasProperty(QTextFormat::FontPointSize));
+    // Ni el del párrafo, que es el que toma lo que se pegue en él.
+    for (QTextBlock b = doc.begin(); b.isValid(); b = b.next())
+        QVERIFY(!b.charFormat().hasProperty(QTextFormat::FontPointSize));
 }
 
 // Lo que reconoce al código (familia monospace + fixed pitch) es justo lo que miran
@@ -253,6 +261,59 @@ void TestCharFormatFix::appliedByRenderPipeline()
     const QTextCharFormat tail = formatOf(doc, QStringLiteral("las vigilan"));
     QCOMPARE(tail.fontWeight(), int(QFont::Bold));
     QCOMPARE(adjustmentOf(tail), 2);
+}
+
+// Qt se deja la primera celda si la tabla va detrás de un bloque de código.
+void TestCharFormatFix::wholeTableHeaderIsBold()
+{
+    const QString md = QStringLiteral(
+        "```python\nx\n```\n\n|Uno|Dos `c` tres|\n|---|---|\n|a|b|\n");
+    QTextEdit editor;
+    mdrender::setMarkdownWithExtensions(&editor, md);
+    int header = 0;
+    for (QTextBlock b = editor.document()->begin(); b.isValid(); b = b.next()) {
+        const QTextTable *table = QTextCursor(b).currentTable();
+        if (!table)
+            continue;
+        const bool first = table->cellAt(b.position()).row() == 0;
+        for (auto it = b.begin(); !it.atEnd(); ++it) {
+            const QTextCharFormat format = it.fragment().charFormat();
+            if (format.fontFixedPitch())
+                continue;
+            header += first;
+            QCOMPARE(format.fontWeight() >= QFont::Bold, first);
+        }
+    }
+    QCOMPARE(header, 3);
+    QVERIFY(!mdtable::documentMarkdown(editor.document()).contains(QLatin1String("**")));
+}
+
+// Lo tecleado en un título vacío es título, también si abre el documento.
+void TestCharFormatFix::typingInAnEmptyHeading_data()
+{
+    QTest::addColumn<QString>("md");
+    QTest::addColumn<QString>("saved");
+    QTest::newRow("al principio") << "## \n\nx" << "## Hola\n\nx";
+    QTest::newRow("en medio") << "# T\n\n## \n\nx" << "# T\n\n## Hola\n\nx";
+    QTest::newRow("en una lista") << "- ## \n- b" << "- ## Hola\n- b";
+}
+
+void TestCharFormatFix::typingInAnEmptyHeading()
+{
+    QFETCH(QString, md);
+    QFETCH(QString, saved);
+    QTextEdit edit;
+    mdrender::setMarkdownWithExtensions(&edit, md);
+    QTextBlock block = edit.document()->begin();
+    while (block.isValid() && !(block.blockFormat().headingLevel() == 2 && block.text().isEmpty()))
+        block = block.next();
+    QVERIFY(block.isValid());
+    edit.setTextCursor(QTextCursor(block));
+    QTest::keyClicks(&edit, QStringLiteral("Hola"));
+    const QTextCharFormat format = edit.textCursor().charFormat();
+    QCOMPARE(format.fontWeight(), int(QFont::Bold));
+    QCOMPARE(format.intProperty(QTextFormat::FontSizeAdjustment), 2);
+    QCOMPARE(mdtable::documentMarkdown(edit.document()).trimmed(), saved);
 }
 
 QTEST_MAIN(TestCharFormatFix)

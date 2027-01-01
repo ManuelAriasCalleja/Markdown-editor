@@ -40,6 +40,10 @@ QString protect(const QString &markdown);
 /// documento ya cargado con `setMarkdown(protect(...))`. Idempotente.
 void renderPasses(QTextDocument *doc);
 
+/// Lo mismo que al abrir `markdown`, en un documento aparte (con su `baseUrl` ya puesta): para insertarlo
+/// en otro. `QTextDocumentFragment::fromMarkdown` se traga las etiquetas y lo que las sigue.
+void load(QTextDocument *doc, const QString &markdown);
+
 /// Conveniencia: `editor->setMarkdown(protect(markdown))` + `renderPasses`.
 void setMarkdownWithExtensions(QTextEdit *editor, const QString &markdown);
 
@@ -48,6 +52,14 @@ void setMarkdownWithExtensions(QTextEdit *editor, const QString &markdown);
 /// la ruta se rompe. Admite el destino envuelto en `<...>`. Nunca devuelve "".
 /// Función pura.
 QString imageAltFallback(const QString &destination);
+
+/// La ruta de un archivo, escrita como el destino de un enlace: es una dirección, y en ella `#` y `?`
+/// cortan el nombre y `%20` es un espacio.
+QString encodedPath(const QString &path);
+
+/// El destino de un enlace o de una imagen, entre `<...>` si lleva espacios o paréntesis, que lo
+/// cortarían.
+QString linkDestination(const QString &destination);
 
 /// Sintaxis Markdown de una imagen (`![alt](destino)`) lista para insertar en el
 /// editor. Dos reglas que no son opcionales, las dos porque si no la imagen SE

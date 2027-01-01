@@ -18,12 +18,13 @@ struct Continuation {
     bool isItem = false;   ///< la línea es un ítem de lista o tarea
     bool empty = false;    ///< el ítem no tiene contenido tras el marcador
     QString nextPrefix;    ///< sangría + marcador para el ítem siguiente
+    int contentStart = 0;  ///< dónde empieza el texto, detrás del marcador y la casilla
 };
 
 /// Analiza una línea de Markdown. Reconoce viñetas (`-`, `*`, `+`), listas
 /// numeradas (`1.`/`1)`) y tareas (`- [ ]`/`- [x]`). En `nextPrefix` devuelve la
 /// misma sangría y marcador, con el número incrementado y la casilla de tarea
-/// siempre sin marcar.
+/// siempre sin marcar. Una raya (`- - -`) no es un ítem.
 Continuation analyze(const QString &line);
 
 } // namespace mdlist

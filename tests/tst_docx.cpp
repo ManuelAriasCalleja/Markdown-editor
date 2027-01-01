@@ -15,6 +15,7 @@
 #include <QTextCursor>
 #include <QTextDocument>
 #include <QTextEdit>
+#include <QTextList>
 #include <QTextTable>
 #include <QUrl>
 #include <QXmlStreamReader>
@@ -75,6 +76,15 @@ private slots:
     void taskMarkersAreEmitted();
     void hyperlinkTargetsTravelInRelationships();
     void twoDFormulaLeavesNoObjectCharacter();
+    void eachNumberedListHasItsOwnNumbering();
+    void tallImageFitsThePage();
+    void linkedImageKeepsItsLink();
+    void imagesCarryTheirAltText();
+    void blockPropertiesAddUp_data();
+    void blockPropertiesAddUp();
+    void quotedTableIsIndentedAndLeavesNoBar();
+    void codeKeepsItsColors();
+    void internalLinksJumpToABookmark();
 
     // --- Importación (Pandoc + ficheros .docx de prueba) ---
     void fixtureFilesAreRealPackages();
@@ -231,8 +241,9 @@ QString TestDocx::importWithPandoc(const QString &name, const QString &mediaDir)
     }
     // Mismo post-proceso que MainWindow: sin él, ni las imágenes ni las tablas que
     // GFM no expresa llegan al editor.
-    return mdimport::htmlTablesToMarkdown(
-        mdimport::repairImages(QString::fromUtf8(pandoc.readAllStandardOutput())));
+    return mdimport::inlineTagsToMarkdown(mdimport::repairImages(
+        mdimport::htmlTablesToMarkdown(QString::fromUtf8(pandoc.readAllStandardOutput())), mediaDir,
+        QFileInfo(fixture(name)).absolutePath()));
 }
 
 // ===========================================================================
@@ -738,6 +749,203 @@ void TestDocx::twoDFormulaLeavesNoObjectCharacter()
     QVERIFY(QString::fromUtf8(xml).contains(QStringLiteral("<w:vertAlign w:val=\"subscript\"/>")));
 }
 
+// Dos listas con el mismo numId son para Word la misma, y la segunda seguía la cuenta de la primera.
+void TestDocx::eachNumberedListHasItsOwnNumbering()
+{
+    QTextDocument doc;
+    loadLikeEditor(&doc, QStringLiteral("1. uno\n2. dos\n\nPárrafo\n\n5. cinco\n6. seis\n\n"
+                                        "- a\n  1. x\n  2. y\n- b\n  1. z\n"));
+    QList<mdexport::DocxNumbering> numberings;
+    const QByteArray xml =
+        mdexport::toDocxDocumentXml(&doc, QString(), nullptr, nullptr, &numberings).toUtf8();
+    QCOMPARE(attributeValues(xml, QStringLiteral("numId"), kNsW, QStringLiteral("val")),
+             QStringList({"3", "3", "4", "4", "1", "5", "5", "1", "6"}));
+    QCOMPARE(numberings.size(), 4);
+
+    const QByteArray numbering = mdexport::docxNumberingXml(numberings);
+    QVERIFY(wellFormed(numbering));
+    QCOMPARE(attributeValues(numbering, QStringLiteral("startOverride"), kNsW,
+                             QStringLiteral("val")),
+             QStringList({"1", "5", "1", "1"}));
+    QCOMPARE(attributeValues(numbering, QStringLiteral("lvlOverride"), kNsW,
+                             QStringLiteral("ilvl")),
+             QStringList({"0", "0", "1", "1"}));
+    QCOMPARE(attributeValues(numbering, QStringLiteral("num"), kNsW, QStringLiteral("numId")),
+             QStringList({"1", "2", "3", "4", "5", "6"}));
+
+    // El elemento que empieza por una tabla también cuenta, y lo que la sigue dentro de él no es otro.
+    for (const char *inside : {"", "\n   sigue\n"}) {
+        QTextDocument table;
+        loadLikeEditor(&table, QStringLiteral("1. uno\n2. | A |\n   |---|\n   | 1 |\n")
+                                   + QLatin1String(inside) + QStringLiteral("3. tres\n4. cuatro\n"));
+        numberings.clear();
+        const QByteArray items =
+            mdexport::toDocxDocumentXml(&table, QString(), nullptr, nullptr, &numberings).toUtf8();
+        QCOMPARE(attributeValues(items, QStringLiteral("numId"), kNsW, QStringLiteral("val")),
+                 QStringList({"3", "3", "3", "3"}));
+        QCOMPARE(numberings.size(), 1);
+        QCOMPARE(numberings.constFirst().start, 1);
+    }
+
+    // En un documento que tenga el número en la primera celda, los demás siguen su cuenta.
+    QTextDocument inCell;
+    QTextCursor c(&inCell);
+    QTextTable *table = c.insertTable(1, 1);
+    QTextCursor cell = table->cellAt(0, 0).firstCursorPosition();
+    QTextList *list = cell.createList(QTextListFormat::ListDecimal);
+    c.movePosition(QTextCursor::End);
+    c.insertText(QStringLiteral("dos"));
+    list->add(c.block());
+    numberings.clear();
+    mdexport::toDocxDocumentXml(&inCell, QString(), nullptr, nullptr, &numberings);
+    QCOMPARE(numberings.size(), 1);
+    QCOMPARE(numberings.constFirst().start, 2);
+}
+
+// Lo que no cabía a lo alto se cortaba por abajo.
+void TestDocx::tallImageFitsThePage()
+{
+    QTextDocument doc;
+    addImageResource(&doc, QStringLiteral("alta.png"), 600, 2600, qRgb(0, 0, 0));
+    QTextCursor(&doc).insertImage(QStringLiteral("alta.png"));
+    QList<mdexport::DocxImage> images;
+    const QByteArray xml = mdexport::toDocxDocumentXml(&doc, QString(), &images).toUtf8();
+    const double cx = attributeValues(xml, QStringLiteral("extent"), QString(),
+                                      QStringLiteral("cx")).value(0).toDouble();
+    const double cy = attributeValues(xml, QStringLiteral("extent"), QString(),
+                                      QStringLiteral("cy")).value(0).toDouble();
+    QVERIFY(cy > 0 && cy < 8863330);  // 16838 − 2×1440 twips
+    QVERIFY(qAbs(cy / cx - 2600.0 / 600.0) < 0.001);
+}
+
+void TestDocx::linkedImageKeepsItsLink()
+{
+    QTextDocument doc;
+    loadLikeEditor(&doc, QStringLiteral("[![ins](i.png)](https://x.com/a)\n"));
+    addImageResource(&doc, QStringLiteral("i.png"), 8, 8, qRgb(0, 0, 0));
+    QList<mdexport::DocxImage> images;
+    QList<mdexport::DocxHyperlink> links;
+    const QByteArray xml =
+        mdexport::toDocxDocumentXml(&doc, QString(), &images, &links).toUtf8();
+    QVERIFY(wellFormed(xml));
+    QCOMPARE(images.size(), 1);
+    QCOMPARE(links.size(), 1);
+    QCOMPARE(links.first().target, QStringLiteral("https://x.com/a"));
+    QVERIFY2(QString::fromUtf8(xml).contains(QRegularExpression(
+                 QStringLiteral("<w:hyperlink r:id=\"%1\"[^>]*><w:r><w:drawing>")
+                     .arg(links.first().relationshipId))),
+             xml.constData());
+}
+
+// La que no se puede traer deja su descripción; antes desaparecía sin rastro.
+void TestDocx::imagesCarryTheirAltText()
+{
+    QTextDocument doc;
+    loadLikeEditor(&doc, QStringLiteral(
+        "![Mi \"alt\"](i.png)![Mi \"alt\"](i.png) y ![remota](https://e.invalid/x.png)\n"));
+    addImageResource(&doc, QStringLiteral("i.png"), 8, 8, qRgb(0, 0, 0));
+    QList<mdexport::DocxImage> images;
+    const QByteArray xml = mdexport::toDocxDocumentXml(&doc, QString(), &images).toUtf8();
+    QCOMPARE(attributeValues(xml, QStringLiteral("docPr"), QString(), QStringLiteral("descr")),
+             QStringList({"Mi \"alt\"", "Mi \"alt\""}));  // y las dos, aunque sean la misma
+    QCOMPARE(wordText(xml), QStringLiteral(" y [remota]"));
+}
+
+// Un bloque puede ser varias cosas a la vez, y solo se escribía una.
+void TestDocx::blockPropertiesAddUp_data()
+{
+    QTest::addColumn<QString>("markdown");
+    QTest::addColumn<QString>("text");
+    QTest::addColumn<QStringList>("expected");
+    const QString bar = QStringLiteral("<w:pBdr><w:left ");
+    const QString shade = QStringLiteral("<w:shd ");
+    QTest::newRow("lista en una cita")
+        << "> - uno\n" << "uno"
+        << QStringList{"<w:numPr>", bar, "<w:ind w:left=\"1440\" w:hanging=\"360\"/>"};
+    QTest::newRow("encabezado en una cita")
+        << "> # uno\n" << "uno" << QStringList{"Heading1", bar, "<w:ind w:left=\"720\"/>"};
+    QTest::newRow("encabezado en una lista")
+        << "- # uno\n" << "uno" << QStringList{"Heading1", "<w:numPr>"};
+    QTest::newRow("codigo en una cita")
+        << "> ```\n> uno\n> ```\n" << "uno"
+        << QStringList{bar, shade, "<w:ind w:left=\"720\"/>"};
+    QTest::newRow("cita en una cita")
+        << "> a\n>\n> > uno\n" << "uno" << QStringList{bar, "<w:ind w:left=\"1440\"/>"};
+    QTest::newRow("segundo parrafo de un elemento")
+        << "- a\n\n  uno\n" << "uno" << QStringList{"\"ListContinue1\""};
+    QTest::newRow("codigo de un elemento")
+        << "- a\n  - b\n\n    ```\n    uno\n    ```\n" << "uno"
+        << QStringList{"\"ListContinue2\"", shade};
+}
+
+void TestDocx::blockPropertiesAddUp()
+{
+    QFETCH(QString, markdown);
+    QFETCH(QString, text);
+    QFETCH(QStringList, expected);
+    QTextDocument doc;
+    loadLikeEditor(&doc, markdown);
+    const QStringList paragraphs =
+        mdexport::toDocxDocumentXml(&doc, QString()).split(QStringLiteral("<w:p>"));
+    QString found;
+    for (const QString &paragraph : paragraphs)
+        if (paragraph.contains(QLatin1Char('>') + text + QLatin1Char('<')))
+            found = paragraph;
+    QVERIFY(!found.isEmpty());
+    for (const QString &piece : std::as_const(expected))
+        QVERIFY2(found.contains(piece), qPrintable(piece + QStringLiteral(" en ") + found));
+}
+
+void TestDocx::quotedTableIsIndentedAndLeavesNoBar()
+{
+    QTextEdit editor;
+    mdrender::setMarkdownWithExtensions(
+        &editor, QStringLiteral("> | a | b |\n> |---|---|\n> | c | d |\n"));
+    const QString xml = mdexport::toDocxDocumentXml(editor.document(), QString());
+    QVERIFY2(xml.contains(QStringLiteral("<w:tblInd w:w=\"720\" w:type=\"dxa\"/>")),
+             qPrintable(xml));
+    QVERIFY2(!xml.contains(QStringLiteral("<w:pBdr>")), qPrintable(xml));
+}
+
+// Los colores que hornea cloneForExport se perdían al escribir la línea entera de una vez.
+void TestDocx::codeKeepsItsColors()
+{
+    QTextDocument doc;
+    loadLikeEditor(&doc, QStringLiteral("```cpp\nint x;\n```\n"));
+    QTextCursor c(&doc);
+    c.movePosition(QTextCursor::NextCharacter, QTextCursor::KeepAnchor, 3);
+    QTextCharFormat blue;
+    blue.setForeground(QColor(0, 0, 255));
+    c.mergeCharFormat(blue);
+    const QString xml = mdexport::toDocxDocumentXml(&doc, QString());
+    QVERIFY2(xml.contains(QStringLiteral("<w:color w:val=\"0000FF\"/></w:rPr>"
+                                         "<w:t xml:space=\"preserve\">int</w:t>")),
+             qPrintable(xml));
+    QCOMPARE(xml.count(QStringLiteral("<w:color ")), 1);
+    QCOMPARE(wordText(xml.toUtf8()), QStringLiteral("int x;"));
+}
+
+void TestDocx::internalLinksJumpToABookmark()
+{
+    QTextEdit editor;
+    mdrender::setMarkdownWithExtensions(
+        &editor, QStringLiteral("[a](#sección-dos) [b](#seccion-dos) [c](#marca) [d](#nada)\n\n"
+                                "## Sección dos\n\nx <a id=\"marca\"></a> y\n"));
+    const std::unique_ptr<QTextDocument> flat(mdexport::cloneForExport(editor.document()));
+    QList<mdexport::DocxHyperlink> links;
+    const QByteArray xml =
+        mdexport::toDocxDocumentXml(flat.get(), QString(), nullptr, &links).toUtf8();
+    QVERIFY(wellFormed(xml));
+    const QStringList anchors =
+        attributeValues(xml, QStringLiteral("hyperlink"), kNsW, QStringLiteral("anchor"));
+    QStringList marks =
+        attributeValues(xml, QStringLiteral("bookmarkStart"), kNsW, QStringLiteral("name"));
+    QCOMPARE(marks.size(), 2);
+    QCOMPARE(anchors, QStringList({marks.at(0), marks.at(0), marks.at(1)}));
+    QVERIFY(marks.at(0) != marks.at(1));
+    QCOMPARE(links.size(), 1);  // el que no lleva a nada se queda como estaba
+}
+
 // ===========================================================================
 // IMPORTACIÓN (Pandoc + ficheros .docx de prueba)
 // ===========================================================================
@@ -1048,9 +1256,9 @@ void TestDocx::roundTripThroughPandocKeepsStructure()
              qPrintable(md));
 
     // La tabla vuelve con su fila de encabezado en su sitio (no una vacía delante):
-    // es lo que aporta el <w:tblHeader/> de la primera fila.
+    // es lo que aporta el <w:tblHeader/> de la primera fila. En negrita, como en pantalla.
     QVERIFY2(md.contains(QRegularExpression(
-                 QStringLiteral("^\\|\\s*Concepto\\s*\\|"),
+                 QStringLiteral("^\\|\\s*\\*\\*Concepto\\*\\*\\s*\\|"),
                  QRegularExpression::MultilineOption)),
              qPrintable(md));
 }

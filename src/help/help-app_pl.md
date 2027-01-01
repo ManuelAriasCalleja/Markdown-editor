@@ -42,8 +42,8 @@ serializowany do czystego Markdown.
 - **Plik → Otwórz…** (Ctrl+O) otwiera istniejący `.md`. Aplikacja zapamiętuje
   ostatnio otwarte w **Plik → Otwórz ostatnie**.
 - **Plik → Importuj** otwiera dokument z innego formatu, konwertując go na Markdown w
-  nowej karcie bez tytułu (oryginał pozostaje nienaruszony): **Z HTML…** (strona
-  internetowa), **Z EPUB…** (książka; rozdziały są czytane po kolei) oraz **Inne formaty
+  nowej karcie bez tytułu (oryginał pozostaje nienaruszony): **Z pliku HTML…** (strona
+  internetowa), **Z pliku EPUB…** (książka; rozdziały są czytane po kolei) oraz **Inne formaty
   (Pandoc)…** (DOCX, ODT, RTF, LaTeX, reStructuredText…, jeśli Pandoc jest zainstalowany).
   Działa najlepiej z prostą treścią; uwzględnia zadeklarowany zestaw znaków.
 - **Zapisz** (Ctrl+S) i **Zapisz jako…** (Ctrl+Shift+S) zapisują dokument w UTF-8.
@@ -92,7 +92,7 @@ Możesz mieć otwartych kilka dokumentów naraz, każdy w osobnej **karcie**:
   zamkniętą kartę (tylko te, które miały plik na dysku).
 - Etykieta pokazuje nazwę pliku i kropkę (•), gdy są niezapisane zmiany.
 - **Kliknięcie prawym przyciskiem** na karcie oferuje **Otwórz folder
-  zawierający**, **Kopiuj nazwę pliku** i **Kopiuj pełną ścieżkę**.
+  dokumentu**, **Kopiuj nazwę pliku** i **Kopiuj pełną ścieżkę**.
 - Przy zamykaniu aplikacji otwarte dokumenty są zapamiętywane i wszystkie otwierane
   ponownie przy następnym uruchomieniu.
 
@@ -113,7 +113,7 @@ Zaznacz fragment i nadaj formatowanie paskiem narzędzi lub menu **Format**:
 - **Wyróżnij** (Ctrl+Shift+H): otacza zaznaczenie znacznikami `==znacznik==`; tekst
   pojawia się z tłem wyróżnienia. Ponieważ `==` nie jest standardową składnią
   Markdown, zapisuje się jako zwykły tekst.
-- **Indeks górny** (Ctrl+Shift++) i **indeks dolny** (Ctrl+Shift+-): podnoszą lub
+- **Indeks górny** (Ctrl+Shift+E) i **Indeks dolny** (Ctrl+Shift+-): podnoszą lub
   obniżają zaznaczony tekst; zapisywane jako `^tekst^` i `~tekst~` (styl Pandoc).
 
 Przyciski paska odzwierciedlają formatowanie aktywne pod kursorem.
@@ -127,10 +127,11 @@ duplikować.
 spacji przekształca wiersz w miejscu (bez pozostawiania markera): `#` … `######` +
 spacja → nagłówek H1…H6; `>` → cytat; `-`, `*` lub `+` → lista punktowana;
 `1.` (lub `1)`) → lista numerowana. Daje ten sam format co pasek.
+Wewnątrz listy `[ ]` lub `[x]` + spacja → pole wyboru zadania.
 
 ## Nagłówki, listy i bloki
 
-- **Nagłówki** H1–H6 z **Format → Nagłówek** lub przez Ctrl+1 … Ctrl+6.
+- **Nagłówki** H1–H6 z **Format → H1** … **H6** lub przez Ctrl+1 … Ctrl+6.
   **Podnieś/obniż** nagłówek przy kursorze o jeden poziom przez
   Ctrl+Shift+[ / Ctrl+Shift+].
 - **Listy**: punktowane (Ctrl+Shift+U), numerowane (Ctrl+Shift+O) i zadań
@@ -143,13 +144,12 @@ spacja → nagłówek H1…H6; `>` → cytat; `-`, `*` lub `+` → lista punktow
   język bloku kodu (gdy kursor jest w jego wnętrzu), aby jego składnia została
   podświetlona.
 - Po **najechaniu** kursorem na blok kodu, w prawym górnym rogu pojawiają się jego **język** (kliknij, aby zmienić) i przycisk **kopiowania** kodu.
-- **Wcięcie**: **Format → Zwiększ/Zmniejsz wcięcie** (Ctrl+] / Ctrl+[) zagnieżdża
-  listy i cytaty.
+- **Wcięcie**: **Format → Zwiększ wcięcie** i **Zmniejsz wcięcie** (Ctrl+] / Ctrl+[) zagnieżdżają listy i cytaty.
 
 ## Przekształcanie tekstu i schowek
 
 - **Edycja → Przekształć tekst** zmienia wielkość liter: **WIELKIE LITERY**,
-  **małe litery** i **Kapitalizuj**. Działa na zaznaczeniu albo, gdy nic nie jest
+  **małe litery** i **Pierwsze litery wielkie**. Działa na zaznaczeniu albo, gdy nic nie jest
   zaznaczone, na słowie pod kursorem.
 - **Edycja → Sortuj wiersze** sortuje alfabetycznie zaznaczone wiersze. Tu
   zaznaczenie jest konieczne: bez niego nic się nie dzieje.
@@ -165,7 +165,7 @@ spacja → nagłówek H1…H6; `>` → cytat; `-`, `*` lub `+` → lista punktow
   Markdown, do wklejenia w innym edytorze Markdown lub w polu kodu.
 - Po wklejeniu **adresu URL** na zaznaczonym tekście tekst zostaje automatycznie
   podlinkowany.
-- **Edycja → Oczyść Markdown** normalizuje cały dokument za jednym razem: ujednolica
+- **Edycja → Wyczyść Markdown** normalizuje cały dokument za jednym razem: ujednolica
   punkty list do `-`, przycina spacje na końcu każdego wiersza, łączy nadmiarowe
   puste wiersze i poprawia odstęp po `#` w nagłówkach. Działa zachowawczo: nie
   rusza wnętrza bloków kodu.
@@ -232,12 +232,12 @@ za pomocą paru kliknięć: podpis, szablon tabeli, często powtarzane ostrzeże
 
 ## Tabele
 
-- Gdy kursor jest **wewnątrz tabeli**, nad nią pojawia się **pływający pasek** z przyciskami do wstawiania/usuwania wierszy i kolumn oraz wyrównywania kolumny.
+- Gdy kursor jest **wewnątrz tabeli**, nad edytorem pojawia się **rząd przycisków** do wstawiania/usuwania wierszy i kolumn oraz wyrównywania kolumny.
 - **Tab** przechodzi do następnej komórki, a **Shift+Tab** do poprzedniej; **Tab** w ostatniej komórce dodaje wiersz.
 - **Wstaw → Tabela…** pyta o wiersze i kolumny i tworzy tabelę w miejscu
   kursora.
 - **Wstaw → Tabela ze schowka** zamienia w tabelę dane TSV/CSV (kolumny rozdzielone
-  tabulatorami lub przecinkami) skopiowane z arkusza kalkulacyjnego lub pliku CSV.
+  tabulatorami, przecinkami lub średnikami) skopiowane z arkusza kalkulacyjnego lub pliku CSV.
 - Akcje menu **Tabela** (dodaj/usuń wiersz lub kolumnę, wyrównaj kolumnę) są
   aktywne tylko, gdy kursor jest w tabeli.
 - Wyrównanie kolumny (do lewej/środka/prawej) jest zachowywane przy zapisie jako
@@ -366,7 +366,7 @@ jego nazwy.
 
 ## Tryb bez rozpraszania
 
-**Widok → Bez rozpraszania** (F11) przechodzi na pełny ekran z ukrytym menu i
+**Widok → Tryb bez rozproszeń** (F11) przechodzi na pełny ekran z ukrytym menu i
 paskami oraz tekstem wyśrodkowanym w kolumnie do czytania. Struktura, jeśli jest
 widoczna, pozostaje przy środkowym bloku. ESC lub F11 wychodzą.
 
@@ -423,7 +423,7 @@ EPUB osadzany jest język dokumentu (z front matter `lang`/`language`, ustawieni
 aplikacji lub, w ostatniej kolejności, języka systemu). W PDF osadzane są tytuł i
 autor, gdy znajdują się we front matter (`title`, `author`).
 
-Możesz też wyeksportować **tylko zaznaczenie do PDF** i użyć **Podglądu wydruku**.
+Możesz też wyeksportować **tylko zaznaczenie do PDF** i użyć polecenia **Podgląd wydruku**.
 
 **Plik → Drukuj** (Ctrl+P) otwiera okno systemowe; **Drukuj zaznaczenie** drukuje
 tylko to, co zaznaczone.
@@ -434,9 +434,9 @@ stopce (`N / M`) przy drukowaniu i eksporcie do PDF.
 ## Motywy i wygląd
 
 - **Edycja → Preferencje…** (Ctrl+,) zbiera najczęstsze ustawienia (motyw, ciepłe światło, odstęp między wierszami, podświetlenie bieżącego wiersza, tryb skupienia, numery stron) w oknie z kartami.
-- **Widok → Motyw** oferuje Jasny, Ciemny, GitHub Light, GitHub Dark, Monokai, Wysoki kontrast, Solarized Light i Solarized Dark. **Podążaj za systemem** dopasowuje motyw jasny/ciemny do
+- **Widok → Motyw** oferuje Jasny, Ciemny, GitHub Light, GitHub Dark, Monokai, Wysoki kontrast, Solarized Light i Solarized Dark. **Zgodnie z systemem** dopasowuje motyw jasny/ciemny do
   systemu operacyjnego.
-- **Widok → Nocne ciepłe światło** przyciemnia błękity tła zależnie od godziny.
+- **Widok → Motyw → Ciepłe światło nocne** przyciemnia błękity tła zależnie od godziny.
 - **Widok → Interlinia** ustawia odstęp między wierszami w edytorze: Pojedyncza, 1,5 wiersza lub Podwójna.
 - **Widok → Podświetl bieżący wiersz** oznacza wiersz kursora subtelnym tłem.
 - **Powiększenie**: Ctrl+kółko myszy, Ctrl++ / Ctrl+- i **Rozmiar normalny**
@@ -476,7 +476,7 @@ proponuje odzyskanie tego, co pisałeś.
 | Kod w wierszu             | Ctrl+E           |
 | Odnośnik                  | Ctrl+K           |
 | Wyróżnij (==znacznik==)    | Ctrl+Shift+H     |
-| Indeks górny / dolny      | Ctrl+Shift++ / Ctrl+Shift+- |
+| Indeks górny / dolny      | Ctrl+Shift+E / Ctrl+Shift+- |
 | Wklej jako zwykły tekst   | Ctrl+Shift+V     |
 | Wklej jako Markdown       | Ctrl+Alt+V       |
 | Znajdź / Zamień           | Ctrl+F / Ctrl+H  |

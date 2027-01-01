@@ -12,6 +12,9 @@ class TestCommands : public QObject
 {
     Q_OBJECT
 private slots:
+    void fuzzyMatchIgnoresAccents();
+    void mnemonicsAreMadeUnique_data();
+    void mnemonicsAreMadeUnique();
     void fuzzyMatchSubsequence();
     void fuzzyMatchCaseInsensitive();
     void fuzzyMatchEmptyQuery();
@@ -153,6 +156,46 @@ void TestCommands::collectCapturesShortcut()
     QCOMPARE(cmds.size(), 1);
     QCOMPARE(cmds.at(0).shortcut,
              QKeySequence(Qt::CTRL | Qt::Key_S).toString(QKeySequence::NativeText));
+}
+
+void TestCommands::fuzzyMatchIgnoresAccents()
+{
+    const auto matches = [](const char *text, const char *query) {
+        return mdcommands::fuzzyMatch(QString::fromUtf8(text), QString::fromUtf8(query));
+    };
+    QVERIFY(matches("Estadísticas", "estadisticas"));
+    QVERIFY(matches("Estadísticas", "ESTADÍSTICAS"));
+    QVERIFY(matches("Formuła", "formula"));
+    QVERIFY(!matches("Fórmula", "formulas"));
+    // Y sale la primera la orden que se busca.
+    QList<mdcommands::Command> all;
+    for (const char *path : {"Editar › Transformar texto › MAYÚSCULAS", "Insertar › Fórmula…"})
+        all.append({QString::fromUtf8(path), QString(), nullptr});
+    QCOMPARE(mdcommands::filterCommands(all, QStringLiteral("formula")).constFirst().path,
+             all.at(1).path);
+}
+
+void TestCommands::mnemonicsAreMadeUnique_data()
+{
+    QTest::addColumn<QStringList>("texts");
+    QTest::addColumn<QStringList>("unique");
+    QTest::newRow("ya lo son") << QStringList{"&Uno", "Dos", "&Tres", ""}
+                               << QStringList{"&Uno", "Dos", "&Tres", ""};
+    QTest::newRow("se queda el primero") << QStringList{"Guardar &como", "Abrir &carpeta", "&Cerrar"}
+                                         << QStringList{"Guardar &como", "&Abrir carpeta", "C&errar"};
+    // Las que aún no han salido también cuentan.
+    QTest::newRow("no quita otra") << QStringList{"&Ab", "B&a", "&B"}
+                                   << QStringList{"&Ab", "Ba", "&B"};
+    QTest::newRow("& de verdad") << QStringList{"&R", "&R && D"} << QStringList{"&R", "R && &D"};
+    QTest::newRow("chino") << QStringList{QStringLiteral("文件(&A)"), QStringLiteral("视图(&A)...")}
+                           << QStringList{QStringLiteral("文件(&A)"), QStringLiteral("视图(&B)...")};
+}
+
+void TestCommands::mnemonicsAreMadeUnique()
+{
+    QFETCH(QStringList, texts);
+    QFETCH(QStringList, unique);
+    QCOMPARE(mdcommands::uniqueMnemonics(texts), unique);
 }
 
 QTEST_MAIN(TestCommands)

@@ -36,7 +36,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y \
             libgl1-mesa-dev libxkbcommon-x11-0 libfontconfig1 \
-            libfuse2 file \
+            libfuse2 file xvfb \
             libhunspell-dev
           # libhunspell-dev: sin él CMake deja HAVE_HUNSPELL sin definir y el
           # corrector viaja como un stub inerte — el programa anuncia corrector y
@@ -86,6 +86,9 @@ jobs:
           # que asignarse aquí, en el shell, no en un bloque env: arriba —
           # los `${{ env.* }}` se evalúan antes de que el action ejecute).
           export QMAKE="$QT_ROOT_DIR/bin/qmake6"
+          # El programa no enlaza QtSvg (solo usa sus plugins), y linuxdeploy decide qué
+          # plugins copiar por lo que se enlaza.
+          export EXTRA_QT_MODULES="svg"
 
           VERSION="${GITHUB_REF_NAME#v}"
           ./linuxdeploy-x86_64.AppImage \
@@ -123,8 +126,13 @@ jobs:
       # linuxdeploy no metiera, una librería sin desplegar— pasa las 70 pruebas y
       # llega igual al usuario, porque eso no es código, es el paquete.
       #
-      # Se arranca con el plugin `offscreen` (el runner no tiene servidor
-      # gráfico) y con un documento, para recorrer la ruta real de uso: arranque,
+      # Se arranca con el plugin de verdad, `xcb`, sobre un servidor gráfico virtual,
+      # y sin las variables con las que install-qt-action apunta al Qt del runner: con
+      # ellas, un plugin que faltara en el paquete se cargaba de ahí. Los que solo se
+      # cargan al hacer falta (el SVG, el JPEG) no impiden arrancar, así que
+      # se comprueba aparte que están (check-qt-plugins.sh).
+      #
+      # Se abre un documento, para recorrer la ruta real de uso: arranque,
       # traductores, sesión y carga del Markdown. El programa no tiene una opción
       # tipo `--version` que salga sola (su primer argumento es el archivo a
       # abrir), así que el criterio es: si sigue vivo a los 10 s, arrancó; si ha
@@ -132,13 +140,18 @@ jobs:
       - name: Smoke test (arrancar el AppImage con un documento)
         run: |
           set -u
+          ./scripts/check-qt-plugins.sh AppDir/usr/plugins xcb || exit 1
+          unset QT_PLUGIN_PATH LD_LIBRARY_PATH QT_ROOT_DIR
+          Xvfb :99 -screen 0 1280x800x24 > /dev/null 2>&1 &
+          export DISPLAY=:99
+          sleep 2
           printf '# Prueba\n\nTexto **con formato**, `código` y $E = mc^2$.\n' > smoke.md
           APPIMAGE="$(ls md-editor-*-x86_64.AppImage)"
 
           # Devuelve 0 si el programa sigue vivo tras arrancar. La salida va a
           # smoke.log para poder volcarla si falla.
           arranca() {
-            QT_QPA_PLATFORM=offscreen MD_EDITOR_NO_POPUPS=1 "$@" ./"$APPIMAGE" smoke.md > smoke.log 2>&1 &
+            QT_QPA_PLATFORM=xcb MD_EDITOR_NO_POPUPS=1 "$@" ./"$APPIMAGE" smoke.md > smoke.log 2>&1 &
             local pid=$!
             sleep 10
             if kill -0 "$pid" 2>/dev/null; then
@@ -242,12 +255,20 @@ jobs:
       # Qt del runner en el PATH, y una DLL que windeployqt hubiera olvidado se
       # encontraría por ahí: el paquete pasaría la prueba en el CI y fallaría en la
       # máquina del usuario. Por eso se ejecuta con un PATH mínimo (dist + system32),
-      # que es lo más parecido a un Windows limpio.
+      # que es lo más parecido a un Windows limpio, sin las variables que apuntan al Qt
+      # del runner y con el plugin nativo (hay sesión de escritorio: el ci.yml ya lo usa).
+      # Antes se miran los plugins, porque si falta el de plataforma Qt lo dice en una
+      # ventana y el proceso sigue vivo.
+      - name: Check Qt plugins
+        shell: bash
+        run: ./scripts/check-qt-plugins.sh dist windows
+
       - name: Smoke test (arrancar el .exe desplegado)
         shell: pwsh
         run: |
           Set-Content -Path smoke.md -Value "# Prueba`n`nTexto **con formato**, ``código`` y `$E = mc^2`$."
-          $env:QT_QPA_PLATFORM = 'offscreen'   # el runner no tiene escritorio
+          Remove-Item Env:QT_PLUGIN_PATH, Env:QT_ROOT_DIR -ErrorAction SilentlyContinue
+          $env:QT_QPA_PLATFORM = 'windows'
           $env:MD_EDITOR_NO_POPUPS = '1'       # ni avisos que nadie pueda cerrar
           $env:PATH = "$PWD\dist;$env:SystemRoot\System32;$env:SystemRoot"
           $p = Start-Process -FilePath dist\md-editor.exe -ArgumentList 'smoke.md' `
@@ -397,7 +418,10 @@ jobs:
       # macdeployqt copia los frameworks de Qt dentro del .app y crea un .dmg
       # con un fondo y la flecha hacia /Applications. Sin firma: el usuario
       # verá un warning de Gatekeeper la primera vez (Ctrl+clic → Abrir).
+      # El plugin de SVG lo copia porque en macOS el CMakeLists enlaza QtSvg.
       - name: Package as DMG
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
           # Diccionarios dentro del bundle (macOS tampoco tiene del sistema):
@@ -443,9 +467,13 @@ jobs:
             fi
           done
 
-          # 3. Y que arranque de verdad, con un documento y sin escritorio.
+          # 3. Los plugins de Qt están dentro, y no se cogen del Qt del runner.
+          ./scripts/check-qt-plugins.sh "$APP/Contents/PlugIns" cocoa || exit 1
+          unset QT_PLUGIN_PATH QT_ROOT_DIR DYLD_LIBRARY_PATH DYLD_FRAMEWORK_PATH
+
+          # 4. Y que arranque de verdad, con un documento y el plugin nativo.
           printf '# Prueba\n\nTexto **con formato**, `código` y $E = mc^2$.\n' > smoke.md
-          QT_QPA_PLATFORM=offscreen MD_EDITOR_NO_POPUPS=1 "$BIN" smoke.md > smoke.log 2>&1 &
+          QT_QPA_PLATFORM=cocoa MD_EDITOR_NO_POPUPS=1 "$BIN" smoke.md > smoke.log 2>&1 &
           pid=$!
           sleep 10
           if kill -0 "$pid" 2>/dev/null; then

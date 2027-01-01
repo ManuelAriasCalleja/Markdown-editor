@@ -1,13 +1,16 @@
 #include <QtTest>
 
+#include <QTextFrame>
 #include <QCheckBox>
 #include <QLabel>
 #include <QLineEdit>
 #include <QScrollBar>
+#include <QTextBlock>
 #include <QTextCursor>
 #include <QTextDocument>
 #include <QTextEdit>
 
+#include "diagramdoc.h"
 #include "find.h"
 #include "findreplacebar.h"
 
@@ -18,6 +21,15 @@ class TestFind : public QObject
 {
     Q_OBJECT
 private slots:
+    void regexCountsAccentedLettersAsLetters();
+    void wholeWordWithSigns();
+    void matchesNeverCrossCells_data();
+    void matchesNeverCrossCells();
+    void selectionWithHardSpaceIsFound();
+    void regexGroups_data();
+    void regexGroups();
+    void groupsWithObjectsAreLeftAlone();
+    void shiftFollowsEdits();
     void literalFindsAll();
     void caseInsensitiveByDefault();
     void caseSensitiveRespected();
@@ -37,6 +49,7 @@ private slots:
     void barCountLabelShowsOrdinal();
     void barEmitsHighlightMatches();
     void barReplaceAllReplacesAndRecounts();
+    void diagramPreviewsAreNotSearched();
 
     // Buscar al teclear: siempre hay una coincidencia actual, al principio la primera.
     void typingSelectsFirstMatch();
@@ -239,6 +252,30 @@ void TestFind::barReplaceAllReplacesAndRecounts()
     QCOMPARE(ed.toPlainText(), QStringLiteral("bb bb bb"));
     // Ya no queda "a": el contador lo refleja.
     QCOMPARE(bar.m_countLabel->text(), QStringLiteral("Sin coincidencias"));
+}
+
+// Reemplazar en el aviso de un diagrama lo cambiaba, y pasaba a ser texto del archivo.
+void TestFind::diagramPreviewsAreNotSearched()
+{
+    QTextEdit ed;
+    ed.setPlainText(QStringLiteral("no\naviso: no está, no\nno"));
+    QTextBlockFormat format;
+    format.setProperty(mddiagram::PreviewBlockProperty, true);
+    QTextCursor(ed.document()->findBlockByNumber(1)).setBlockFormat(format);
+    FindReplaceBar bar(&ed);
+    bar.findChild<QLineEdit *>(QStringLiteral("findEdit"))->setText(QStringLiteral("no"));
+    bar.findChild<QLineEdit *>(QStringLiteral("replaceEdit"))->setText(QStringLiteral("sí"));
+    bar.replaceAll();
+    QCOMPARE(ed.toPlainText(), QStringLiteral("sí\naviso: no está, no\nsí"));
+
+    // Con una regex, cada sitio lleva lo suyo aunque se haya saltado el aviso.
+    ed.setPlainText(QStringLiteral("x1\naviso x2\nx3"));
+    QTextCursor(ed.document()->findBlockByNumber(1)).setBlockFormat(format);
+    bar.m_regexCheck->setChecked(true);
+    bar.m_findEdit->setText(QStringLiteral("x(\\d)"));
+    bar.m_replaceEdit->setText(QStringLiteral("y$1"));
+    bar.replaceAll();
+    QCOMPARE(ed.toPlainText(), QStringLiteral("y1\naviso x2\ny3"));
 }
 
 static QPair<int, int> selectionOf(const QTextEdit &ed)
@@ -529,6 +566,156 @@ void TestFind::replaceAllIsNotQuadratic()
     bar.replaceAll();
     QVERIFY(cleared);
     QCOMPARE(ed.toPlainText().count(QStringLiteral("uno")), 0);
+}
+
+void TestFind::regexCountsAccentedLettersAsLetters()
+{
+    const QString text = QStringLiteral("El año pasado");
+    QCOMPARE(mdfind::findAll(text, QStringLiteral("\\w+"), true, false, false).size(), 3);
+    QVERIFY(mdfind::findAll(text, QStringLiteral("\\bo\\b"), true, false, false).isEmpty());
+}
+
+void TestFind::wholeWordWithSigns()
+{
+    const auto count = [](const char *text, const char *needle, bool regex = false) {
+        return mdfind::findAll(QString::fromUtf8(text), QString::fromUtf8(needle), regex, false,
+                               true).size();
+    };
+    QCOMPARE(count("C++ y C y C#", "C++"), 1);
+    QCOMPARE(count("C++ y C y C#", "C#"), 1);
+    QCOMPARE(count("ABC++ y C++", "C++"), 1);  // por el lado de la letra sí hay borde
+    QCOMPARE(count("(año) años", "(año)"), 1);
+    QCOMPARE(count("a-b", "-b"), 1);
+    QCOMPARE(count("sol solo", "sol?", true), 1);
+}
+
+void TestFind::matchesNeverCrossCells_data()
+{
+    QTest::addColumn<QString>("term");
+    QTest::addColumn<QString>("result");
+    // Los párrafos sueltos sí se unen; la tabla se queda entera.
+    QTest::newRow("salto") << "\\n" << "Lista:\na\nb\nc\nd\n_fin uno_fin dos";
+    QTest::newRow("de fuera adentro") << ":\\na" << "Lista:\na\nb\nc\nd\n\nfin uno\nfin dos";
+    QTest::newRow("dos celdas") << "b\\nc" << "Lista:\na\nb\nc\nd\n\nfin uno\nfin dos";
+    QTest::newRow("todo") << "[^x]+" << "_\n_\n_\n_\n_\n\n_\n_";
+}
+
+void TestFind::matchesNeverCrossCells()
+{
+    QFETCH(QString, term);
+    QFETCH(QString, result);
+    const QString md =
+        QStringLiteral("Lista:\n\n| a | b |\n|---|---|\n| c | d |\n\nfin uno\n\nfin dos\n");
+    for (const bool all : {true, false}) {
+        QTextEdit ed;
+        ed.setMarkdown(md);
+        FindReplaceBar bar(&ed);
+        bar.m_regexCheck->setChecked(true);
+        bar.m_findEdit->setText(term);
+        bar.m_replaceEdit->setText(QStringLiteral("_"));
+        if (all)
+            bar.replaceAll();
+        for (int i = 0; !all && i < 10; ++i)
+            bar.replaceOne();
+        if (all || !term.startsWith(QLatin1Char('[')))  // `_` también casa: de uno en uno, sigue
+            QCOMPARE(ed.toPlainText(), result);
+        QVERIFY(ed.document()->rootFrame()->childFrames().size() == 1);
+    }
+}
+
+void TestFind::selectionWithHardSpaceIsFound()
+{
+    QTextEdit ed;
+    ed.setPlainText(QStringLiteral("un 10\u00A0% y un 10 %"));
+    QTextCursor c = ed.textCursor();
+    c.setPosition(3);
+    c.setPosition(7, QTextCursor::KeepAnchor);
+    ed.setTextCursor(c);
+    FindReplaceBar bar(&ed);
+    bar.showFind();
+    QCOMPARE(bar.m_countLabel->text(), QStringLiteral("1 de 2"));
+
+    // Lo que ocupa más de una línea no es un término.
+    ed.setPlainText(QStringLiteral("a\u2028b"));
+    ed.selectAll();
+    bar.closeBar();
+    bar.showFind();
+    QVERIFY(!bar.m_findEdit->text().contains(QLatin1Char('b')));
+}
+
+void TestFind::regexGroups_data()
+{
+    QTest::addColumn<QString>("term");
+    QTest::addColumn<QString>("replacement");
+    QTest::addColumn<bool>("regex");
+    QTest::addColumn<QString>("result");
+    const QString two = QStringLiteral("(\\w+) (\\w+)");
+    QTest::newRow("grupos") << two << "$2, \\1" << true << "Pérez, Juan";
+    QTest::newRow("todo") << two << "<$0>" << true << "<Juan Pérez>";
+    QTest::newRow("con barra") << two << "\\$1 \\\\2" << true << "$1 \\2";
+    QTest::newRow("sin ese grupo") << two << "$3 \\9 $x $" << true << "$3 \\9 $x $";
+    QTest::newRow("grupo y cifra") << two << "$12" << true << "Juan2";
+    QTest::newRow("sin capturar") << "(x)?Juan" << "[$1]" << true << "[] Pérez";
+    QTest::newRow("mira atrás") << "(?<=Juan )(P)" << "$1$1" << true << "Juan PPérez";
+    QTest::newRow("literal") << "Juan" << "$0" << false << "$0 Pérez";
+}
+
+void TestFind::regexGroups()
+{
+    QFETCH(QString, term);
+    QFETCH(QString, replacement);
+    QFETCH(bool, regex);
+    QFETCH(QString, result);
+    for (const bool all : {true, false}) {
+        QTextEdit ed;
+        ed.setPlainText(QStringLiteral("Juan Pérez"));
+        FindReplaceBar bar(&ed);
+        bar.m_regexCheck->setChecked(regex);
+        bar.m_findEdit->setText(term);
+        bar.m_replaceEdit->setText(replacement);
+        if (all)
+            bar.replaceAll();
+        else
+            bar.replaceOne();
+        QCOMPARE(ed.toPlainText(), result);
+    }
+    // El espacio duro capturado sigue siéndolo.
+    QCOMPARE(mdfind::replacements(QStringLiteral("10\u00A0%"), QStringLiteral("(.+)"), true, false,
+                                  false, QStringLiteral("$1.")),
+             QStringList{QStringLiteral("10\u00A0%.")});
+}
+
+void TestFind::groupsWithObjectsAreLeftAlone()
+{
+    // Una imagen es un solo carácter: puesta como texto, se perdería.
+    QTextEdit ed;
+    ed.setMarkdown(QStringLiteral("a ![logo](x.png) b"));
+    FindReplaceBar bar(&ed);
+    bar.m_regexCheck->setChecked(true);
+    bar.m_findEdit->setText(QStringLiteral("a (.) b"));
+    bar.m_replaceEdit->setText(QStringLiteral("$1"));
+    bar.replaceOne();
+    bar.replaceAll();
+    QVERIFY(ed.toMarkdown().contains(QStringLiteral("a ![logo](x.png) b")));
+}
+
+void TestFind::shiftFollowsEdits()
+{
+    const auto shifted = [](int position, int removed, int added) {
+        QList<mdfind::Match> m{{2, 3}, {10, 3}};
+        mdfind::shift(m, position, removed, added);
+        QList<int> out;
+        for (const mdfind::Match &one : m)
+            out << one.start << one.length;
+        return out;
+    };
+    QCOMPARE(shifted(0, 0, 4), (QList<int>{6, 3, 14, 3}));
+    QCOMPARE(shifted(2, 0, 1), (QList<int>{3, 3, 11, 3}));   // justo delante
+    QCOMPARE(shifted(5, 0, 1), (QList<int>{2, 3, 11, 3}));   // justo detrás
+    QCOMPARE(shifted(3, 0, 1), (QList<int>{2, 4, 11, 3}));   // dentro
+    QCOMPARE(shifted(6, 2, 0), (QList<int>{2, 3, 8, 3}));
+    QCOMPARE(shifted(1, 5, 0), (QList<int>{1, 0, 5, 3}));    // se ha borrado
+    QCOMPARE(shifted(0, 20, 20), (QList<int>{2, 3, 10, 3})); // solo el formato
 }
 
 QTEST_MAIN(TestFind)

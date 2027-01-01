@@ -28,6 +28,10 @@ public:
     /// \brief Lista de snippets editada; léela tras aceptar el diálogo.
     QList<mdsnippet::Snippet> snippets() const { return m_snippets; }
 
+public slots:
+    /// \brief No se cierra si alguna entrada con texto se ha quedado sin nombre: lo pide.
+    void accept() override;
+
 private:
     void loadSelectionIntoEditors();
     void addSnippet();

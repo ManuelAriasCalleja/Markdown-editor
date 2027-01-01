@@ -37,7 +37,7 @@ paragraf nou.
 ```
 
 Până la șase niveluri (`######`). În md-editor le poți aplica și din
-**Format → Titlu** sau cu Ctrl+1 … Ctrl+6.
+**Format → H1** … **H6** sau cu Ctrl+1 … Ctrl+6.
 
 ## Accentuare
 

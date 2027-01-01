@@ -6,13 +6,17 @@
 ///        **interna**: la usan entre sí los `export*.cpp`, no los consumidores
 ///        (que solo incluyen `exporters.h`).
 
+#include <functional>
+
 #include <QByteArray>
+#include <QImage>
 #include <QTextBlock>
 #include <QString>
 #include <QStringList>
 
 class QTextDocument;
 class QUrl;
+class QZipWriter;
 
 class QTextList;
 
@@ -59,7 +63,8 @@ bool isCodeLine(const QTextBlock &block);
 bool isOrderedList(const QTextList *list);
 
 /// \brief Ruta local legible del recurso `name` resuelta contra `baseUrl` (las rutas
-/// relativas del Markdown), o "" si es remota o no existe.
+/// relativas del Markdown), o "" si es remota o no es un archivo corriente. Nunca la busca en
+/// el directorio de trabajo: lo que hubiera ahí no es del documento.
 QString localFileFor(const QString &name, const QUrl &baseUrl);
 
 /// \brief Media type de una extensión de imagen ("svg" → "image/svg+xml"). Lo que no
@@ -67,6 +72,9 @@ QString localFileFor(const QString &name, const QUrl &baseUrl);
 QString imageMediaType(const QString &extension);
 
 /// \brief Recupera del documento la imagen `name`.
+///
+/// El formato se mira en el CONTENIDO: el nombre lo escribe el autor del documento, y con
+/// `../clave?.png` se colaba en lo exportado cualquier archivo del usuario.
 ///
 /// Si su formato está en `keepFormats` y el fichero se puede leer del disco,
 /// devuelve los **bytes originales**: reencodearlo todo a PNG conserva el aspecto
@@ -80,6 +88,31 @@ QString imageMediaType(const QString &extension);
 /// Devuelve un `ImageData` nulo si no hay manera de obtenerla.
 ImageData imageData(const QString &name, const QTextDocument *doc,
                     const QStringList &keepFormats);
+
+/// \brief La imagen `name` ya decodificada, o nula si no se puede obtener.
+QImage decodedImage(const QString &name, const QTextDocument *doc);
+
+/// \brief Lo que se escribe en el sitio de una imagen que no se puede traer. Vacío si no tiene ni
+/// texto alternativo ni nombre de archivo.
+QString missingImageText(const QString &name, const QString &alt);
+
+/// \brief El `toHtml()` de Qt, con lo que se deja: las reglas que son un elemento de lista y todas
+/// las anclas de cada texto. Lo que se exporte a partir del HTML sale de aquí.
+QString htmlOf(const QTextDocument *doc);
+
+/// \brief Cambia en el HTML de Qt el destino de cada `<img>` por lo que devuelva `replacement`
+/// al darle el nombre de la imagen (sin entidades). Si devuelve "", se queda como está.
+QString replaceImageSources(const QString &html,
+                            const std::function<QString(const QString &)> &replacement);
+
+/// \brief Escribe en `path` el ZIP que rellene `fill`. Solo sustituye lo que hubiera si se ha
+/// escrito entero: un disco lleno dejaba un paquete roto en lugar del anterior, y sin avisar.
+/// `zipError` es el mensaje para cuando falla el empaquetado.
+bool writePackage(const QString &path, const char *zipError, QString *error,
+                  const std::function<void(QZipWriter &)> &fill);
+
+/// \brief Quita los caracteres que XML 1.0 no admite (ver `xmlEsc`), sin escapar nada.
+QString xmlChars(const QString &s);
 
 /// \brief Escapa para XML y descarta lo que XML 1.0 no admite como carácter: los de
 /// control C0 (salvo tabulador, salto de línea y retorno), U+FFFE/U+FFFF y los

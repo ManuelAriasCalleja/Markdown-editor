@@ -7,6 +7,9 @@
 
 #include <QString>
 
+class QLocale;
+class QTranslator;
+
 /// Normalización de códigos de idioma, pura y sin GUI (`tst_langtag`). El programa
 /// recibe códigos de sitios muy distintos —el ajuste del menú, el locale del
 /// sistema, el `lang:` del front matter de un documento ajeno— escritos de todas
@@ -27,6 +30,12 @@ namespace mdlang {
 /// \param code código de idioma en cualquier forma; vacío devuelve vacío.
 /// \return la etiqueta canónica (`es`, `pt`, `zh_CN`, `zh_TW`…).
 QString canonicalTag(const QString &code);
+
+/// \brief Carga en `translator` los textos de Qt (botones y diálogos estándar) en el idioma de
+/// `locale`. Primero los que lleva el ejecutable: en Windows y macOS los del sistema no están
+/// donde se buscan. Qt solo trae el portugués de Brasil, que sirve para cualquier otro.
+/// \return false si no los hay (el rumano: sus botones van en las traducciones propias).
+bool loadQtTranslation(QTranslator &translator, const QLocale &locale);
 
 }  // namespace mdlang
 
