@@ -18,6 +18,7 @@
 #include <QSaveFile>
 #include <QSemaphore>
 #include <QStandardPaths>
+#include <QThread>
 #include <QTimer>
 
 #include <algorithm>
@@ -47,6 +48,22 @@ QStringList readNames(const QString &registry)
     return QString::fromUtf8(f.readAll()).split(QLatin1Char('\n'), Qt::SkipEmptyParts);
 }
 
+/// Consigue el cerrojo en `timeoutMs` como mucho. QLockFile::tryLock() con un plazo espera cada vez el
+/// doble, desde 100 ms: si otras lo cogen y lo sueltan sin parar, puede no conseguirlo nunca.
+bool acquire(QLockFile &lock, int timeoutMs)
+{
+    constexpr int kPauseMs = 3;
+    lock.setStaleLockTime(5000);
+    QElapsedTimer clock;
+    clock.start();
+    while (!lock.tryLock(0)) {
+        if (clock.elapsed() >= timeoutMs)
+            return false;
+        QThread::msleep(kPauseMs);
+    }
+    return true;
+}
+
 /// Aplica `edit` a la lista del registro bajo un cerrojo (varias instancias pueden
 /// arrancar o cerrar a la vez).
 template <typename F>
@@ -55,8 +72,7 @@ void editRegistry(const QString &registry, F edit)
     if (registry.isEmpty())
         return;
     QLockFile lock(registry + QStringLiteral(".lock"));
-    lock.setStaleLockTime(5000);
-    if (!lock.tryLock(2000))
+    if (!acquire(lock, 2000))
         return;
     QStringList names = readNames(registry);
     edit(names);
@@ -467,8 +483,7 @@ QStringList SingleInstance::registeredNames(const QString &registry)
         return {};
     // Con el cerrojo: en Windows, leerlo impide a otra instancia sustituirlo.
     QLockFile lock(registry + QStringLiteral(".lock"));
-    lock.setStaleLockTime(5000);
-    (void)lock.tryLock(1000);
+    (void)acquire(lock, 1000);
     return readNames(registry);
 }
 

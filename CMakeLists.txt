@@ -809,7 +809,13 @@ if(Qt6Test_FOUND)
         tst_insertcontroller)
         add_executable(${test} tests/${test}.cpp)
         target_link_libraries(${test} PRIVATE md-editor-core Qt6::Test)
-        add_test(NAME ${test} COMMAND ${test})
+        if(WIN32)
+            # Ahí la salida de QTest se pierde: queda en un archivo, que la CI enseña si falla.
+            file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/test-logs)
+            add_test(NAME ${test} COMMAND ${test} -o ${CMAKE_BINARY_DIR}/test-logs/${test}.txt,txt)
+        else()
+            add_test(NAME ${test} COMMAND ${test})
+        endif()
         # Las pruebas usan QApplication: ejecútalas sin pantalla (headless).
         #
         # En Windows NO: su plugin «offscreen» no monta la base de datos de

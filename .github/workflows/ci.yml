@@ -100,6 +100,17 @@ jobs:
         env:
           QT_QPA_PLATFORM: ${{ runner.os == 'Windows' && 'windows' || 'offscreen' }}
 
+      # Antes de repetirlos: el que falla solo a veces pasa a la segunda, y no se sabría por qué.
+      - name: First failure of each test (Windows)
+        if: failure() && runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          foreach ($log in Get-ChildItem build/test-logs/*.txt -ErrorAction SilentlyContinue) {
+            $failed = Select-String -Path $log -Pattern '^FAIL!|^QFATAL|^XPASS' -Context 0,4
+            if ($failed) { Write-Host "=== $($log.BaseName)"; $failed | ForEach-Object { Write-Host "$_" } }
+          }
+          exit 0
+
       # Un test que se cae ANTES de arrancar (falta una DLL, peta en la
       # inicialización estática) no imprime ni la cabecera de QTest, y
       # --output-on-failure se queda en blanco: no hay nada que enseñar. Con -VV
