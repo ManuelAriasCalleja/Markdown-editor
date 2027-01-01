@@ -80,6 +80,108 @@ if [ "$(uname -s)" = "Linux" ]; then
     expected="Exec=\"$tmp/Mis programas & 100%% \\\\\$x|y\\\\\\\\z/bin/md-editor\" %F"
     got="$(grep '^Exec=' "$prefix/share/applications/md-editor.desktop")"
     [ "$got" = "$expected" ] || bad "lanzador no válido: $got (se esperaba $expected)"
+
+    # El nombre largo y el corto de la versión pequeña.
+    for opt in -m --minimize; do
+        : > "$CALLS"
+        PREFIX="$tmp/min$opt" "$BASH" "$tmp/repo/install.sh" "$opt" > "$tmp/out" 2>&1 \
+            || { bad "install.sh $opt no termina bien"; cat "$tmp/out"; }
+        grep -q -- '-B build-min -DCMAKE_BUILD_TYPE=MinSizeRel' "$CALLS" \
+            || bad "install.sh $opt no compila la versión pequeña"
+    done
+    "$BASH" "$tmp/repo/install.sh" --help | grep -q -- --minimize || bad "install.sh --help no dice --minimize"
+    for arg in --otra minimize PREFIX=/opt; do
+        if PREFIX="$tmp/no" "$BASH" "$tmp/repo/install.sh" "$arg" > /dev/null 2>&1; then
+            bad "install.sh acepta «$arg», que no es una opción"
+        fi
+    done
+
+    # Con sudo se compila con el usuario, no como root, y se le devuelven los archivos que
+    # dejara root. Aquí no se puede ser root, así que las órdenes son de pega: los archivos
+    # de root son los *.root, y devolvérselos al usuario les cambia el nombre.
+    mkdir "$tmp/root"
+    REAL_FIND="$(command -v find)"
+    REAL_INSTALL="$(command -v install)"
+    export REAL_FIND REAL_INSTALL
+    cat > "$tmp/root/id" <<'EOF'
+#!/bin/sh
+[ "$1" = -u ] && echo "${FAKE_UID:-0}" || { [ "${FAKE_UID:-0}" = 0 ] && echo root || echo ana; }
+EOF
+    cat > "$tmp/root/runuser" <<'EOF'
+#!/bin/sh
+[ "$1 $2 $3" = "-u ana --" ] || exit 1
+shift 3
+PATH=/usr/bin:/bin FAKE_USER=ana exec "$@"  # como con ALWAYS_SET_PATH en login.defs
+EOF
+    cat > "$tmp/root/find" <<'EOF'
+#!/usr/bin/env bash
+args=()
+while [ $# -gt 0 ]; do
+    if [ "$1 ${2:-}" = "-user root" ]; then args+=(-name '*.root'); shift; else args+=("$1"); fi
+    shift
+done
+exec "$REAL_FIND" "${args[@]}"
+EOF
+    cat > "$tmp/root/test" <<'EOF'
+#!/bin/sh
+[ "$1" = -w ] && [ "$2" != "${NOT_WRITABLE:-}" ]
+EOF
+    cat > "$tmp/root/chown" <<'EOF'
+#!/bin/sh
+[ "$1 $2" = "-h ana:" ] && [ -z "${NO_CHOWN:-}" ] || exit 1
+shift 2
+for f in "$@"; do mv "$f" "${f%.root}.ana"; done
+EOF
+    cat > "$tmp/root/install" <<'EOF'
+#!/bin/sh
+echo "${FAKE_USER:-root} copia" >> "$CALLS"
+exec "$REAL_INSTALL" "$@"
+EOF
+    printf '#!/bin/sh\necho "${FAKE_OWNER:-ana}"\n' > "$tmp/root/stat"
+    printf '#!/bin/sh\necho "ana:x:1000:1000::/home/ana:/bin/sh"\n' > "$tmp/root/getent"
+    printf '#!/bin/sh\necho "${FAKE_USER:-root} $HOME" >> "$CALLS"\n[ "$1" != "${FAILS:-}" ] || exit 7\nexec "%s" "$@"\n' "$tmp/bin/cmake" > "$tmp/root/cmake"
+    chmod +x "$tmp/root/"*
+    unset FAKE_USER
+    install_as() {
+        : > "$CALLS"
+        PATH="$tmp/root:$PATH" PREFIX="$tmp/sudo" "$BASH" "$tmp/repo/install.sh" "$@" > "$tmp/out" 2>&1
+    }
+    # Quién ha configurado y compilado: «ana» o «root», las dos veces.
+    built_by() { [ "$(grep -c "^$1 /" "$CALLS")" = 2 ] && [ "$(grep -c ' /' "$CALLS")" = 2 ]; }
+
+    for opt in "" -m; do
+        rm -rf "$tmp/sudo"
+        touch "$tmp/repo/build/a b.root" "$tmp/repo/build-min/b.root"
+        SUDO_USER=ana install_as $opt || { bad "install.sh $opt con sudo no termina bien"; cat "$tmp/out"; }
+        built_by ana && grep -q '^ana /home/ana$' "$CALLS" || bad "install.sh $opt con sudo no compila con el usuario"
+        [ -f "$tmp/repo/build/a b.ana" ] && [ -f "$tmp/repo/build-min/b.ana" ] \
+            || bad "install.sh $opt con sudo no devuelve los archivos de root"
+        [ -x "$tmp/sudo/bin/md-editor" ] && grep -q '^root copia$' "$CALLS" && ! grep -q '^ana copia$' "$CALLS" \
+            || bad "install.sh $opt con sudo no copia el programa como root"
+    done
+
+    # Los casos en los que hay que compilar como root, como siempre.
+    SUDO_USER=ana FAKE_OWNER=root install_as && built_by root || bad "con el código de otro no se compila como root"
+    SUDO_USER= install_as && built_by root || bad "entrando como root, sin sudo, no se compila como root"
+    touch "$tmp/repo/build/a.root"
+    for dir in "" build; do
+        SUDO_USER=ana NO_CHOWN=1 NOT_WRITABLE="$tmp/repo/$dir" install_as && built_by root \
+            || bad "si el usuario no puede escribir en «$dir», no se compila como root"
+    done
+    SUDO_USER=ana NOT_WRITABLE="$tmp/repo/" install_as
+    [ -f "$tmp/repo/build/a.root" ] || bad "se devuelven archivos a quien no puede trabajar en la carpeta"
+
+    # Sin sudo no se pueden devolver, pero casi nunca estorban: se dice solo si falla.
+    touch "$tmp/repo/build-min/a.root"
+    FAKE_UID=1000 install_as || bad "install.sh no intenta compilar si hay archivos de root"
+    for args in "-S" "--build" "-S -m" "--build -m"; do
+        rc=0; FAKE_UID=1000 FAILS="${args% -m}" install_as ${args#"${args% -m}"} || rc=$?
+        [ "$rc" = 7 ] && grep -q 'sudo chown -R' "$tmp/out" \
+            || bad "si falla cmake $args, install.sh no dice cómo arreglar los archivos de root"
+    done
+    rm "$tmp/repo/build/a.root" "$tmp/repo/build-min/a.root"
+    rc=0; FAKE_UID=1000 FAILS=--build install_as || rc=$?
+    [ "$rc" = 7 ] && ! grep -q chown "$tmp/out" || bad "install.sh culpa a root de un fallo que no es suyo"
 fi
 
 # --- fetch-dictionaries.sh: sin ninguna licencia no hay paquete ---

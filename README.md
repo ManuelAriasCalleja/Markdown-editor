@@ -247,10 +247,17 @@ font database, which breaks Markdown serialisation and silences the test output.
 
 ```bash
 sudo ./install.sh                     # → /usr/local
+sudo ./install.sh --minimize          # same, smallest binary (or -m)
 PREFIX="$HOME/.local" ./install.sh    # → ~/.local (no sudo)
 ```
 
-Installs the binary, the `.desktop` launcher and hicolor icons (PNG + SVG).
+Installs the binary, the `.desktop` launcher and hicolor icons (PNG + SVG). With
+`sudo`, only the copy runs as root: if the source folder is yours, the program is
+compiled as your own user.
+
+`--minimize` takes about a third less disk space (5 MB instead of 8 MB). It makes
+almost no difference to the memory used while running, which is mostly Qt and the
+open document.
 
 ---
 

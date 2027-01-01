@@ -7,6 +7,17 @@ y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### Añadido
+
+- `install.sh --minimize` (lo mismo que `-m`): instala la versión que menos ocupa en disco.
+
+### Corregido
+
+- `sudo ./install.sh` compilaba como root y dejaba en `build/` archivos suyos, con los que a veces ya
+  no se podía compilar sin `sudo`. Ahora, si el código fuente es del usuario que lo llama, compila con él y
+  le devuelve los que hubiera.
+- `install.sh` rechaza lo que no entiende (`install.sh minimize`) en vez de instalar la versión normal.
+
 ## [2.14.0] — 2027-01-01
 
 Más de 500 errores corregidos, casi todos salidos de una auditoría del programa entero y de abrir y

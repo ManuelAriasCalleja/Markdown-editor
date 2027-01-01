@@ -55,7 +55,7 @@ clang-tidy -p build src/*.cpp
 # Instalar (compila y copia a $PREFIX el binario + .desktop + iconos hicolor
 # PNG/SVG en Linux; sudo solo si $PREFIX no es escribible). Ayuda: ./install.sh -h
 sudo ./install.sh                              # build normal -> /usr/local
-sudo ./install.sh -m                           # build de tamaño mínimo (build-min/)
+sudo ./install.sh --minimize                   # (-m) build de tamaño mínimo (build-min/)
 PREFIX="$HOME/.local" ./install.sh             # de usuario, sin sudo
 ```
 
@@ -1072,6 +1072,10 @@ añadir lógica nueva: hay un `tst_*` por módulo.
     corren en macOS (bash 3.2), un array que pueda estar vacío se expande como `${a[@]+"${a[@]}"}`.
   - `install.sh` y `build.sh` comparten `build/` y la configuran como Release; `cmake -S . -B build` a
     secas compila sin optimizar.
+  - `install.sh` con sudo compila con el usuario (`runuser`) y solo copia como root, pero únicamente si la
+    carpeta del código es suya: mirar si puede escribir en ella no vale, porque en un disco de Windows o
+    en una carpeta de grupo puede, y luego falla. Sus pruebas usan órdenes de pega; para probarlo como
+    root de verdad sirve un contenedor sin red con `SUDO_USER` puesto.
   - Los pasos de humo de release.yml arrancan con el plugin de plataforma real y sin las variables del
     Qt del runner. Los plugins que solo se cargan al usarse (SVG, JPEG) los comprueba
     `scripts/check-qt-plugins.sh`: si el programa pasa a necesitar otro, hay que añadirlo a su lista.
