@@ -1,12 +1,12 @@
 {
-    "version": "2.13.1",
+    "version": "2.14.0",
     "description": "Editor/visor WYSIWYG de Markdown en Qt6 (round-trip a Markdown puro, fórmulas TeX, 10 idiomas).",
     "homepage": "https://github.com/ManuelAriasCalleja/Markdown-editor",
     "license": "GPL-3.0-only",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/ManuelAriasCalleja/Markdown-editor/releases/download/v2.13.1/md-editor-2.13.1-windows-x64.zip",
-            "hash": "d81a9a4ba4b1cea980741089e683eab1cf83d99b10d3c2c59d2791534a9d33e5"
+            "url": "https://github.com/ManuelAriasCalleja/Markdown-editor/releases/download/v2.14.0/md-editor-2.14.0-windows-x64.zip",
+            "hash": "6041d5432b2d150193fa7ebf0557ce26be8c94457283cb3f44113ea3065bef82"
         }
     },
     "bin": "md-editor.exe",
